@@ -7,13 +7,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*AllianceRoleChangedEvent)(nil)
+var _ cqrs.Event = (*AllianceRoleChanged)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&AllianceRoleChangedEvent{})
+	cqrs.RegisterEvent(&AllianceRoleChanged{})
 }
 
-type AllianceRoleChangedEvent struct {
+type AllianceRoleChanged struct {
 	WorldID    uuid.UUID
 	AllianceID uuid.UUID
 	PlayerID   uuid.UUID
@@ -22,10 +22,10 @@ type AllianceRoleChangedEvent struct {
 	ChangedBy  uuid.UUID
 }
 
-func (e AllianceRoleChangedEvent) EventType() string {
+func (e AllianceRoleChanged) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e AllianceRoleChangedEvent) AggregateID() string {
+func (e AllianceRoleChanged) AggregateID() string {
 	return e.AllianceID.String()
 }

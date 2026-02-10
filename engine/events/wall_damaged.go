@@ -5,13 +5,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*WallDamagedEvent)(nil)
+var _ cqrs.Event = (*WallDamaged)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&WallDamagedEvent{})
+	cqrs.RegisterEvent(&WallDamaged{})
 }
 
-type WallDamagedEvent struct {
+type WallDamaged struct {
 	WorldID   uuid.UUID
 	VillageID uuid.UUID
 	BattleID  uuid.UUID
@@ -20,10 +20,10 @@ type WallDamagedEvent struct {
 	RamsUsed  int
 }
 
-func (e WallDamagedEvent) EventType() string {
+func (e WallDamaged) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e WallDamagedEvent) AggregateID() string {
+func (e WallDamaged) AggregateID() string {
 	return e.VillageID.String()
 }

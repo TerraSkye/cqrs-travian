@@ -7,22 +7,22 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*OasisAnimalsSpawnedEvent)(nil)
+var _ cqrs.Event = (*OasisAnimalsSpawned)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&OasisAnimalsSpawnedEvent{})
+	cqrs.RegisterEvent(&OasisAnimalsSpawned{})
 }
 
-type OasisAnimalsSpawnedEvent struct {
+type OasisAnimalsSpawned struct {
 	WorldID uuid.UUID
 	OasisID uuid.UUID
 	Animals support.Troops
 }
 
-func (e OasisAnimalsSpawnedEvent) EventType() string {
+func (e OasisAnimalsSpawned) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e OasisAnimalsSpawnedEvent) AggregateID() string {
+func (e OasisAnimalsSpawned) AggregateID() string {
 	return e.OasisID.String()
 }

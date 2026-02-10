@@ -4,16 +4,11 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
-	_ "github.com/terraskye/awesomeProject2/express/events"
-	"github.com/terraskye/awesomeProject2/express/slices/change_stock"
-	parts_to_model "github.com/terraskye/awesomeProject2/express/slices/parts-to-model"
-	"github.com/terraskye/awesomeProject2/express/slices/tick"
 	cqrs "github.com/terraskye/eventsourcing"
 	memorybus "github.com/terraskye/eventsourcing/eventbus/memory"
 	"github.com/terraskye/eventsourcing/eventstore/memory"
@@ -40,7 +35,6 @@ func (s apiService) Run(cmd *cobra.Command, args []string) {
 		s.logger.Info("service stopped")
 	}()
 
-	httptest.DefaultRemoteAddr
 	var commandBus = cqrs.NewCommandBus(100, 10)
 
 	var eventbus *memorybus.EventBus

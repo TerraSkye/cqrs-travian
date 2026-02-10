@@ -1,29 +1,27 @@
 package events
 
 import (
-	"time"
-
 	"github.com/google/uuid"
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*MessageReadEvent)(nil)
+var _ cqrs.Event = (*MessageRead)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&MessageReadEvent{})
+	cqrs.RegisterEvent(&MessageRead{})
 }
 
-type MessageReadEvent struct {
-	WorldID   uuid.UUID
-	MessageID uuid.UUID
-	ReaderID  uuid.UUID
-	ReadAt    time.Time
+type MessageRead struct {
+	WorldID    uuid.UUID
+	MessageID  uuid.UUID
+	ReaderID   uuid.UUID
+	ReadAtTick int64 // Tick when message was read
 }
 
-func (e MessageReadEvent) EventType() string {
+func (e MessageRead) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e MessageReadEvent) AggregateID() string {
+func (e MessageRead) AggregateID() string {
 	return e.MessageID.String()
 }

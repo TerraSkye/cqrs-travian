@@ -2,31 +2,31 @@ package events
 
 import (
 	"cqrs-travian/engine/support"
+	"cqrs-travian/world"
 
 	"github.com/google/uuid"
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*PlayerJoinedWorldEvent)(nil)
+var _ cqrs.Event = (*PlayerJoinedWorld)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&PlayerJoinedWorldEvent{})
+	cqrs.RegisterEvent(&PlayerJoinedWorld{})
 }
 
-type PlayerJoinedWorldEvent struct {
-	WorldID   uuid.UUID
-	PlayerID  uuid.UUID
-	AccountID uuid.UUID
-	Username  string
-	Tribe     support.Tribe
-	StartX    int
-	StartY    int
+type PlayerJoinedWorld struct {
+	WorldID    uuid.UUID
+	PlayerID   uuid.UUID
+	AccountID  uuid.UUID
+	Username   string
+	Tribe      support.Tribe
+	Coordinate world.Coordinate
 }
 
-func (e PlayerJoinedWorldEvent) EventType() string {
+func (e PlayerJoinedWorld) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e PlayerJoinedWorldEvent) AggregateID() string {
+func (e PlayerJoinedWorld) AggregateID() string {
 	return e.PlayerID.String()
 }

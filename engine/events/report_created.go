@@ -2,32 +2,31 @@ package events
 
 import (
 	"cqrs-travian/engine/support"
-	"time"
 
 	"github.com/google/uuid"
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*ReportCreatedEvent)(nil)
+var _ cqrs.Event = (*ReportCreated)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&ReportCreatedEvent{})
+	cqrs.RegisterEvent(&ReportCreated{})
 }
 
-type ReportCreatedEvent struct {
-	WorldID    uuid.UUID
-	ReportID   uuid.UUID
-	PlayerID   uuid.UUID
-	ReportType support.ReportType
-	Title      string
-	RelatedID  uuid.UUID
-	CreatedAt  time.Time
+type ReportCreated struct {
+	WorldID       uuid.UUID
+	ReportID      uuid.UUID
+	PlayerID      uuid.UUID
+	ReportType    support.ReportType
+	Title         string
+	RelatedID     uuid.UUID
+	CreatedAtTick int64 // Tick when report was created
 }
 
-func (e ReportCreatedEvent) EventType() string {
+func (e ReportCreated) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e ReportCreatedEvent) AggregateID() string {
+func (e ReportCreated) AggregateID() string {
 	return e.ReportID.String()
 }

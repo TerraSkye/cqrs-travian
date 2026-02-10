@@ -1,29 +1,32 @@
 package events
 
 import (
+	"cqrs-travian/engine/support"
 	"fmt"
 
 	"github.com/google/uuid"
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*UserAccountCreatedEvent)(nil)
+var _ cqrs.Event = (*UserAccountCreated)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&UserAccountCreatedEvent{})
+	cqrs.RegisterEvent(&UserAccountCreated{})
 }
 
-type UserAccountCreatedEvent struct {
+type UserAccountCreated struct {
 	WorldID  uuid.UUID
 	Username string
 	Email    string
 	Password string
+	Tribe    support.Tribe
+	Quadrant support.Quadrant
 }
 
-func (e UserAccountCreatedEvent) EventType() string {
+func (e UserAccountCreated) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e UserAccountCreatedEvent) AggregateID() string {
+func (e UserAccountCreated) AggregateID() string {
 	return fmt.Sprintf("%s-%s", e.WorldID.String(), e.Username)
 }

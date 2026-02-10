@@ -1,30 +1,30 @@
 package events
 
 import (
-	support2 "cqrs-travian/engine/support"
+	support "cqrs-travian/engine/support"
 
 	"github.com/google/uuid"
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*TroopsReturnedEvent)(nil)
+var _ cqrs.Event = (*TroopsReturned)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&TroopsReturnedEvent{})
+	cqrs.RegisterEvent(&TroopsReturned{})
 }
 
-type TroopsReturnedEvent struct {
+type TroopsReturned struct {
 	WorldID    uuid.UUID
 	MovementID uuid.UUID
 	VillageID  uuid.UUID
-	Troops     support2.Troops
-	Resources  support2.Resources
+	Troops     support.Troops
+	Resources  support.Resources
 }
 
-func (e TroopsReturnedEvent) EventType() string {
+func (e TroopsReturned) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e TroopsReturnedEvent) AggregateID() string {
+func (e TroopsReturned) AggregateID() string {
 	return e.VillageID.String()
 }

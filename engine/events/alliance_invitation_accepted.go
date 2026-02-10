@@ -5,23 +5,23 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*AllianceInvitationAcceptedEvent)(nil)
+var _ cqrs.Event = (*AllianceInvitationAccepted)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&AllianceInvitationAcceptedEvent{})
+	cqrs.RegisterEvent(&AllianceInvitationAccepted{})
 }
 
-type AllianceInvitationAcceptedEvent struct {
+type AllianceInvitationAccepted struct {
 	WorldID      uuid.UUID
 	AllianceID   uuid.UUID
 	InvitationID uuid.UUID
 	PlayerID     uuid.UUID
 }
 
-func (e AllianceInvitationAcceptedEvent) EventType() string {
+func (e AllianceInvitationAccepted) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e AllianceInvitationAcceptedEvent) AggregateID() string {
+func (e AllianceInvitationAccepted) AggregateID() string {
 	return e.AllianceID.String()
 }

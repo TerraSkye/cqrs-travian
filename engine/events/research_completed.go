@@ -7,22 +7,22 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*ResearchCompletedEvent)(nil)
+var _ cqrs.Event = (*ResearchCompleted)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&ResearchCompletedEvent{})
+	cqrs.RegisterEvent(&ResearchCompleted{})
 }
 
-type ResearchCompletedEvent struct {
+type ResearchCompleted struct {
 	WorldID   uuid.UUID
 	VillageID uuid.UUID
 	TroopType support.TroopType
 }
 
-func (e ResearchCompletedEvent) EventType() string {
+func (e ResearchCompleted) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e ResearchCompletedEvent) AggregateID() string {
+func (e ResearchCompleted) AggregateID() string {
 	return e.VillageID.String()
 }

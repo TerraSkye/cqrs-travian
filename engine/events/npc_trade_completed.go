@@ -7,13 +7,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*NPCTradeCompletedEvent)(nil)
+var _ cqrs.Event = (*NPCTradeCompleted)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&NPCTradeCompletedEvent{})
+	cqrs.RegisterEvent(&NPCTradeCompleted{})
 }
 
-type NPCTradeCompletedEvent struct {
+type NPCTradeCompleted struct {
 	WorldID      uuid.UUID
 	VillageID    uuid.UUID
 	OldResources support.Resources
@@ -21,10 +21,10 @@ type NPCTradeCompletedEvent struct {
 	GoldSpent    int
 }
 
-func (e NPCTradeCompletedEvent) EventType() string {
+func (e NPCTradeCompleted) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e NPCTradeCompletedEvent) AggregateID() string {
+func (e NPCTradeCompleted) AggregateID() string {
 	return e.VillageID.String()
 }

@@ -1,19 +1,19 @@
 package events
 
 import (
-	support2 "cqrs-travian/engine/support"
+	support "cqrs-travian/engine/support"
 
 	"github.com/google/uuid"
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*SpyMissionCompletedEvent)(nil)
+var _ cqrs.Event = (*SpyMissionCompleted)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&SpyMissionCompletedEvent{})
+	cqrs.RegisterEvent(&SpyMissionCompleted{})
 }
 
-type SpyMissionCompletedEvent struct {
+type SpyMissionCompleted struct {
 	WorldID         uuid.UUID
 	MissionID       uuid.UUID
 	AttackerVillage uuid.UUID
@@ -22,15 +22,15 @@ type SpyMissionCompletedEvent struct {
 	SpiesSent       int
 	SpiesLost       int
 	DefenderSpies   int
-	ResourcesFound  support2.Resources
-	TroopsFound     support2.Troops
+	ResourcesFound  support.Resources
+	TroopsFound     support.Troops
 	DefensesFound   bool
 }
 
-func (e SpyMissionCompletedEvent) EventType() string {
+func (e SpyMissionCompleted) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e SpyMissionCompletedEvent) AggregateID() string {
+func (e SpyMissionCompleted) AggregateID() string {
 	return e.MissionID.String()
 }

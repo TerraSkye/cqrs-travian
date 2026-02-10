@@ -7,23 +7,23 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*UserAccountVerificationTokenCreatedEvent)(nil)
+var _ cqrs.Event = (*UserAccountVerificationTokenCreated)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&UserAccountVerificationTokenCreatedEvent{})
+	cqrs.RegisterEvent(&UserAccountVerificationTokenCreated{})
 }
 
-type UserAccountVerificationTokenCreatedEvent struct {
+type UserAccountVerificationTokenCreated struct {
 	WorldID  uuid.UUID
 	Username string
 	Email    string
 	Token    string
 }
 
-func (e UserAccountVerificationTokenCreatedEvent) EventType() string {
+func (e UserAccountVerificationTokenCreated) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e UserAccountVerificationTokenCreatedEvent) AggregateID() string {
+func (e UserAccountVerificationTokenCreated) AggregateID() string {
 	return fmt.Sprintf("%s-%s", e.WorldID.String(), e.Username)
 }

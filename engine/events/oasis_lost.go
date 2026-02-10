@@ -5,13 +5,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*OasisLostEvent)(nil)
+var _ cqrs.Event = (*OasisLost)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&OasisLostEvent{})
+	cqrs.RegisterEvent(&OasisLost{})
 }
 
-type OasisLostEvent struct {
+type OasisLost struct {
 	WorldID         uuid.UUID
 	OasisID         uuid.UUID
 	PreviousVillage uuid.UUID
@@ -20,10 +20,10 @@ type OasisLostEvent struct {
 	NewPlayer       uuid.UUID
 }
 
-func (e OasisLostEvent) EventType() string {
+func (e OasisLost) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e OasisLostEvent) AggregateID() string {
+func (e OasisLost) AggregateID() string {
 	return e.OasisID.String()
 }

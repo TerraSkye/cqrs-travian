@@ -2,6 +2,7 @@ package world
 
 import (
 	"errors"
+	"math/rand"
 )
 
 var (
@@ -17,15 +18,14 @@ type World interface {
 }
 
 type world struct {
-	seed  int64
+	seed  rand.Source
 	size  int
 	world map[Coordinate]Tile // this is the empty world for the given seed.
 }
 
 // generate a new world for a given seed with a size.
-func NewWorld(seed int64, size int) World {
+func NewWorld(seed rand.Source, size int) World {
 	return &world{
-		seed:  seed,
 		size:  size,
 		world: generateWorld(seed, size),
 	}

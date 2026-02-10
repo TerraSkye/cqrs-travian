@@ -1,31 +1,32 @@
 package events
 
 import (
+	"cqrs-travian/world"
+
 	"github.com/google/uuid"
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*VillageFoundedEvent)(nil)
+var _ cqrs.Event = (*VillageFounded)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&VillageFoundedEvent{})
+	cqrs.RegisterEvent(&VillageFounded{})
 }
 
-type VillageFoundedEvent struct {
+type VillageFounded struct {
 	WorldID       uuid.UUID
 	PlayerID      uuid.UUID
 	VillageID     uuid.UUID
 	SourceVillage uuid.UUID
 	Name          string
-	X             int
-	Y             int
+	Coordinate    world.Coordinate
 	SettlersUsed  int
 }
 
-func (e VillageFoundedEvent) EventType() string {
+func (e VillageFounded) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e VillageFoundedEvent) AggregateID() string {
+func (e VillageFounded) AggregateID() string {
 	return e.VillageID.String()
 }

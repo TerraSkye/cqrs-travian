@@ -5,21 +5,21 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*TickEvent)(nil)
+var _ cqrs.Event = (*Tick)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&TickEvent{})
+	cqrs.RegisterEvent(&Tick{})
 }
 
-type TickEvent struct {
+type Tick struct {
 	WorldID   uuid.UUID
 	TickCount int64
 }
 
-func (e TickEvent) EventType() string {
+func (e Tick) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e TickEvent) AggregateID() string {
+func (e Tick) AggregateID() string {
 	return e.WorldID.String()
 }

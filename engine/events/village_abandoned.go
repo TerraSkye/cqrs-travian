@@ -5,22 +5,22 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*VillageAbandonedEvent)(nil)
+var _ cqrs.Event = (*VillageAbandoned)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&VillageAbandonedEvent{})
+	cqrs.RegisterEvent(&VillageAbandoned{})
 }
 
-type VillageAbandonedEvent struct {
+type VillageAbandoned struct {
 	WorldID   uuid.UUID
 	PlayerID  uuid.UUID
 	VillageID uuid.UUID
 }
 
-func (e VillageAbandonedEvent) EventType() string {
+func (e VillageAbandoned) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e VillageAbandonedEvent) AggregateID() string {
+func (e VillageAbandoned) AggregateID() string {
 	return e.VillageID.String()
 }

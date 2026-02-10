@@ -5,13 +5,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*WorldWonderLevelIncreasedEvent)(nil)
+var _ cqrs.Event = (*WorldWonderLevelIncreased)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&WorldWonderLevelIncreasedEvent{})
+	cqrs.RegisterEvent(&WorldWonderLevelIncreased{})
 }
 
-type WorldWonderLevelIncreasedEvent struct {
+type WorldWonderLevelIncreased struct {
 	WorldID    uuid.UUID
 	VillageID  uuid.UUID
 	AllianceID uuid.UUID
@@ -19,10 +19,10 @@ type WorldWonderLevelIncreasedEvent struct {
 	NewLevel   int
 }
 
-func (e WorldWonderLevelIncreasedEvent) EventType() string {
+func (e WorldWonderLevelIncreased) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e WorldWonderLevelIncreasedEvent) AggregateID() string {
+func (e WorldWonderLevelIncreased) AggregateID() string {
 	return e.VillageID.String()
 }

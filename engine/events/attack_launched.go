@@ -7,13 +7,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*AttackLaunchedEvent)(nil)
+var _ cqrs.Event = (*AttackLaunched)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&AttackLaunchedEvent{})
+	cqrs.RegisterEvent(&AttackLaunched{})
 }
 
-type AttackLaunchedEvent struct {
+type AttackLaunched struct {
 	WorldID         uuid.UUID
 	AttackID        uuid.UUID
 	AttackerVillage uuid.UUID
@@ -29,10 +29,10 @@ type AttackLaunchedEvent struct {
 	CatapultTarget2 support.BuildingType
 }
 
-func (e AttackLaunchedEvent) EventType() string {
+func (e AttackLaunched) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e AttackLaunchedEvent) AggregateID() string {
+func (e AttackLaunched) AggregateID() string {
 	return e.AttackID.String()
 }

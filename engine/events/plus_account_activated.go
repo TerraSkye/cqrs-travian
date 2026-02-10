@@ -5,13 +5,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*PlusAccountActivatedEvent)(nil)
+var _ cqrs.Event = (*PlusAccountActivated)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&PlusAccountActivatedEvent{})
+	cqrs.RegisterEvent(&PlusAccountActivated{})
 }
 
-type PlusAccountActivatedEvent struct {
+type PlusAccountActivated struct {
 	WorldID       uuid.UUID
 	PlayerID      uuid.UUID
 	ActivatedTick int64 // Tick when Plus was activated
@@ -19,10 +19,10 @@ type PlusAccountActivatedEvent struct {
 	GoldSpent     int
 }
 
-func (e PlusAccountActivatedEvent) EventType() string {
+func (e PlusAccountActivated) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e PlusAccountActivatedEvent) AggregateID() string {
+func (e PlusAccountActivated) AggregateID() string {
 	return e.PlayerID.String()
 }

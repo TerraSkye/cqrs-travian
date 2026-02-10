@@ -12,8 +12,8 @@ type weightedTile struct {
 	factory tileFactory
 }
 
-func generateWorld(seed int64, size int) map[Coordinate]Tile {
-	seeded := rand.New(rand.NewSource(seed))
+func generateWorld(seed rand.Source, size int) map[Coordinate]Tile {
+	seeded := rand.New(seed)
 	quadrant := size / 2
 
 	tiles := make(map[Coordinate]Tile, (quadrant*2+1)*(quadrant*2+1))

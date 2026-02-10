@@ -5,22 +5,22 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*PlayerSittingEnabledEvent)(nil)
+var _ cqrs.Event = (*PlayerSittingEnabled)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&PlayerSittingEnabledEvent{})
+	cqrs.RegisterEvent(&PlayerSittingEnabled{})
 }
 
-type PlayerSittingEnabledEvent struct {
+type PlayerSittingEnabled struct {
 	WorldID  uuid.UUID
 	PlayerID uuid.UUID
 	SitterID uuid.UUID
 }
 
-func (e PlayerSittingEnabledEvent) EventType() string {
+func (e PlayerSittingEnabled) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e PlayerSittingEnabledEvent) AggregateID() string {
+func (e PlayerSittingEnabled) AggregateID() string {
 	return e.PlayerID.String()
 }

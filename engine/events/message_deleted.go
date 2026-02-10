@@ -5,22 +5,22 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*MessageDeletedEvent)(nil)
+var _ cqrs.Event = (*MessageDeleted)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&MessageDeletedEvent{})
+	cqrs.RegisterEvent(&MessageDeleted{})
 }
 
-type MessageDeletedEvent struct {
+type MessageDeleted struct {
 	WorldID   uuid.UUID
 	MessageID uuid.UUID
 	PlayerID  uuid.UUID
 }
 
-func (e MessageDeletedEvent) EventType() string {
+func (e MessageDeleted) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e MessageDeletedEvent) AggregateID() string {
+func (e MessageDeleted) AggregateID() string {
 	return e.MessageID.String()
 }

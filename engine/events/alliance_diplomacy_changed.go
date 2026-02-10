@@ -7,13 +7,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*AllianceDiplomacyChangedEvent)(nil)
+var _ cqrs.Event = (*AllianceDiplomacyChanged)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&AllianceDiplomacyChangedEvent{})
+	cqrs.RegisterEvent(&AllianceDiplomacyChanged{})
 }
 
-type AllianceDiplomacyChangedEvent struct {
+type AllianceDiplomacyChanged struct {
 	WorldID          uuid.UUID
 	AllianceID       uuid.UUID
 	TargetAllianceID uuid.UUID
@@ -21,10 +21,10 @@ type AllianceDiplomacyChangedEvent struct {
 	NewRelation      support.DiplomacyType
 }
 
-func (e AllianceDiplomacyChangedEvent) EventType() string {
+func (e AllianceDiplomacyChanged) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e AllianceDiplomacyChangedEvent) AggregateID() string {
+func (e AllianceDiplomacyChanged) AggregateID() string {
 	return e.AllianceID.String()
 }

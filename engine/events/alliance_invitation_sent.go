@@ -5,13 +5,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*AllianceInvitationSentEvent)(nil)
+var _ cqrs.Event = (*AllianceInvitationSent)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&AllianceInvitationSentEvent{})
+	cqrs.RegisterEvent(&AllianceInvitationSent{})
 }
 
-type AllianceInvitationSentEvent struct {
+type AllianceInvitationSent struct {
 	WorldID      uuid.UUID
 	AllianceID   uuid.UUID
 	InvitationID uuid.UUID
@@ -21,10 +21,10 @@ type AllianceInvitationSentEvent struct {
 	ExpiresTick  int64 // Tick when invitation expires
 }
 
-func (e AllianceInvitationSentEvent) EventType() string {
+func (e AllianceInvitationSent) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e AllianceInvitationSentEvent) AggregateID() string {
+func (e AllianceInvitationSent) AggregateID() string {
 	return e.AllianceID.String()
 }

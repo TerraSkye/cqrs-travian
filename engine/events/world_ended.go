@@ -1,29 +1,27 @@
 package events
 
 import (
-	"time"
-
 	"github.com/google/uuid"
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*WorldEndedEvent)(nil)
+var _ cqrs.Event = (*WorldEnded)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&WorldEndedEvent{})
+	cqrs.RegisterEvent(&WorldEnded{})
 }
 
-type WorldEndedEvent struct {
+type WorldEnded struct {
 	WorldID         uuid.UUID
 	WinningAlliance uuid.UUID
 	WinningVillage  uuid.UUID
-	EndedAt         time.Time
+	EndedAtTick     int64 // Tick when world ended
 }
 
-func (e WorldEndedEvent) EventType() string {
+func (e WorldEnded) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e WorldEndedEvent) AggregateID() string {
+func (e WorldEnded) AggregateID() string {
 	return e.WorldID.String()
 }

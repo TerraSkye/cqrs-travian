@@ -5,13 +5,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*GoldSpentEvent)(nil)
+var _ cqrs.Event = (*GoldSpent)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&GoldSpentEvent{})
+	cqrs.RegisterEvent(&GoldSpent{})
 }
 
-type GoldSpentEvent struct {
+type GoldSpent struct {
 	WorldID   uuid.UUID
 	PlayerID  uuid.UUID
 	VillageID uuid.UUID
@@ -19,10 +19,10 @@ type GoldSpentEvent struct {
 	Purpose   string
 }
 
-func (e GoldSpentEvent) EventType() string {
+func (e GoldSpent) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e GoldSpentEvent) AggregateID() string {
+func (e GoldSpent) AggregateID() string {
 	return e.PlayerID.String()
 }

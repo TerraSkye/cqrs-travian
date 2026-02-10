@@ -7,13 +7,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*ResourcesTransferredEvent)(nil)
+var _ cqrs.Event = (*ResourcesTransferred)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&ResourcesTransferredEvent{})
+	cqrs.RegisterEvent(&ResourcesTransferred{})
 }
 
-type ResourcesTransferredEvent struct {
+type ResourcesTransferred struct {
 	WorldID       uuid.UUID
 	FromVillageID uuid.UUID
 	ToVillageID   uuid.UUID
@@ -21,10 +21,10 @@ type ResourcesTransferredEvent struct {
 	MerchantCount int
 }
 
-func (e ResourcesTransferredEvent) EventType() string {
+func (e ResourcesTransferred) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e ResourcesTransferredEvent) AggregateID() string {
+func (e ResourcesTransferred) AggregateID() string {
 	return e.FromVillageID.String()
 }

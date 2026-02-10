@@ -7,13 +7,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*BattleResolvedEvent)(nil)
+var _ cqrs.Event = (*BattleResolved)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&BattleResolvedEvent{})
+	cqrs.RegisterEvent(&BattleResolved{})
 }
 
-type BattleResolvedEvent struct {
+type BattleResolved struct {
 	WorldID              uuid.UUID
 	BattleID             uuid.UUID
 	AttackID             uuid.UUID
@@ -30,10 +30,10 @@ type BattleResolvedEvent struct {
 	LoyaltyChange        int
 }
 
-func (e BattleResolvedEvent) EventType() string {
+func (e BattleResolved) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e BattleResolvedEvent) AggregateID() string {
+func (e BattleResolved) AggregateID() string {
 	return e.BattleID.String()
 }

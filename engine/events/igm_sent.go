@@ -1,32 +1,30 @@
 package events
 
 import (
-	"time"
-
 	"github.com/google/uuid"
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*IGMSentEvent)(nil)
+var _ cqrs.Event = (*IGMSent)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&IGMSentEvent{})
+	cqrs.RegisterEvent(&IGMSent{})
 }
 
-type IGMSentEvent struct {
+type IGMSent struct {
 	WorldID    uuid.UUID
 	MessageID  uuid.UUID
 	AllianceID uuid.UUID
 	SenderID   uuid.UUID
 	Subject    string
 	Body       string
-	SentAt     time.Time
+	SentAtTick int64 // Tick when message was sent
 }
 
-func (e IGMSentEvent) EventType() string {
+func (e IGMSent) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e IGMSentEvent) AggregateID() string {
+func (e IGMSent) AggregateID() string {
 	return e.MessageID.String()
 }

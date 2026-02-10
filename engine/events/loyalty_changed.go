@@ -5,13 +5,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*LoyaltyChangedEvent)(nil)
+var _ cqrs.Event = (*LoyaltyChanged)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&LoyaltyChangedEvent{})
+	cqrs.RegisterEvent(&LoyaltyChanged{})
 }
 
-type LoyaltyChangedEvent struct {
+type LoyaltyChanged struct {
 	WorldID    uuid.UUID
 	VillageID  uuid.UUID
 	OldLoyalty int
@@ -19,10 +19,10 @@ type LoyaltyChangedEvent struct {
 	AttackerID uuid.UUID
 }
 
-func (e LoyaltyChangedEvent) EventType() string {
+func (e LoyaltyChanged) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e LoyaltyChangedEvent) AggregateID() string {
+func (e LoyaltyChanged) AggregateID() string {
 	return e.VillageID.String()
 }

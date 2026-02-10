@@ -1,29 +1,27 @@
 package events
 
 import (
-	"time"
-
 	"github.com/google/uuid"
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*WorldWonderCompletedEvent)(nil)
+var _ cqrs.Event = (*WorldWonderCompleted)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&WorldWonderCompletedEvent{})
+	cqrs.RegisterEvent(&WorldWonderCompleted{})
 }
 
-type WorldWonderCompletedEvent struct {
-	WorldID     uuid.UUID
-	VillageID   uuid.UUID
-	AllianceID  uuid.UUID
-	CompletedAt time.Time
+type WorldWonderCompleted struct {
+	WorldID         uuid.UUID
+	VillageID       uuid.UUID
+	AllianceID      uuid.UUID
+	CompletedAtTick int64 // Tick when world wonder reached level 100
 }
 
-func (e WorldWonderCompletedEvent) EventType() string {
+func (e WorldWonderCompleted) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e WorldWonderCompletedEvent) AggregateID() string {
+func (e WorldWonderCompleted) AggregateID() string {
 	return e.VillageID.String()
 }

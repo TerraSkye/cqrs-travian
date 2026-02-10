@@ -5,13 +5,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*ArtifactActivatedEvent)(nil)
+var _ cqrs.Event = (*ArtifactActivated)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&ArtifactActivatedEvent{})
+	cqrs.RegisterEvent(&ArtifactActivated{})
 }
 
-type ArtifactActivatedEvent struct {
+type ArtifactActivated struct {
 	WorldID       uuid.UUID
 	ArtifactID    uuid.UUID
 	VillageID     uuid.UUID
@@ -19,10 +19,10 @@ type ArtifactActivatedEvent struct {
 	ActivatedTick int64 // Tick when artifact was activated
 }
 
-func (e ArtifactActivatedEvent) EventType() string {
+func (e ArtifactActivated) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e ArtifactActivatedEvent) AggregateID() string {
+func (e ArtifactActivated) AggregateID() string {
 	return e.ArtifactID.String()
 }

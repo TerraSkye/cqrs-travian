@@ -5,13 +5,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*ArtifactCapturedEvent)(nil)
+var _ cqrs.Event = (*ArtifactCaptured)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&ArtifactCapturedEvent{})
+	cqrs.RegisterEvent(&ArtifactCaptured{})
 }
 
-type ArtifactCapturedEvent struct {
+type ArtifactCaptured struct {
 	WorldID         uuid.UUID
 	ArtifactID      uuid.UUID
 	PreviousVillage uuid.UUID
@@ -20,10 +20,10 @@ type ArtifactCapturedEvent struct {
 	NewPlayer       uuid.UUID
 }
 
-func (e ArtifactCapturedEvent) EventType() string {
+func (e ArtifactCaptured) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e ArtifactCapturedEvent) AggregateID() string {
+func (e ArtifactCaptured) AggregateID() string {
 	return e.ArtifactID.String()
 }

@@ -5,13 +5,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*HeroRevivedEvent)(nil)
+var _ cqrs.Event = (*HeroRevived)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&HeroRevivedEvent{})
+	cqrs.RegisterEvent(&HeroRevived{})
 }
 
-type HeroRevivedEvent struct {
+type HeroRevived struct {
 	WorldID   uuid.UUID
 	HeroID    uuid.UUID
 	PlayerID  uuid.UUID
@@ -19,10 +19,10 @@ type HeroRevivedEvent struct {
 	Health    int
 }
 
-func (e HeroRevivedEvent) EventType() string {
+func (e HeroRevived) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e HeroRevivedEvent) AggregateID() string {
+func (e HeroRevived) AggregateID() string {
 	return e.HeroID.String()
 }

@@ -5,13 +5,13 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*NatarVillageSpawnedEvent)(nil)
+var _ cqrs.Event = (*NatarVillageSpawned)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&NatarVillageSpawnedEvent{})
+	cqrs.RegisterEvent(&NatarVillageSpawned{})
 }
 
-type NatarVillageSpawnedEvent struct {
+type NatarVillageSpawned struct {
 	WorldID   uuid.UUID
 	VillageID uuid.UUID
 	Name      string
@@ -20,10 +20,10 @@ type NatarVillageSpawnedEvent struct {
 	Size      string
 }
 
-func (e NatarVillageSpawnedEvent) EventType() string {
+func (e NatarVillageSpawned) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e NatarVillageSpawnedEvent) AggregateID() string {
+func (e NatarVillageSpawned) AggregateID() string {
 	return e.VillageID.String()
 }

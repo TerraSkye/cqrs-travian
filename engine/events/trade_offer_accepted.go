@@ -1,30 +1,28 @@
 package events
 
 import (
-	"time"
-
 	"github.com/google/uuid"
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-var _ cqrs.Event = (*TradeOfferAcceptedEvent)(nil)
+var _ cqrs.Event = (*TradeOfferAccepted)(nil)
 
 func init() {
-	cqrs.RegisterEvent(&TradeOfferAcceptedEvent{})
+	cqrs.RegisterEvent(&TradeOfferAccepted{})
 }
 
-type TradeOfferAcceptedEvent struct {
+type TradeOfferAccepted struct {
 	WorldID          uuid.UUID
 	OfferID          uuid.UUID
 	AcceptingVillage uuid.UUID
 	OfferingVillage  uuid.UUID
-	DeliveryTime     time.Time
+	DeliveryTick     int64 // Tick when resources will be delivered
 }
 
-func (e TradeOfferAcceptedEvent) EventType() string {
+func (e TradeOfferAccepted) EventType() string {
 	return cqrs.TypeName(e)
 }
 
-func (e TradeOfferAcceptedEvent) AggregateID() string {
+func (e TradeOfferAccepted) AggregateID() string {
 	return e.OfferID.String()
 }
