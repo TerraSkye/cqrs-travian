@@ -2,6 +2,7 @@ package join_world
 
 import (
 	"context"
+	"cqrs-travian/engine/data"
 	"cqrs-travian/engine/events"
 	"cqrs-travian/engine/support"
 	"cqrs-travian/world"
@@ -121,6 +122,14 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 	// Generate village ID
 	villageID := uuid.New()
 
+	// Determine resource field layout from the tile at the spawn coordinate
+	fieldLayout := data.ResourceFieldLayout(3) // default 4-4-4-6
+	if s.world != nil {
+		if tile, err := s.world.ViewTile(cmd.Coordinate); err == nil {
+			fieldLayout = data.ResourceFieldLayout(int(tile.LayoutID()))
+		}
+	}
+
 	return []cqrs.Event{
 		&events.PlayerJoinedWorld{
 			WorldID:    cmd.WorldID,
@@ -130,13 +139,14 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 			Coordinate: cmd.Coordinate,
 		},
 		&events.VillageCreated{
-			WorldID:    cmd.WorldID,
-			PlayerID:   cmd.PlayerID,
-			VillageID:  villageID,
-			Name:       cmd.Username + "'s village",
-			Coordinate: cmd.Coordinate,
-			Tribe:      acc.tribe,
-			IsCapital:  true,
+			WorldID:             cmd.WorldID,
+			PlayerID:            cmd.PlayerID,
+			VillageID:           villageID,
+			Name:                cmd.Username + "'s village",
+			Coordinate:          cmd.Coordinate,
+			Tribe:               acc.tribe,
+			IsCapital:           true,
+			ResourceFieldLayout: fieldLayout,
 		},
 	}, nil
 }

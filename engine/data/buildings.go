@@ -957,3 +957,44 @@ func MaxLevel(buildingType support.BuildingType) int {
 	}
 	return len(levels) - 1
 }
+
+// resourceFieldProd maps level (0-20) to hourly production for resource fields.
+// All resource field types (Woodcutter, ClayPit, IronMine, Cropland) share the same table.
+// Ported from GameEngine/Data/buidata.php bid1-bid4 'prod' values.
+var resourceFieldProd = []int64{2, 5, 9, 15, 22, 33, 50, 70, 100, 145, 200, 280, 375, 495, 635, 800, 1000, 1300, 1600, 2000, 2450}
+
+// ResourceFieldProduction returns hourly production for a resource field at the given level.
+// Returns 0 for invalid levels.
+func ResourceFieldProduction(level int) int64 {
+	if level < 0 || level >= len(resourceFieldProd) {
+		return 0
+	}
+	return resourceFieldProd[level]
+}
+
+// resourceFieldLayouts maps tile layout ID (1-12) to building types in slots 1-18.
+// Index = slot-1. Values: 1=Woodcutter, 2=ClayPit, 3=IronMine, 4=Cropland.
+// Ported from GameEngine/Database/db_MYSQLi.php addResourceFields().
+var resourceFieldLayouts = map[int][18]support.BuildingType{
+	1:  {4, 4, 1, 4, 4, 2, 3, 4, 4, 3, 3, 4, 4, 1, 4, 2, 1, 2}, // 3-3-3-9
+	2:  {3, 4, 1, 3, 2, 2, 3, 4, 4, 3, 3, 4, 4, 1, 4, 2, 1, 2}, // 3-4-5-6
+	3:  {1, 4, 1, 3, 2, 2, 3, 4, 4, 3, 3, 4, 4, 1, 4, 2, 1, 2}, // 4-4-4-6
+	4:  {1, 4, 1, 2, 2, 2, 3, 4, 4, 3, 3, 4, 4, 1, 4, 2, 1, 2}, // 4-5-3-6
+	5:  {1, 4, 1, 3, 1, 2, 3, 4, 4, 3, 3, 4, 4, 1, 4, 2, 1, 2}, // 5-3-4-6
+	6:  {4, 4, 1, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 2, 4, 4}, // 1-1-1-15
+	7:  {1, 4, 4, 1, 2, 2, 3, 4, 4, 3, 3, 4, 4, 1, 4, 2, 1, 2}, // 4-4-3-7
+	8:  {3, 4, 4, 1, 2, 2, 3, 4, 4, 3, 3, 4, 4, 1, 4, 2, 1, 2}, // 3-4-4-7
+	9:  {3, 4, 4, 1, 1, 2, 3, 4, 4, 3, 3, 4, 4, 1, 4, 2, 1, 2}, // 4-3-4-7
+	10: {3, 4, 1, 2, 2, 2, 3, 4, 4, 3, 3, 4, 4, 1, 4, 2, 1, 2}, // 3-5-4-6
+	11: {3, 1, 1, 3, 1, 4, 4, 3, 3, 2, 2, 3, 1, 4, 4, 2, 4, 4}, // 4-3-5-6
+	12: {1, 4, 1, 1, 2, 2, 3, 4, 4, 3, 3, 4, 4, 1, 4, 2, 1, 2}, // 5-4-3-6
+}
+
+// ResourceFieldLayout returns the building types for slots 1-18 for the given tile layout ID.
+// Falls back to layout 3 (4-4-4-6) for unknown IDs.
+func ResourceFieldLayout(layoutID int) [18]support.BuildingType {
+	if layout, ok := resourceFieldLayouts[layoutID]; ok {
+		return layout
+	}
+	return resourceFieldLayouts[3]
+}

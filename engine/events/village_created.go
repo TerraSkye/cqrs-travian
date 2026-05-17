@@ -15,13 +15,14 @@ func init() {
 }
 
 type VillageCreated struct {
-	WorldID    uuid.UUID
-	PlayerID   uuid.UUID
-	VillageID  uuid.UUID
-	Name       string
-	Coordinate world.Coordinate
-	Tribe      support.Tribe
-	IsCapital  bool
+	WorldID             uuid.UUID
+	PlayerID            uuid.UUID
+	VillageID           uuid.UUID
+	Name                string
+	Coordinate          world.Coordinate
+	Tribe               support.Tribe
+	IsCapital           bool
+	ResourceFieldLayout [18]support.BuildingType // building type per slot 1-18 (index = slot-1)
 }
 
 func (e VillageCreated) EventType() string {
