@@ -66,3 +66,35 @@ Started: zo 17 mei 2026 17:46:41 CEST
 - SecondsPerTick=3600 collapses the production calculation to: prod_per_tick = hourly_rate (integer identity); smaller tick values would cause rounding-to-zero for low-level fields
 ---
 >>> Iteration 3
+
+## 2026-05-17 - queue_troops - ~28000 tokens
+
+**Legacy source studied:** `GameEngine/Technology.php` (procTrain, trainUnit, getTrainingList, meetTRequirement), `GameEngine/Data/unitdata.php` (u1-u30 stats), `GameEngine/Database/db_MYSQLi.php` (trainUnit)
+
+**What was extracted:**
+- Events: TroopTrainingQueued (existing), ResourcesConsumed (existing)
+- Command: QueueTroops — player queues troop training at a specific building slot
+- Business rules:
+  - Village must exist and be owned by the commanding player
+  - TroopType must be a player-trainable unit (types 1-30; 31+ are nature/natar/non-trainable)
+  - TroopType must match the village's tribe
+  - BuildingSlot (19-40) must contain the appropriate training building (Barracks/Stable/Workshop/Residence/Palace)
+  - Training building must be at level ≥ 1
+  - Resources deducted immediately on queue (cost * amount)
+  - Training time per unit = round((100 * 0.9^(level-1) / 100) * base_time) — building level reduces training time by 10% per level
+
+**Files created/modified:**
+- `engine/data/units.go` — unit training data (costs, base times) for all 30 playable troop types; training building mapping; TrainingTimePerUnit formula
+- `engine/slices/queue_troops/command.go` — command + evolve + decide
+- `engine/slices/queue_troops/command_test.go` — 12 tests (all guards + 3 happy paths)
+- `engine/slices/queue_troops/doc.go` — package docs
+- `engine/slices/queue_troops/http.go` — HTTP handler
+
+**Learnings:**
+- Go tribe constants: Roman="roman", Gual="gual" (typo for Gaul), Teutons="teutons" — note plural Teutons vs singular Roman/Gual
+- TroopType ordering in Go: 1-10=Roman, 11-20=Teuton, 21-30=Gaul (matches PHP u1-u10/u11-u20/u21-u30 unit numbering)
+- Training speed formula for all standard buildings: each = round(100 * 0.9^(level-1) / 100 * base_time) where base_time is in seconds from unitdata.php
+- PHP Scout (u14) is in the Barracks category (infantry), not Stables (cavalry) despite being a mounted unit in some Travian versions
+- Expansion units (chiefs/settlers, types 9,10,19,20,29,30) can be trained in either Residence or Palace — decide accepts either building type
+---
+>>> Iteration 4
