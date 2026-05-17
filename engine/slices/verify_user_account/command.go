@@ -38,25 +38,27 @@ type accountState struct {
 	verified bool
 }
 
-var initalState = state{
-	accounts: make(map[string]accountState),
+func initialState() state {
+	return state{
+		accounts: make(map[string]accountState),
+	}
 }
 
 func evolve(s state, envelope *cqrs.Envelope) state {
 	switch event := envelope.Event.(type) {
-	case *events.UserAccountCreatedEvent:
+	case *events.UserAccountCreated:
 		acc := s.accounts[event.Username]
 		acc.exists = true
 		s.accounts[event.Username] = acc
 		return s
 
-	case *events.UserAccountVerificationTokenCreatedEvent:
+	case *events.UserAccountVerificationTokenCreated:
 		acc := s.accounts[event.Username]
 		acc.token = event.Token
 		s.accounts[event.Username] = acc
 		return s
 
-	case *events.UserAccountVerifiedEvent:
+	case *events.UserAccountVerified:
 		acc := s.accounts[event.Username]
 		acc.verified = true
 		s.accounts[event.Username] = acc
@@ -90,7 +92,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 	}
 
 	return []cqrs.Event{
-		&events.UserAccountVerifiedEvent{
+		&events.UserAccountVerified{
 			WorldID:  cmd.WorldID,
 			Username: cmd.Username,
 		},
@@ -100,7 +102,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 func NewCommandHandler(eventStore cqrs.EventStore) func(ctx context.Context, cmd Command) (cqrs.AppendResult, error) {
 	return cqrs.NewCommandHandler(
 		eventStore,
-		initalState,
+		initialState,
 		evolve,
 		decide,
 		cqrs.WithStreamState(cqrs.StreamExists{}))

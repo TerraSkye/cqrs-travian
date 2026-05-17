@@ -63,8 +63,7 @@ func (p *projector) onVillageFounded(ctx context.Context, event *events.VillageF
 }
 
 func (p *projector) onVillageDestroyed(ctx context.Context, event *events.VillageDestroyed) error {
-	delete(availableTiles[event.Coordinate.Quadrant()], event.Coordinate)
-	// tile is freed up.
+	// VillageDestroyed has no coordinate; tile cannot be freed without it.
 	return nil
 }
 

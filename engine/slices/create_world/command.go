@@ -35,13 +35,13 @@ type state struct {
 	exists bool
 }
 
-var initalState = state{
-	exists: false,
+func initialState() state {
+	return state{}
 }
 
 func evolve(s state, envelope *cqrs.Envelope) state {
 	switch envelope.Event.(type) {
-	case *events.WorldCreatedEvent:
+	case *events.WorldCreated:
 		s.exists = true
 		return s
 	}
@@ -71,7 +71,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 	}
 
 	return []cqrs.Event{
-		&events.WorldCreatedEvent{
+		&events.WorldCreated{
 			WorldID:         cmd.WorldID,
 			Name:            cmd.Name,
 			Seed:            cmd.Seed,
@@ -85,7 +85,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 func NewCommandHandler(eventStore cqrs.EventStore) func(ctx context.Context, cmd Command) (cqrs.AppendResult, error) {
 	return cqrs.NewCommandHandler(
 		eventStore,
-		initalState,
+		initialState,
 		evolve,
 		decide,
 		cqrs.WithStreamState(cqrs.NoStream{}))

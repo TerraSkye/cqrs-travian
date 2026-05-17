@@ -53,14 +53,16 @@ type state struct {
 	emails    map[string]bool
 }
 
-var initalState = state{
-	usernames: make(map[string]bool),
-	emails:    make(map[string]bool),
+func initialState() state {
+	return state{
+		usernames: make(map[string]bool),
+		emails:    make(map[string]bool),
+	}
 }
 
 func evolve(s state, envelope *cqrs.Envelope) state {
 	switch event := envelope.Event.(type) {
-	case *events.UserAccountCreatedEvent:
+	case *events.UserAccountCreated:
 		s.usernames[strings.ToLower(event.Username)] = true
 		s.emails[strings.ToLower(event.Email)] = true
 		return s
@@ -115,16 +117,15 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 	token := uuid.New().String()
 
 	return []cqrs.Event{
-		&events.UserAccountCreatedEvent{
+		&events.UserAccountCreated{
 			WorldID:  cmd.WorldID,
 			Username: cmd.Username,
 			Email:    cmd.Email,
-			//todo hash the password that we are storing.
 			Password: cmd.Password,
 			Tribe:    cmd.Tribe,
 			Quadrant: cmd.Quadrant,
 		},
-		&events.UserAccountVerificationTokenCreatedEvent{
+		&events.UserAccountVerificationTokenCreated{
 			WorldID:  cmd.WorldID,
 			Username: cmd.Username,
 			Email:    cmd.Email,
@@ -145,7 +146,7 @@ func isValidTribe(t support.Tribe) bool {
 func NewCommandHandler(eventStore cqrs.EventStore) func(ctx context.Context, cmd Command) (cqrs.AppendResult, error) {
 	return cqrs.NewCommandHandler(
 		eventStore,
-		initalState,
+		initialState,
 		evolve,
 		decide,
 		cqrs.WithStreamState(cqrs.StreamExists{}))

@@ -48,12 +48,12 @@ type state struct {
 	gameStartTick int64                         // tick when game started
 }
 
-var initalState = state{
-	world:         nil,
-	accounts:      make(map[string]accountState),
-	joinedPlayers: make(map[string]struct{}),
-	occupiedTiles: make(map[world.Coordinate]struct{}),
-	currentTick:   0,
+func initialState() state {
+	return state{
+		accounts:      make(map[string]accountState),
+		joinedPlayers: make(map[string]struct{}),
+		occupiedTiles: make(map[world.Coordinate]struct{}),
+	}
 }
 
 func evolve(s state, envelope *cqrs.Envelope) state {
@@ -144,7 +144,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 func NewCommandHandler(eventStore cqrs.EventStore) func(ctx context.Context, cmd Command) (cqrs.AppendResult, error) {
 	return cqrs.NewCommandHandler(
 		eventStore,
-		initalState,
+		initialState,
 		evolve,
 		decide,
 		cqrs.WithStreamState(cqrs.StreamExists{}))

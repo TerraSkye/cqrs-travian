@@ -22,5 +22,5 @@ type QueryHandler struct {
 }
 
 func (q *QueryHandler) HandleQuery(ctx context.Context, query Query) (*ReadModel, error) {
-
+	return nil, nil
 }
