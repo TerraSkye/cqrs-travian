@@ -98,3 +98,30 @@ Started: zo 17 mei 2026 17:46:41 CEST
 - Expansion units (chiefs/settlers, types 9,10,19,20,29,30) can be trained in either Residence or Palace — decide accepts either building type
 ---
 >>> Iteration 4
+
+## 2026-05-17 - complete_building - ~8000 tokens
+
+**Legacy source studied:** `GameEngine/Automation.php` (buildComplete function, lines 636-747)
+
+**What was extracted:**
+- Events: BuildingCompleted (existing), BuildingQueued (existing), BuildingCancelled (existing)
+- Command: CompleteBuilding — automation dispatches when a queued building's timer expires
+- Business rules:
+  - Village must exist
+  - QueueID must be in the pending queue (not cancelled, not already completed)
+  - Idempotent: if QueueID already in completed set, return nil nil (no-op)
+  - Emits BuildingCompleted with the slot's new level (supplied by processor from BuildingQueued data)
+
+**Files created/modified:**
+- `engine/slices/complete_building/command.go` — command + evolve + decide; state tracks pending/completed QueueID sets
+- `engine/slices/complete_building/command_test.go` — 7 tests (5 guards + happy path + ceilDiv unit test)
+- `engine/slices/complete_building/processor.go` — automation: tracks per-village field/building job slots with endTick; dispatches CompleteBuilding on Tick
+- `engine/slices/complete_building/doc.go` — package docs
+
+**Learnings:**
+- BuildingQueued.DurationTicks is actually in seconds (named misleadingly); must convert to ticks: ceilDiv(durationSecs, 3600)
+- Processor tracks two separate job slots per village (fieldJob for slots 1-18, buildingJob for 19-40) matching Roman dual-queue mechanic enforced in queue_building
+- endTick computed as currentTick + ceilDiv(durationSecs, secondsPerTick) at the moment BuildingQueued event arrives; currentTick is maintained from Tick events
+- onTick acquires write lock to snapshot currentTick + ready jobs, then releases before dispatching commands to avoid holding lock during I/O
+---
+>>> Iteration 5
