@@ -12,15 +12,6 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-const (
-	AllowedLayoutID = 3 // "4-4-4-6" layout
-
-	// Spawn radius configuration
-	TicksPerExpansion = 5   // How many ticks before radius grows
-	WorldSpeed        = 1.0 // Multiplier for radius growth rate
-	MinSpawnRadius    = 1   // Minimum spawn radius (for game start)
-)
-
 var (
 	ErrAccountNotFound      = errors.New("account not found")
 	ErrAccountNotVerified   = errors.New("account not verified")
@@ -28,17 +19,13 @@ var (
 	ErrNoSpawnLocationFound = errors.New("no available spawn location in quadrant")
 )
 
-// coord represents a simple x,y coordinate for map keys
-type coord struct {
-	X, Y int
-}
-
 var _ cqrs.Command = (*Command)(nil)
 
 type Command struct {
-	WorldID  uuid.UUID
-	PlayerID uuid.UUID
-	Username string
+	WorldID    uuid.UUID
+	PlayerID   uuid.UUID
+	Username   string
+	Coordinate world.Coordinate
 }
 
 func (c Command) AggregateID() string {
@@ -49,24 +36,23 @@ type accountState struct {
 	exists   bool
 	verified bool
 	tribe    support.Tribe
-	quadrant support.Quadrant
 }
 
 type state struct {
 	world         world.World
 	seed          rand.Source
-	accounts      map[string]accountState // username -> state
-	joinedPlayers map[string]struct{}     // username -> joined
-	occupiedTiles map[coord]struct{}      // coord -> occupied
-	currentTick   int64                   // current game tick
-	gameStartTick int64                   // tick when game started
+	accounts      map[string]accountState       // username -> state
+	joinedPlayers map[string]struct{}           // username -> joined
+	occupiedTiles map[world.Coordinate]struct{} // coord -> occupied
+	currentTick   int64                         // current game tick
+	gameStartTick int64                         // tick when game started
 }
 
 var initalState = state{
 	world:         nil,
 	accounts:      make(map[string]accountState),
 	joinedPlayers: make(map[string]struct{}),
-	occupiedTiles: make(map[coord]struct{}),
+	occupiedTiles: make(map[world.Coordinate]struct{}),
 	currentTick:   0,
 }
 
@@ -86,7 +72,6 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 		acc := s.accounts[event.Username]
 		acc.exists = true
 		acc.tribe = event.Tribe
-		acc.quadrant = event.Quadrant
 		s.accounts[event.Username] = acc
 		return s
 
@@ -101,13 +86,11 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 		return s
 
 	case *events.VillageCreated:
-		c := coord{X: event.Coordinate.X(), Y: event.Coordinate.Y()}
-		s.occupiedTiles[c] = struct{}{}
+		s.occupiedTiles[event.Coordinate] = struct{}{}
 		return s
 
 	case *events.VillageFounded:
-		c := coord{X: event.Coordinate.X(), Y: event.Coordinate.Y()}
-		s.occupiedTiles[c] = struct{}{}
+		s.occupiedTiles[event.Coordinate] = struct{}{}
 		return s
 	}
 
@@ -131,9 +114,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 		return nil, ErrAlreadyJoined
 	}
 
-	// Find spawn location in the account's chosen quadrant
-	spawnCoordinate, found := findFirstAvailableTile(s, acc.quadrant)
-	if !found {
+	if _, isOccupied := s.occupiedTiles[cmd.Coordinate]; isOccupied {
 		return nil, ErrNoSpawnLocationFound
 	}
 
@@ -146,14 +127,14 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 			PlayerID:   cmd.PlayerID,
 			Username:   cmd.Username,
 			Tribe:      acc.tribe,
-			Coordinate: spawnCoordinate,
+			Coordinate: cmd.Coordinate,
 		},
 		&events.VillageCreated{
 			WorldID:    cmd.WorldID,
 			PlayerID:   cmd.PlayerID,
 			VillageID:  villageID,
 			Name:       cmd.Username + "'s village",
-			Coordinate: spawnCoordinate,
+			Coordinate: cmd.Coordinate,
 			Tribe:      acc.tribe,
 			IsCapital:  true,
 		},

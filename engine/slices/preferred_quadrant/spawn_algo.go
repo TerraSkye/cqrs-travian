@@ -1,6 +1,7 @@
-package join_world
+package preffered_quadrant
 
 import (
+	"cqrs-travian/engine/slices/join_world"
 	"cqrs-travian/engine/support"
 	"cqrs-travian/world"
 	"math"
@@ -15,17 +16,17 @@ import (
 //   - radiusMin² = (2 * effectiveExpansion)²
 //   - radiusMax² = (4 * effectiveExpansion)²
 func calculateSpawnRadius(ticksElapsed int64, worldMax int) (radiusMinSq, radiusMaxSq int64) {
-	effectiveExpansion := float64(ticksElapsed) / float64(TicksPerExpansion) * WorldSpeed
+	effectiveExpansion := float64(ticksElapsed) / float64(join_world.TicksPerExpansion) * join_world.WorldSpeed
 
 	radiusMin := 2 * effectiveExpansion
 	radiusMax := 4 * effectiveExpansion
 
 	// Ensure minimum spawn radius at game start
-	if radiusMin < float64(MinSpawnRadius) {
-		radiusMin = float64(MinSpawnRadius)
+	if radiusMin < float64(join_world.MinSpawnRadius) {
+		radiusMin = float64(join_world.MinSpawnRadius)
 	}
-	if radiusMax < float64(MinSpawnRadius*2) {
-		radiusMax = float64(MinSpawnRadius * 2)
+	if radiusMax < float64(join_world.MinSpawnRadius*2) {
+		radiusMax = float64(join_world.MinSpawnRadius * 2)
 	}
 
 	radiusMinSq = int64(math.Floor(radiusMin * radiusMin))
@@ -73,7 +74,7 @@ func isInQuadrant(x, y int, quadrant support.Quadrant) bool {
 //  2. Find all valid tiles within radius ring and quadrant
 //  3. Randomly select one tile from results
 //  4. If no tiles found in quadrant, try other quadrants or expand radius
-func findFirstAvailableTile(s state, quadrant support.Quadrant) (world.Coordinate, bool) {
+func findFirstAvailableTile(s join_world.state, quadrant support.Quadrant) (world.Coordinate, bool) {
 
 	random := rand.New(s.seed)
 
@@ -125,7 +126,7 @@ func findFirstAvailableTile(s state, quadrant support.Quadrant) (world.Coordinat
 }
 
 // collectValidTiles finds all valid spawn tiles within the given radius ring and quadrant.
-func collectValidTiles(s state, radiusMinSq, radiusMaxSq int64, quadrant support.Quadrant) []world.Coordinate {
+func collectValidTiles(s join_world.state, radiusMinSq, radiusMaxSq int64, quadrant support.Quadrant) []world.Coordinate {
 	var validTiles []world.Coordinate
 	worldSize := s.world.Size()
 	halfSize := worldSize / 2
@@ -156,7 +157,7 @@ func collectValidTiles(s state, radiusMinSq, radiusMaxSq int64, quadrant support
 
 // isValidSpawnTile checks if a tile at (x, y) is a valid spawn location.
 // Returns the coordinate if valid, along with a boolean indicating validity.
-func isValidSpawnTile(s state, x, y int) (world.Coordinate, bool) {
+func isValidSpawnTile(s join_world.state, x, y int) (world.Coordinate, bool) {
 	coordinate, err := s.world.GetCoordinate(x, y)
 	if err != nil {
 		return world.Coordinate{}, false
@@ -173,12 +174,12 @@ func isValidSpawnTile(s state, x, y int) (world.Coordinate, bool) {
 	}
 
 	// Must be 4-4-4-6 layout
-	if tile.LayoutID() != AllowedLayoutID {
+	if tile.LayoutID() != join_world.AllowedLayoutID {
 		return world.Coordinate{}, false
 	}
 
 	// Must not be occupied
-	c := coord{X: x, Y: y}
+	c := join_world.coord{X: x, Y: y}
 	if _, ok := s.occupiedTiles[c]; ok {
 		return world.Coordinate{}, false
 	}
