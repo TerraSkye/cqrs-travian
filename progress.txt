@@ -1,0 +1,34 @@
+# Ralph Progress Log
+Started: zo 17 mei 2026 17:46:41 CEST
+---
+>>> Iteration 1
+
+## 2026-05-17 - queue_building - ~18000 tokens
+
+**Legacy source studied:** `GameEngine/Building.php`, `GameEngine/Data/buidata.php`, `GameEngine/Database/db_MYSQLi.php`, `install/data/sql.sql`
+
+**What was extracted:**
+- Events: BuildingQueued (existing), ResourcesConsumed (existing)
+- Command: QueueBuilding — player queues a building upgrade or new construction
+- Business rules:
+  - Village must exist and be owned by the commanding player
+  - Resources deducted immediately on queue
+  - Queue capacity: Gauls/Teutons 1 total; Romans 1 per track (fields vs buildings)
+  - Building must not be at max level
+  - Cost looked up from server-side data table (buidata.php ported to Go)
+
+**Files created/modified:**
+- `engine/data/buildings.go` — full building cost data (42 types) ported from buidata.php
+- `engine/slices/queue_building/command.go` — command + evolve + decide
+- `engine/slices/queue_building/command_test.go` — 10 tests (all guards + happy paths)
+- `engine/slices/queue_building/doc.go` — package docs
+- `engine/slices/queue_building/http.go` — HTTP handler
+- `engine/slices/join_world/spawn.go` — exported spawn constants (AllowedLayoutID etc.)
+- Pre-existing build errors fixed: event type names (*Event suffix wrong), initialState must be func() T not T value, spawn_algo cross-package reference of unexported state type
+
+**Learnings:**
+- buidata.php: index N = cost to reach level N; index 0 for resource fields is base production (no cost); index 0 for town buildings is placeholder (cost for level 1 is at index 1, matching currentLevel=0 + 1 formula)
+- Romans get two separate build queues (resource fields track + buildings track); other tribes have one shared queue
+- InitialState[T] in eventsourcing is func() T — must pass a function, not a value
+- BuildingCompleted evolve must not be guarded by prior BuildingQueued (events can arrive from automation)
+---
