@@ -32,3 +32,37 @@ Started: zo 17 mei 2026 17:46:41 CEST
 - InitialState[T] in eventsourcing is func() T — must pass a function, not a value
 - BuildingCompleted evolve must not be guarded by prior BuildingQueued (events can arrive from automation)
 ---
+>>> Iteration 2
+
+## 2026-05-17 - resource_production - ~22000 tokens
+
+**Legacy source studied:** `GameEngine/Village.php` (getWoodProd/getClayProd/getIronProd/getCropProd, calculateProduction, processProduction), `GameEngine/Data/buidata.php` (bid1-bid4 prod values), `GameEngine/Database/db_MYSQLi.php` (addResourceFields)
+
+**What was extracted:**
+- Events: ResourcesProduced (existing)
+- Command: ProduceResources — automation dispatches per village per tick
+- Business rules:
+  - Village must exist
+  - Idempotent: skip if already produced for current or earlier tick
+  - Skip if total production amount is zero (no fields built)
+  - Production rate = sum of `resourceFieldProd[level]` for each slot's building type
+  - All 4 resource field types (Woodcutter/ClayPit/IronMine/Cropland) share the same production table
+  - SecondsPerTick=3600 so each tick produces exactly the hourly production rate
+
+**Files created/modified:**
+- `engine/data/buildings.go` — added ResourceFieldProduction (21-level prod table) and ResourceFieldLayout (all 12 tile layouts ported from db_MYSQLi.php addResourceFields)
+- `engine/events/village_created.go` — added ResourceFieldLayout [18]BuildingType field
+- `engine/slices/join_world/command.go` — populate ResourceFieldLayout from world tile LayoutID on village creation
+- `engine/slices/resource_production/command.go` — command + evolve + decide
+- `engine/slices/resource_production/command_test.go` — 5 tests
+- `engine/slices/resource_production/processor.go` — automation: tracks villages, dispatches ProduceResources on Tick
+- `engine/slices/resource_production/doc.go` — package docs
+
+**Learnings:**
+- All resource field types (bid1-bid4) share identical production rates per level (2,5,9,15,22,33,50,70,100,145,200,280,375,495,635,800,1000,1300,1600,2000,2450 /hr)
+- addResourceFields() in db_MYSQLi.php contains the concrete slot→type mapping for all 12 tile layouts; verified against tileLayouts map in world/tile.go
+- Processor snapshots village state under RLock before dispatching commands to avoid holding the lock during I/O
+- VillageCreated event extended with ResourceFieldLayout; zero values (BuildingType=0) in existing tests are harmless — the production switch statement ignores unknown types
+- SecondsPerTick=3600 collapses the production calculation to: prod_per_tick = hourly_rate (integer identity); smaller tick values would cause rounding-to-zero for low-level fields
+---
+>>> Iteration 3
