@@ -188,23 +188,3 @@ func TestCompleteBuilding_Guard_CancelledBuilding(t *testing.T) {
 		t.Fatalf("expected ErrBuildingNotQueued for cancelled building, got %v", err)
 	}
 }
-
-func TestCeilDiv(t *testing.T) {
-	tests := []struct {
-		a, b, want int64
-	}{
-		{0, 3600, 0},
-		{-1, 3600, 0},
-		{3600, 3600, 1},
-		{3601, 3600, 2},
-		{600, 3600, 1},   // 10-minute build → 1 tick
-		{7200, 3600, 2},  // 2-hour build → 2 ticks
-		{7201, 3600, 3},  // just over 2 hours → 3 ticks
-	}
-	for _, tt := range tests {
-		got := ceilDiv(tt.a, tt.b)
-		if got != tt.want {
-			t.Errorf("ceilDiv(%d, %d) = %d, want %d", tt.a, tt.b, got, tt.want)
-		}
-	}
-}

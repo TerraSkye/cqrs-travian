@@ -25,7 +25,7 @@ type TroopTrainingQueued struct {
 }
 
 func (e TroopTrainingQueued) EventType() string {
-	return cqrs.TypeName(e)
+	return "TroopTrainingQueued"
 }
 
 func (e TroopTrainingQueued) AggregateID() string {

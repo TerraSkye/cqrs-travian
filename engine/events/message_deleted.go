@@ -18,7 +18,7 @@ type MessageDeleted struct {
 }
 
 func (e MessageDeleted) EventType() string {
-	return cqrs.TypeName(e)
+	return "MessageDeleted"
 }
 
 func (e MessageDeleted) AggregateID() string {

@@ -23,7 +23,7 @@ type ReinforcementArrived struct {
 }
 
 func (e ReinforcementArrived) EventType() string {
-	return cqrs.TypeName(e)
+	return "ReinforcementArrived"
 }
 
 func (e ReinforcementArrived) AggregateID() string {

@@ -18,7 +18,7 @@ type PlayerDeleted struct {
 }
 
 func (e PlayerDeleted) EventType() string {
-	return cqrs.TypeName(e)
+	return "PlayerDeleted"
 }
 
 func (e PlayerDeleted) AggregateID() string {

@@ -18,7 +18,7 @@ type VillageAbandoned struct {
 }
 
 func (e VillageAbandoned) EventType() string {
-	return cqrs.TypeName(e)
+	return "VillageAbandoned"
 }
 
 func (e VillageAbandoned) AggregateID() string {

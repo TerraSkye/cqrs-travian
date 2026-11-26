@@ -3,6 +3,7 @@ package create_user_account
 import (
 	"context"
 	"cqrs-travian/engine/support"
+	"cqrs-travian/world"
 	"encoding/json"
 	"net/http"
 
@@ -55,7 +56,7 @@ func decodeCreateUserAccountRequest(ctx context.Context, r *http.Request) (inter
 		Email:    payload.Data.Email,
 		Password: payload.Data.Password,
 		Tribe:    support.Tribe(payload.Data.Tribe),
-		Quadrant: support.Quadrant(payload.Data.Quadrant),
+		Quadrant: world.Quadrant(payload.Data.Quadrant),
 	}
 	return cmd, nil
 }

@@ -20,7 +20,7 @@ type OasisAnimalsSpawned struct {
 }
 
 func (e OasisAnimalsSpawned) EventType() string {
-	return cqrs.TypeName(e)
+	return "OasisAnimalsSpawned"
 }
 
 func (e OasisAnimalsSpawned) AggregateID() string {

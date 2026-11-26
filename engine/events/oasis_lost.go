@@ -21,7 +21,7 @@ type OasisLost struct {
 }
 
 func (e OasisLost) EventType() string {
-	return cqrs.TypeName(e)
+	return "OasisLost"
 }
 
 func (e OasisLost) AggregateID() string {

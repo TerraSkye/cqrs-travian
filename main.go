@@ -1,104 +1,55 @@
 package main
 
+//go:generate go tool templ generate
+
 import (
 	"context"
-	"cqrs-travian/engine"
-	"cqrs-travian/engine/domain"
-	cmd "cqrs-travian/engine/domain/commands"
-	_ "cqrs-travian/engine/handlers"
-	world_listing "cqrs-travian/engine/world-listing"
-	"cqrs-travian/infra"
-	"cqrs-travian/world"
-	"fmt"
+	"cqrs-travian/cmd"
+	"log/slog"
 	"os"
-	"os/signal"
-	"time"
 
-	"github.com/google/uuid"
+	"github.com/joho/godotenv"
 	"github.com/sirupsen/logrus"
-	cqrs "github.com/terraskye/eventsourcing"
+	"github.com/spf13/cobra"
 )
 
+var RootCmd = &cobra.Command{
+	Use:   "app",
+	Short: "A brief description of your application",
+	Long: `A longer description that spans multiple lines and likely contains
+			examples and usage of using your application. For example:
+			Cobra is a CLI library for Go that empowers applications.
+			This application is a tool to generate the needed files
+			to quickly create a Cobra application.`,
+	// Uncomment the following line if your bare application
+	// has an action associated with it:
+	//	Run: func(cmd *cobra.Command, args []string) { },
+}
+
+func init() {
+	if err := godotenv.Load(); err != nil {
+		slog.Warn("Did not load .env file", "build", BuildNumber)
+	}
+}
+
 func main() {
+	RootCmd.AddCommand(
+		&cobra.Command{
+			Use:   "serve",
+			Short: "starts a server",
+			Long:  `starts a configured server`,
+			Run:   cmd.NewApiService(logrus.WithField("service", "api").WithField("build", BuildNumber)).Run,
+		},
+	)
 
-	log := logrus.StandardLogger()
-
-	worldID := uuid.New()
-
-	karte := world.NewWorld(1, 400)
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	var eventBus cqrs.EventBus
-
-	{
-		eventBus = cqrs.NewEventBus()
+	shutdown, err := setupOTelSDK(context.Background())
+	if err != nil {
+		slog.Error(err.Error())
 	}
 
-	var eventStore cqrs.EventStore
-
-	{
-		eventStore = cqrs.NewMemoryStore(eventBus)
+	if err := RootCmd.Execute(); err != nil {
+		shutdown(context.Background())
+		slog.Error(err.Error())
+		os.Exit(1)
 	}
-
-	var commandHandler cqrs.CommandHandler
-
-	{
-		commandHandler = cqrs.NewCommandHandler(
-			eventStore,
-			engine.AggregateForCommand,
-			engine.DispatchEvent,
-			engine.DispatchCommand,
-		)
-
-		commandHandler = infra.NewLoggingCommandHandler(commandHandler, log.WithField("service", "commandhandler"))
-	}
-
-	var commandBus cqrs.CommandBus
-
-	{
-		commandBus = cqrs.NewCommandBus(1000)
-	}
-
-	commandBus.AddHandler(commandHandler.Handle)
-
-	{
-		// world listings
-
-		world_listing.NewQueryHandler(eventStore)
-
-	}
-
-	go func(ctx context.Context) {
-		ticker := time.NewTicker(1 * time.Microsecond)
-		defer ticker.Stop()
-
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-
-				// push the command, ignoring errors for now
-				_ = commandBus.Send(cqrs.WithCausationId(ctx, "ticker"), &cmd.Tick{
-					WorldID: worldID,
-				})
-			}
-		}
-	}(ctx)
-
-	// Capture OS interrupt signal to cancel context gracefully (optional)
-	c := make(chan os.Signal, 1)
-	signal.Notify(c, os.Interrupt)
-	go func() {
-		<-c
-		cancel()
-	}()
-
-	// Block here until context is cancelled
-	<-ctx.Done()
-
-	fmt.Println("Context cancelled, exiting")
-
 }

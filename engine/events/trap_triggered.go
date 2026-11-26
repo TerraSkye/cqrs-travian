@@ -23,7 +23,7 @@ type TrapTriggered struct {
 }
 
 func (e TrapTriggered) EventType() string {
-	return cqrs.TypeName(e)
+	return "TrapTriggered"
 }
 
 func (e TrapTriggered) AggregateID() string {

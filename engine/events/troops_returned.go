@@ -22,7 +22,7 @@ type TroopsReturned struct {
 }
 
 func (e TroopsReturned) EventType() string {
-	return cqrs.TypeName(e)
+	return "TroopsReturned"
 }
 
 func (e TroopsReturned) AggregateID() string {

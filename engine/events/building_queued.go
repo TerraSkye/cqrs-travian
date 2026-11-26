@@ -26,7 +26,7 @@ type BuildingQueued struct {
 }
 
 func (e BuildingQueued) EventType() string {
-	return cqrs.TypeName(e)
+	return "BuildingQueued"
 }
 
 func (e BuildingQueued) AggregateID() string {

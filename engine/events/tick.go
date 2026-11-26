@@ -17,7 +17,7 @@ type Tick struct {
 }
 
 func (e Tick) EventType() string {
-	return cqrs.TypeName(e)
+	return "Tick"
 }
 
 func (e Tick) AggregateID() string {

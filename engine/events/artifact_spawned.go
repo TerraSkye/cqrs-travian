@@ -22,7 +22,7 @@ type ArtifactSpawned struct {
 }
 
 func (e ArtifactSpawned) EventType() string {
-	return cqrs.TypeName(e)
+	return "ArtifactSpawned"
 }
 
 func (e ArtifactSpawned) AggregateID() string {

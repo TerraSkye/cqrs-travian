@@ -19,7 +19,7 @@ type OasisAbandoned struct {
 }
 
 func (e OasisAbandoned) EventType() string {
-	return cqrs.TypeName(e)
+	return "OasisAbandoned"
 }
 
 func (e OasisAbandoned) AggregateID() string {

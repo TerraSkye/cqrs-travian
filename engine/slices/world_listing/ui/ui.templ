@@ -1,0 +1,46 @@
+package ui
+
+import (
+	"strconv"
+
+	"cqrs-travian/engine/slices/world_listing"
+)
+
+// PlayerCounter renders the "players per world" summary table shown on the homepage.
+templ PlayerCounter(worlds []world_listing.World) {
+	<table>
+		<tbody>
+			if len(worlds) == 0 {
+				<tr>
+					<th>No worlds available</th>
+					<td>—</td>
+				</tr>
+			}
+			for _, w := range worlds {
+				<tr>
+					<th>{ w.Name } ({ strconv.Itoa(w.Speed) }x)</th>
+					<td>{ strconv.FormatInt(w.PlayerCount, 10) } players</td>
+				</tr>
+			}
+		</tbody>
+	</table>
+}
+
+// WorldListItems renders the <li> world picker entries used by both the login
+// and signup overlays, which differ only in link target and styling class.
+templ WorldListItems(worlds []world_listing.World, cssClass, hrefPrefix string) {
+	if len(worlds) == 0 {
+		<li>No worlds available at this time.</li>
+	}
+	for _, w := range worlds {
+		<li class={ "w_big " + cssClass } style="background-image:url('/assets/img/en/welten/en1_big.jpg');">
+			<a href={ templ.URL(hrefPrefix + w.Id.String()) }>
+				<img class="w_button" src="/assets/img/un/x.gif" alt="World" title={ w.Name + " | " + strconv.FormatInt(w.PlayerCount, 10) + " Players | " + strconv.Itoa(w.Speed) + "x Speed" }/>
+			</a>
+			<div class="label_players c0">Players:</div>
+			<div class="players c1">{ strconv.FormatInt(w.PlayerCount, 10) }</div>
+			<div class="label_online c0">Speed:</div>
+			<div class="online c1">{ strconv.Itoa(w.Speed) }x</div>
+		</li>
+	}
+}

@@ -23,7 +23,7 @@ type BuildingCompleted struct {
 }
 
 func (e BuildingCompleted) EventType() string {
-	return cqrs.TypeName(e)
+	return "BuildingCompleted"
 }
 
 func (e BuildingCompleted) AggregateID() string {

@@ -1,0 +1,912 @@
+package ui
+
+import (
+	"cqrs-travian/engine/slices/village_overview"
+	"cqrs-travian/engine/support"
+)
+
+// ResourceBar renders the #res bar at the top of every village page: stock
+// and capacity per resource, and the crop balance (consumption/production),
+// as Templates/res.tpl did. The title of each cell is the hourly production.
+templ ResourceBar(v *village_overview.Village) {
+	{{ prod := v.Production() }}
+	{{ capacity := v.Capacity() }}
+	<div id="res">
+		<div id="resWrap">
+			<table cellpadding="1" cellspacing="1">
+				<tbody>
+					<tr>
+						<td><img src="/assets/img/x.gif" class="r1" alt="Lumber" title="Lumber"/></td>
+						<td id="l4" title={ i64toa(prod[0]) }>{ i64toa(v.Resources[0]) }/{ i64toa(capacity[0]) }</td>
+						<td><img src="/assets/img/x.gif" class="r2" alt="Clay" title="Clay"/></td>
+						<td id="l3" title={ i64toa(prod[1]) }>{ i64toa(v.Resources[1]) }/{ i64toa(capacity[1]) }</td>
+						<td><img src="/assets/img/x.gif" class="r3" alt="Iron" title="Iron"/></td>
+						<td id="l2" title={ i64toa(prod[2]) }>{ i64toa(v.Resources[2]) }/{ i64toa(capacity[2]) }</td>
+						<td><img src="/assets/img/x.gif" class="r4" alt="Crop" title="Crop"/></td>
+						<td id="l1" title={ i64toa(prod[3]) }>{ i64toa(v.Resources[3]) }/{ i64toa(capacity[3]) }</td>
+						<td><img src="/assets/img/x.gif" class="r5" alt="Crop consumption" title="Crop consumption"/></td>
+						<td>{ i64toa(v.CropConsumption()) }/{ i64toa(v.FieldProduction()[3]) }</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
+}
+
+// ResourceFields renders dorf1's village map: the 18 resource fields with
+// their level sprites and the clickable areas over them, as
+// Templates/field.tpl did. Links go to the slot's build page under worldPath.
+templ ResourceFields(worldPath string, v *village_overview.Village) {
+	<map name="rx" id="rx">
+		for _, h := range fieldHotspots {
+			{{ s := v.Slots[h.Slot] }}
+			<area href={ templ.URL(worldPath + "/build?id=" + itoa(h.Slot)) } coords={ h.Coords } shape={ h.Shape } title={ slotTitle(s.Type, s.Level, s.Upgrading) }/>
+		}
+		<area href={ templ.URL(worldPath + "/dorf2") } coords="144,131,36" shape="circle" title="Village centre" alt=""/>
+	</map>
+	<div id="village_map" class="f3">
+		for slot := 1; slot <= village_overview.ResourceFieldSlots; slot++ {
+			{{ s := v.Slots[slot] }}
+			if s.Type != 0 {
+				<img src="/assets/img/x.gif" class={ "reslevel", "rf" + itoa(slot), levelClass(s.Level, s.Upgrading) } alt={ slotTitle(s.Type, s.Level, s.Upgrading) }/>
+			}
+		}
+		<img id="resfeld" usemap="#rx" src="/assets/img/x.gif" alt=""/>
+	</div>
+}
+
+// Production renders the hourly production table of dorf1's map_details, as
+// Templates/production.tpl did.
+templ Production(v *village_overview.Village) {
+	{{ prod := v.Production() }}
+	<table id="production" cellpadding="1" cellspacing="1">
+		<thead>
+			<tr><th colspan="4">Production per hour:</th></tr>
+		</thead>
+		<tbody>
+			<tr>
+				<td class="ico"><img class="r1" src="/assets/img/x.gif" alt="Lumber" title="Lumber"/></td>
+				<td class="res">Lumber:</td>
+				<td class="num">{ i64toa(prod[0]) }</td>
+				<td class="per">per hour</td>
+			</tr>
+			<tr>
+				<td class="ico"><img class="r2" src="/assets/img/x.gif" alt="Clay" title="Clay"/></td>
+				<td class="res">Clay:</td>
+				<td class="num">{ i64toa(prod[1]) }</td>
+				<td class="per">per hour</td>
+			</tr>
+			<tr>
+				<td class="ico"><img class="r3" src="/assets/img/x.gif" alt="Iron" title="Iron"/></td>
+				<td class="res">Iron:</td>
+				<td class="num">{ i64toa(prod[2]) }</td>
+				<td class="per">per hour</td>
+			</tr>
+			<tr>
+				<td class="ico"><img class="r4" src="/assets/img/x.gif" alt="Crop" title="Crop"/></td>
+				<td class="res">Crop:</td>
+				<td class="num">{ i64toa(prod[3]) }</td>
+				<td class="per">per hour</td>
+			</tr>
+		</tbody>
+	</table>
+}
+
+// BuildQueue renders the jobs in progress as Templates/Building.tpl did:
+// a cancel action, the building and level, and the time left.
+templ BuildQueue(worldPath string, v *village_overview.Village, t *Timers) {
+	if len(v.Queue) > 0 {
+		<table cellpadding="1" cellspacing="1" id="building_contract">
+			<thead>
+				<tr><th colspan="4">Buildings under construction</th></tr>
+			</thead>
+			<tbody>
+				for _, job := range v.Queue {
+					<tr>
+						<td class="ico">
+							<form method="post" action={ templ.URL(worldPath + "/build/cancel") } class="build_form">
+								<input type="hidden" name="queue_id" value={ job.QueueID.String() }/>
+								<a href="#" onclick="this.parentNode.submit(); return false;"><img src="/assets/img/x.gif" class="del" title="cancel" alt="cancel"/></a>
+							</form>
+						</td>
+						{{ left := support.SecondsOf(ticksLeft(v, job)) }}
+						<td>{ job.BuildingType.Name() } (Level { itoa(job.ToLevel) })</td>
+						<td>in <span id={ t.Next() }>{ formatDuration(left) }</span> hrs.</td>
+						<td>done at { doneAt(left) }</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+}
+
+// VillageCentre renders dorf2's village map: the building sprites in slots
+// 19-38, the rally point (39) and the wall (40) with their clickable areas,
+// and the level overlay, as Templates/dorf2.tpl did.
+templ VillageCentre(worldPath string, v *village_overview.Village) {
+	<map name="map2" id="map2">
+		for _, h := range buildingHotspots {
+			{{ s := v.Slots[h.Slot] }}
+			<area href={ templ.URL(worldPath + "/build?id=" + itoa(h.Slot)) } coords={ h.Coords } shape={ h.Shape } title={ slotTitle(s.Type, s.Level, s.Upgrading) } alt=""/>
+		}
+	</map>
+	<div id="village_map" class={ centreClass(v) }>
+		for i := 1; i <= 20; i++ {
+			{{ s := v.Slots[i+18] }}
+			<img src="/assets/img/x.gif" class={ "building", "d" + itoa(i), spriteClass(s.Type, s.Upgrading) } alt={ slotTitle(s.Type, s.Level, s.Upgrading) }/>
+		}
+		{{ rally := v.Slots[39] }}
+		if rally.Type == 0 {
+			if rally.Upgrading {
+				<img src="/assets/img/x.gif" class="dx1 g16b" alt="Rally Point (upgrade in progress)"/>
+			} else {
+				<img src="/assets/img/x.gif" class="dx1 g16e" alt="Rally Point building site"/>
+			}
+		} else {
+			<img src="/assets/img/x.gif" class="dx1 g16" alt={ slotTitle(rally.Type, rally.Level, rally.Upgrading) }/>
+		}
+		<div id="levels" class="on">
+			for i := 1; i <= 20; i++ {
+				{{ s := v.Slots[i+18] }}
+				if s.Type != 0 {
+					<div class={ "d" + itoa(i) }>{ itoa(s.Level) }</div>
+				}
+			}
+			if rally.Type != 0 {
+				<div class="l39">{ itoa(rally.Level) }</div>
+			}
+			if v.Slots[40].Type != 0 {
+				<div class="l40">{ itoa(v.Slots[40].Level) }</div>
+			}
+		</div>
+		<img class="map1" usemap="#map2" src="/assets/img/x.gif" alt=""/>
+		<img class="map2" usemap="#map2" src="/assets/img/x.gif" alt=""/>
+	</div>
+}
+
+// BuildingDetails renders the build page of one slot, as the original
+// client's Templates/Build/<gid>.tpl with upgrade.tpl did: the building,
+// its level and description, for a resource field its production now and
+// at the next level, and the costs of the next level with the upgrade
+// action, or the reason it is not available. errMsg is shown when a
+// previous attempt to queue the upgrade was refused.
+templ BuildingDetails(worldPath string, v *village_overview.Village, slot int, errMsg string, t *Timers, culture Culture) {
+	{{ s := v.Slots[slot] }}
+	if s.Type == 0 {
+		@NewBuildingList(worldPath, v, slot, errMsg)
+	} else {
+		{{ u, _ := upgradeOf(v, slot) }}
+		<div id="build" class={ "gid" + itoa(legacyID[s.Type]) }>
+			<a href="#" class="build_logo">
+				<img class={ "building", spriteClass(s.Type, false) } src="/assets/img/x.gif" alt={ s.Type.Name() } title={ s.Type.Name() }/>
+			</a>
+			<h1>{ s.Type.Name() } <span class="level">Level { itoa(s.Level) }</span></h1>
+			<p class="build_desc">{ description(s.Type) }</p>
+			if slot <= village_overview.ResourceFieldSlots {
+				<table cellpadding="1" cellspacing="1" id="build_value">
+					<tr>
+						<th>Current production:</th>
+						<td><b>{ i64toa(support.ResourceFieldProduction(s.Level) * int64(v.Speed)) }</b> per hour</td>
+					</tr>
+					if u.Level > s.Level {
+						<tr>
+							<th>Production at level { itoa(u.Level) }:</th>
+							<td><b>{ i64toa(support.ResourceFieldProduction(u.Level) * int64(v.Speed)) }</b> per hour</td>
+						</tr>
+					}
+				</table>
+			} else if support.StorageCapacity(s.Type, 1) > 0 {
+				<table cellpadding="1" cellspacing="1" id="build_value">
+					<tr>
+						<th>Current capacity:</th>
+						<td><b>{ i64toa(support.StorageCapacity(s.Type, s.Level)) }</b> { storageUnits(s.Type) }</td>
+					</tr>
+					if u.Level > s.Level {
+						<tr>
+							<th>Capacity at level { itoa(u.Level) }:</th>
+							<td><b>{ i64toa(support.StorageCapacity(s.Type, u.Level)) }</b> { storageUnits(s.Type) }</td>
+						</tr>
+					}
+				</table>
+			} else if label, unit, ok := attributeLabel(s.Type); ok {
+				{{ now, _ := support.BuildingAttribute(s.Type, s.Level) }}
+				<table cellpadding="1" cellspacing="1" id="build_value">
+					<tr>
+						<th>Current { label }:</th>
+						<td><b>{ fmtAttr(now) }</b> { unit }</td>
+					</tr>
+					if u.Level > s.Level {
+						{{ next, _ := support.BuildingAttribute(s.Type, u.Level) }}
+						<tr>
+							<th>{ capitalize(label) } at level { itoa(u.Level) }:</th>
+							<td><b>{ fmtAttr(next) }</b> { unit }</td>
+						</tr>
+					}
+				</table>
+			} else if s.Type == support.MainBuilding {
+				<table cellpadding="1" cellspacing="1" id="build_value">
+					<tr>
+						<th>Current construction time:</th>
+						<td><b>{ itoa(support.MainBuildingSpeedPercent(s.Level)) }</b> %</td>
+					</tr>
+					if u.Level > s.Level {
+						<tr>
+							<th>Construction time at level { itoa(u.Level) }:</th>
+							<td><b>{ itoa(support.MainBuildingSpeedPercent(u.Level)) }</b> %</td>
+						</tr>
+					}
+				</table>
+				if s.Level >= 10 {
+					@demolition(worldPath, v, t)
+				}
+			}
+			if len(v.TrainOptions(slot)) > 0 || len(v.TrainingAt(slot)) > 0 {
+				@Training(worldPath, v, slot, t)
+			}
+			if (s.Type == support.Residence || s.Type == support.Palace) && s.Level >= 1 {
+				@Expansion(worldPath, v, t, culture)
+			}
+			if s.Type == support.Academy && s.Level >= 1 {
+				@Research(worldPath, v, slot, t)
+			}
+			if s.Type == support.TownHall && s.Level >= 1 {
+				@Celebrations(worldPath, v, slot, t)
+			}
+			if s.Type == support.Marketplace && s.Level >= 1 {
+				@Market(worldPath, v, slot, t)
+			}
+			if s.Type == support.RallyPoint && s.Level >= 1 {
+				@RallyPoint(worldPath, v, slot, t)
+			}
+			if s.Type == support.Blacksmith && s.Level >= 1 {
+				@Smithy(worldPath, v, slot, support.WeaponUpgrade, t)
+			}
+			if s.Type == support.Armoury && s.Level >= 1 {
+				@Smithy(worldPath, v, slot, support.ArmorUpgrade, t)
+			}
+			if errMsg != "" {
+				<p><span class="none">{ errMsg }</span></p>
+			}
+			if u.Level > s.Level {
+				<p id="contract">
+					<b>Costs for upgrading to level { itoa(u.Level) }:</b>
+					<br/>
+					<img class="r1" src="/assets/img/x.gif" alt="Lumber" title="Lumber"/><span class="little_res">{ i64toa(u.Cost[0]) }</span> |
+					<img class="r2" src="/assets/img/x.gif" alt="Clay" title="Clay"/><span class="little_res">{ i64toa(u.Cost[1]) }</span> |
+					<img class="r3" src="/assets/img/x.gif" alt="Iron" title="Iron"/><span class="little_res">{ i64toa(u.Cost[2]) }</span> |
+					<img class="r4" src="/assets/img/x.gif" alt="Crop" title="Crop"/><span class="little_res">{ i64toa(u.Cost[3]) }</span> |
+					<img class="r5" src="/assets/img/x.gif" alt="Crop consumption" title="Crop consumption"/>{ itoa(u.Pop) } |
+					<img class="clock" src="/assets/img/x.gif" alt="duration" title="duration"/>{ formatDuration(u.Seconds) }
+					<br/>
+					if u.Reason == "" {
+						<form method="post" action={ templ.URL(worldPath + "/build") } class="build_form">
+							<input type="hidden" name="id" value={ itoa(slot) }/>
+							<a class="build" href="#" onclick="this.parentNode.submit(); return false;">Upgrade to level { itoa(u.Level) }.</a>
+						</form>
+					} else {
+						<span class="none">{ u.Reason }</span>
+					}
+				</p>
+			} else {
+				<p><span class="none">{ u.Reason }</span></p>
+			}
+		</div>
+	}
+}
+
+// NewBuildingList renders the build page of an empty site, as
+// Templates/Build/avaliable.tpl did: the buildings that can be constructed
+// now, each with its description, costs and the construction action, then
+// the ones still missing requirements.
+templ NewBuildingList(worldPath string, v *village_overview.Village, slot int, errMsg string) {
+	{{ available, soon := v.BuildOptions(slot) }}
+	<div id="build" class="gid0">
+		<h1>Construct new building</h1>
+		if errMsg != "" {
+			<p><span class="none">{ errMsg }</span></p>
+		}
+		if len(available) == 0 {
+			<p><span class="none">No building can be constructed here yet.</span></p>
+		}
+		for _, o := range available {
+			@buildOption(worldPath, v, slot, o)
+		}
+		if len(soon) > 0 {
+			<p class="switch">Soon available:</p>
+			<div id="build_list_soon">
+				for _, o := range soon {
+					@buildOption(worldPath, v, slot, o)
+				}
+			</div>
+		}
+	</div>
+}
+
+templ buildOption(worldPath string, v *village_overview.Village, slot int, o village_overview.BuildOption) {
+	{{ status := optionStatus(v, slot, o) }}
+	<h2>{ o.Type.Name() }</h2>
+	<table class="new_building" cellpadding="1" cellspacing="1">
+		<tbody>
+			<tr>
+				<td class="desc">{ description(o.Type) }</td>
+				<td rowspan="3" class="bimg">
+					<a href="#"><img class={ "building", spriteClass(o.Type, false) } src="/assets/img/x.gif" alt={ o.Type.Name() } title={ o.Type.Name() }/></a>
+				</td>
+			</tr>
+			<tr>
+				<td class="res">
+					<img class="r1" src="/assets/img/x.gif" alt="Lumber" title="Lumber"/>{ i64toa(o.Cost[0]) } |
+					<img class="r2" src="/assets/img/x.gif" alt="Clay" title="Clay"/>{ i64toa(o.Cost[1]) } |
+					<img class="r3" src="/assets/img/x.gif" alt="Iron" title="Iron"/>{ i64toa(o.Cost[2]) } |
+					<img class="r4" src="/assets/img/x.gif" alt="Crop" title="Crop"/>{ i64toa(o.Cost[3]) } |
+					<img class="r5" src="/assets/img/x.gif" alt="Crop consumption" title="Crop consumption"/>{ itoa(support.Population(o.Type, 1)) } |
+					<img class="clock" src="/assets/img/x.gif" alt="duration" title="duration"/>{ formatDuration(o.Seconds) }
+				</td>
+			</tr>
+			<tr>
+				<td class="link">
+					if status == "" {
+						<form method="post" action={ templ.URL(worldPath + "/build") } class="build_form">
+							<input type="hidden" name="id" value={ itoa(slot) }/>
+							<input type="hidden" name="building_type" value={ itoa(int(o.Type)) }/>
+							<a class="build" href="#" onclick="this.parentNode.submit(); return false;">Construct building</a>
+						</form>
+					} else {
+						<span class="none">{ status }</span>
+					}
+				</td>
+			</tr>
+		</tbody>
+	</table>
+}
+
+// demolition renders the Main Building's demolition section, as
+// Templates/Build/15_1.tpl did: the demolition in progress, or the choice
+// of a building to tear down one level.
+templ demolition(worldPath string, v *village_overview.Village, t *Timers) {
+	<h2>Demolish building</h2>
+	if v.Demolition != nil {
+		<p>
+			<form method="post" action={ templ.URL(worldPath + "/build/demolish/cancel") } class="build_form">
+				<input type="hidden" name="demolition_id" value={ v.Demolition.DemolitionID.String() }/>
+				<a href="#" onclick="this.parentNode.submit(); return false;"><img src="/assets/img/x.gif" class="del" title="cancel" alt="cancel"/></a>
+			</form>
+			<b>Demolition of { v.Demolition.BuildingType.Name() } to level { itoa(v.Demolition.ToLevel) }: <span id={ t.Next() }>{ formatDuration(support.SecondsOf(demolitionTicksLeft(v))) }</span></b>
+		</p>
+	} else if len(v.Demolishable()) == 0 {
+		<p><span class="none">Nothing to demolish.</span></p>
+	} else {
+		<form method="post" action={ templ.URL(worldPath + "/build/demolish") } class="build_form">
+			<select id="demolition_type" name="slot" class="dropdown">
+				for _, slot := range v.Demolishable() {
+					<option value={ itoa(slot) }>{ itoa(slot) }. { v.Slots[slot].Type.Name() } (lvl { itoa(v.Slots[slot].Level) })</option>
+				}
+			</select>
+			<a class="build" href="#" onclick="this.parentNode.submit(); return false;">Demolish</a>
+		</form>
+	}
+}
+
+// Training renders a training building's page: the units it trains with
+// cost, upkeep and time per unit, an amount to train and the most the
+// stock allows, then the batches in training, as Templates/Build/19.tpl
+// and 19_train.tpl did.
+templ Training(worldPath string, v *village_overview.Village, slot int, t *Timers) {
+	{{ options := v.TrainOptions(slot) }}
+	if len(options) > 0 {
+		<form method="post" name="snd" action={ templ.URL(worldPath + "/build/train") }>
+			<input type="hidden" name="id" value={ itoa(slot) }/>
+			<table cellpadding="1" cellspacing="1" class="build_details">
+				<thead>
+					<tr>
+						<td>Name</td>
+						<td>Quantity</td>
+						<td>Max</td>
+					</tr>
+				</thead>
+				<tbody>
+					for _, o := range options {
+						<tr>
+							<td class="desc">
+								<div class="tit">
+									<img class={ "unit", "u" + itoa(int(o.Type)) } src="/assets/img/x.gif" alt={ o.Type.Name() } title={ o.Type.Name() }/>
+									<a href="#">{ o.Type.Name() }</a> <span class="info">(available: { itoa(v.Troops[o.Type]) })</span>
+								</div>
+								<div class="details">
+									<img class="r1" src="/assets/img/x.gif" alt="Wood" title="Lumber"/>{ i64toa(o.Cost[0]) }|<img class="r2" src="/assets/img/x.gif" alt="Clay" title="Clay"/>{ i64toa(o.Cost[1]) }|<img class="r3" src="/assets/img/x.gif" alt="Iron" title="Iron"/>{ i64toa(o.Cost[2]) }|<img class="r4" src="/assets/img/x.gif" alt="Crop" title="Crop"/>{ i64toa(o.Cost[3]) }|<img class="r5" src="/assets/img/x.gif" alt="Crop consumption" title="Crop consumption"/>{ itoa(o.Upkeep) }|<img class="clock" src="/assets/img/x.gif" alt="Duration" title="Duration"/>{ formatDuration(o.SecondsPerUnit) }
+								</div>
+							</td>
+							<td class="val"><input type="text" class="text" name={ "t" + itoa(int(o.Type)) } value="0" maxlength="10"/></td>
+							<td class="max"><a href="#" onclick={ templ.ComponentScript{Call: "document.snd.t" + itoa(int(o.Type)) + ".value=" + itoa(o.Max) + "; return false;"} }>({ itoa(o.Max) })</a></td>
+						</tr>
+					}
+				</tbody>
+			</table>
+			<p><button id="btn_train" class="trav_buttons" type="submit" name="s1" value="ok">Train</button></p>
+		</form>
+	}
+	{{ batches := v.TrainingAt(slot) }}
+	if len(batches) > 0 {
+		<table cellpadding="1" cellspacing="1" class="under_progress">
+			<thead>
+				<tr>
+					<td>Training</td>
+					<td>Duration</td>
+					<td>Finished</td>
+				</tr>
+			</thead>
+			<tbody>
+				for _, b := range batches {
+					<tr>
+						<td class="desc"><img class={ "unit", "u" + itoa(int(b.TroopType)) } src="/assets/img/x.gif" alt={ b.TroopType.Name() } title={ b.TroopType.Name() }/>{ itoa(b.Amount) } { b.TroopType.Name() }</td>
+						{{ left := support.SecondsOf(batchTicksLeft(v, b)) }}
+						<td class="dur"><span id={ t.Next() }>{ formatDuration(left) }</span></td>
+						<td class="fin">done at { doneAt(left) }</td>
+					</tr>
+				}
+				<tr class="next"><td colspan="3">Next unit finished in <span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, batches[0].NextTick))) }</span></td></tr>
+			</tbody>
+		</table>
+	}
+}
+
+// Research renders the Academy's research list, as Templates/Build/22_1.tpl
+// did: each unit with its cost and time and the research action or the
+// reason, then the research in progress.
+templ Research(worldPath string, v *village_overview.Village, slot int, t *Timers) {
+	{{ options := v.ResearchOptions() }}
+	if len(options) > 0 {
+		<table cellpadding="1" cellspacing="1" class="build_details researches">
+			<thead>
+				<tr>
+					<td>Name</td>
+					<td>Action</td>
+				</tr>
+			</thead>
+			<tbody>
+				for _, o := range options {
+					<tr>
+						<td class="desc">
+							<div class="tit">
+								<img class={ "unit", "u" + itoa(int(o.Type)) } src="/assets/img/x.gif" alt={ o.Type.Name() } title={ o.Type.Name() }/>
+								<a href="#">{ o.Type.Name() }</a>
+							</div>
+							<div class="details">
+								<img class="r1" src="/assets/img/x.gif" alt="Lumber" title="Lumber"/>{ i64toa(o.Cost[0]) }|<img class="r2" src="/assets/img/x.gif" alt="Clay" title="Clay"/>{ i64toa(o.Cost[1]) }|<img class="r3" src="/assets/img/x.gif" alt="Iron" title="Iron"/>{ i64toa(o.Cost[2]) }|<img class="r4" src="/assets/img/x.gif" alt="Crop" title="Crop"/>{ i64toa(o.Cost[3]) }|<img class="clock" src="/assets/img/x.gif" alt="duration" title="duration"/>{ formatDuration(o.Seconds) }
+							</div>
+						</td>
+						<td class="act">
+							if o.Reason == "" {
+								<form method="post" action={ templ.URL(worldPath + "/build/research") } class="build_form">
+									<input type="hidden" name="id" value={ itoa(slot) }/>
+									<input type="hidden" name="troop_type" value={ itoa(int(o.Type)) }/>
+									<a class="research" href="#" onclick="this.parentNode.submit(); return false;">Research</a>
+								</form>
+							} else {
+								<div class="none">{ withResourceTime(v, o.Cost, o.Reason) }</div>
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	} else {
+		<p><span class="none">Nothing left to research here.</span></p>
+	}
+	if v.Research != nil {
+		<table cellpadding="1" cellspacing="1" class="under_progress">
+			<thead>
+				<tr>
+					<td>Research</td>
+					<td>Duration</td>
+				</tr>
+			</thead>
+			<tbody>
+				<tr>
+					<td class="desc"><img class={ "unit", "u" + itoa(int(v.Research.TroopType)) } src="/assets/img/x.gif" alt={ v.Research.TroopType.Name() } title={ v.Research.TroopType.Name() }/>{ v.Research.TroopType.Name() }</td>
+					<td class="dur"><span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, v.Research.EndTick))) }</span></td>
+				</tr>
+			</tbody>
+		</table>
+	}
+}
+
+// Smithy renders a Blacksmith's or Armoury's upgrade list, as
+// Templates/Build/12_upgrades.tpl did: each researched unit with its
+// level, the next level's cost and time, and the upgrade action or the
+// reason, then the upgrade in progress.
+templ Smithy(worldPath string, v *village_overview.Village, slot int, upgradeType support.SmithyUpgradeType, t *Timers) {
+	{{ options := v.SmithyOptions(upgradeType) }}
+	if len(options) > 0 {
+		<table cellpadding="1" cellspacing="1" class="build_details researches">
+			<thead>
+				<tr>
+					<td>Name</td>
+					<td>Action</td>
+				</tr>
+			</thead>
+			<tbody>
+				for _, o := range options {
+					<tr>
+						<td class="desc">
+							<div class="tit">
+								<img class={ "unit", "u" + itoa(int(o.Type)) } src="/assets/img/x.gif" alt={ o.Type.Name() } title={ o.Type.Name() }/>
+								<a href="#">{ o.Type.Name() }</a> (Level { itoa(o.Level) })
+							</div>
+							if o.Level < support.MaxTroopUpgradeLevel {
+								<div class="details">
+									<img class="r1" src="/assets/img/x.gif" alt="Lumber" title="Lumber"/>{ i64toa(o.Cost[0]) }|<img class="r2" src="/assets/img/x.gif" alt="Clay" title="Clay"/>{ i64toa(o.Cost[1]) }|<img class="r3" src="/assets/img/x.gif" alt="Iron" title="Iron"/>{ i64toa(o.Cost[2]) }|<img class="r4" src="/assets/img/x.gif" alt="Crop" title="Crop"/>{ i64toa(o.Cost[3]) }|<img class="clock" src="/assets/img/x.gif" alt="duration" title="duration"/>{ formatDuration(o.Seconds) }
+								</div>
+							}
+						</td>
+						<td class="act">
+							if o.Reason == "" {
+								<form method="post" action={ templ.URL(worldPath + "/build/upgrade-troops") } class="build_form">
+									<input type="hidden" name="id" value={ itoa(slot) }/>
+									<input type="hidden" name="troop_type" value={ itoa(int(o.Type)) }/>
+									<input type="hidden" name="upgrade_type" value={ string(upgradeType) }/>
+									<a class="build" href="#" onclick="this.parentNode.submit(); return false;">Upgrade</a>
+								</form>
+							} else {
+								<div class="none">{ withResourceTime(v, o.Cost, o.Reason) }</div>
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	} else {
+		<p><span class="none">No researched unit can be improved here.</span></p>
+	}
+	if job := v.Smithy[upgradeType]; job != nil {
+		<table cellpadding="1" cellspacing="1" class="under_progress">
+			<thead>
+				<tr>
+					<td>Upgrade</td>
+					<td>Duration</td>
+				</tr>
+			</thead>
+			<tbody>
+				<tr>
+					<td class="desc"><img class={ "unit", "u" + itoa(int(job.TroopType)) } src="/assets/img/x.gif" alt={ job.TroopType.Name() } title={ job.TroopType.Name() }/>{ job.TroopType.Name() } to level { itoa(job.ToLevel) }</td>
+					<td class="dur"><span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, job.EndTick))) }</span></td>
+				</tr>
+			</tbody>
+		</table>
+	}
+}
+
+// Expansion renders the Residence's or Palace's founding section: the
+// expansion slots, the settlers at home and on their way, and the form
+// that sends three settlers to a coordinate.
+templ Expansion(worldPath string, v *village_overview.Village, t *Timers, culture Culture) {
+	{{ reason, ok := v.CanFound(culture.Total, culture.Villages) }}
+	<h2>Culture points</h2>
+	<p>In order to extend your empire you need culture points. These culture points increase in the course of time and do so faster as your building levels increase.</p>
+	<table cellpadding="1" cellspacing="1" id="build_value">
+		<tr>
+			<th>Production of this village:</th>
+			<td><b>{ i64toa(v.CulturePointsPerDay()) }</b> culture points per day</td>
+		</tr>
+		<tr>
+			<th>Production of all villages:</th>
+			<td><b>{ i64toa(culture.PerDay) }</b> culture points per day</td>
+		</tr>
+	</table>
+	<p>Your villages have produced <b>{ i64toa(culture.Total) }</b> points in total. To found or conquer a new village you need <b>{ i64toa(support.CulturePointsNeeded(culture.Villages+1, v.Speed)) }</b> points.</p>
+	<h2>Found new village</h2>
+	<table cellpadding="1" cellspacing="1" id="build_value">
+		<tr>
+			<th>Expansion slots:</th>
+			<td><b>{ itoa(v.ExpansionsUsed) }</b> of { itoa(v.ExpansionSlots()) } used</td>
+		</tr>
+		<tr>
+			<th>Settlers at home:</th>
+			<td><b>{ itoa(v.SettlersAtHome()) }</b> (three found a village)</td>
+		</tr>
+	</table>
+	if ok {
+		<form method="post" action={ templ.URL(worldPath + "/build/found") } class="build_form">
+			<p>
+				Send three settlers to
+				(<input type="text" class="text" name="x" value="0" maxlength="4" size="3"/> | <input type="text" class="text" name="y" value="0" maxlength="4" size="3"/>)
+				<a class="build" href="#" onclick="this.parentNode.submit(); return false;">Found village</a>
+			</p>
+		</form>
+	} else {
+		<p><span class="none">{ reason }</span></p>
+	}
+	if len(v.Settlers) > 0 {
+		<table cellpadding="1" cellspacing="1" class="under_progress">
+			<thead>
+				<tr>
+					<td>Settlers on their way</td>
+					<td>Arrival</td>
+				</tr>
+			</thead>
+			<tbody>
+				for _, party := range v.Settlers {
+					<tr>
+						<td class="desc">to ({ itoa(party.Target.X()) }|{ itoa(party.Target.Y()) })</td>
+						<td class="dur">in <span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, party.ArrivalTick))) }</span></td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+}
+
+// Troops renders dorf1's troops table, as Templates/troops.tpl did: the
+// units at home, or "none".
+templ Troops(v *village_overview.Village) {
+	<table id="troops" cellpadding="1" cellspacing="1">
+		<thead>
+			<tr><th colspan="3">Troops:</th></tr>
+		</thead>
+		<tbody>
+			{{ present := false }}
+			for t := support.Legionnaire; t <= support.GaulSettler; t++ {
+				if n := v.Troops[t]; n > 0 {
+					{{ present = true }}
+					<tr>
+						<td class="ico"><a href="#"><img class={ "unit", "u" + itoa(int(t)) } src="/assets/img/x.gif" alt={ t.Name() } title={ t.Name() }/></a></td>
+						<td class="num">{ itoa(n) }</td>
+						<td class="un">{ t.Name() }</td>
+					</tr>
+				}
+			}
+			if !present {
+				<tr><td>none</td></tr>
+			}
+		</tbody>
+	</table>
+}
+
+// Celebrations renders the Town Hall's celebrations, as
+// Templates/Build/24_1.tpl did: each with its culture points, cost and
+// duration, and the action or the reason, then the one in progress.
+templ Celebrations(worldPath string, v *village_overview.Village, slot int, t *Timers) {
+	<table cellpadding="1" cellspacing="1" class="build_details researches">
+		<thead>
+			<tr>
+				<td>Celebration</td>
+				<td>Action</td>
+			</tr>
+		</thead>
+		<tbody>
+			for _, o := range v.CelebrationOptions() {
+				<tr>
+					<td class="desc">
+						<div class="tit">{ celebrationName(o.Type) } ({ i64toa(o.CulturePoints) } culture points)</div>
+						<div class="details">
+							<img class="r1" src="/assets/img/x.gif" alt="Lumber" title="Lumber"/>{ i64toa(o.Cost[0]) }|<img class="r2" src="/assets/img/x.gif" alt="Clay" title="Clay"/>{ i64toa(o.Cost[1]) }|<img class="r3" src="/assets/img/x.gif" alt="Iron" title="Iron"/>{ i64toa(o.Cost[2]) }|<img class="r4" src="/assets/img/x.gif" alt="Crop" title="Crop"/>{ i64toa(o.Cost[3]) }|<img class="clock" src="/assets/img/x.gif" alt="duration" title="duration"/>{ formatDuration(o.Seconds) }
+						</div>
+					</td>
+					<td class="act">
+						if o.Reason == "" {
+							<form method="post" action={ templ.URL(worldPath + "/build/celebrate") } class="build_form">
+								<input type="hidden" name="id" value={ itoa(slot) }/>
+								<input type="hidden" name="type" value={ string(o.Type) }/>
+								<a class="research" href="#" onclick="this.parentNode.submit(); return false;">Hold</a>
+							</form>
+						} else {
+							<div class="none">{ withResourceTime(v, o.Cost, o.Reason) }</div>
+						}
+					</td>
+				</tr>
+			}
+		</tbody>
+	</table>
+	if v.Celebration != nil {
+		<table cellpadding="1" cellspacing="1" class="under_progress">
+			<thead>
+				<tr>
+					<td>Celebration</td>
+					<td>Duration</td>
+				</tr>
+			</thead>
+			<tbody>
+				<tr>
+					<td class="desc">{ celebrationName(v.Celebration.Type) }</td>
+					<td class="dur"><span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, v.Celebration.EndTick))) }</span></td>
+				</tr>
+			</tbody>
+		</table>
+	}
+}
+
+// Market renders the Marketplace's send-resources form and the trades on
+// their way, as Templates/Build/17.tpl did.
+templ Market(worldPath string, v *village_overview.Village, slot int, t *Timers) {
+	<h2>Send resources</h2>
+	<p>Merchants: <b>{ itoa(v.MerchantsAvailable()) }</b> of { itoa(v.Merchants()) } available. Each merchant can carry <b>{ i64toa(v.MerchantCapacity()) }</b> units of resource.</p>
+	<form method="post" name="snd" action={ templ.URL(worldPath + "/build/send-resources") }>
+		<input type="hidden" name="id" value={ itoa(slot) }/>
+		<table cellpadding="1" cellspacing="1" id="send_select">
+			<tbody>
+				<tr><th>Lumber:</th><td><input class="text" type="text" name="r1" value="0" maxlength="6"/></td></tr>
+				<tr><th>Clay:</th><td><input class="text" type="text" name="r2" value="0" maxlength="6"/></td></tr>
+				<tr><th>Iron:</th><td><input class="text" type="text" name="r3" value="0" maxlength="6"/></td></tr>
+				<tr><th>Crop:</th><td><input class="text" type="text" name="r4" value="0" maxlength="6"/></td></tr>
+				<tr><th>Coordinates:</th><td>(<input class="text" type="text" name="x" value="" maxlength="4" size="3"/> | <input class="text" type="text" name="y" value="" maxlength="4" size="3"/>)</td></tr>
+			</tbody>
+		</table>
+		<p><a class="build" href="#" onclick="this.parentNode.submit(); return false;">go</a></p>
+	</form>
+	if len(v.Outgoing) > 0 || len(v.Incoming) > 0 {
+		<table cellpadding="1" cellspacing="1" class="under_progress">
+			<thead>
+				<tr>
+					<td>Merchants</td>
+					<td>Resources</td>
+					<td>Duration</td>
+				</tr>
+			</thead>
+			<tbody>
+				for _, sh := range v.Outgoing {
+					<tr>
+						if sh.Delivered {
+							<td class="desc">{ itoa(sh.MerchantCount) } returning</td>
+							<td class="num"></td>
+							<td class="dur"><span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, sh.ReturnTick))) }</span></td>
+						} else {
+							<td class="desc">{ itoa(sh.MerchantCount) } sending</td>
+							<td class="num">{ resourceList(sh.Resources) }</td>
+							<td class="dur"><span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, sh.ArrivalTick))) }</span></td>
+						}
+					</tr>
+				}
+				for _, sh := range v.Incoming {
+					<tr>
+						<td class="desc">{ itoa(sh.MerchantCount) } arriving</td>
+						<td class="num">{ resourceList(sh.Resources) }</td>
+						<td class="dur"><span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, sh.ArrivalTick))) }</span></td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+}
+
+// Movements renders dorf1's movements box, as Templates/movement.tpl did,
+// for what this port moves: merchants to and from the village and
+// settlers on their way, each with the time to the next arrival.
+templ Movements(v *village_overview.Village, t *Timers) {
+	if len(v.Incoming) > 0 || len(v.Outgoing) > 0 || len(v.Settlers) > 0 {
+		<table id="movements" cellpadding="1" cellspacing="1">
+			<thead><tr><th colspan="3">Troop movements:</th></tr></thead>
+			<tbody>
+				if n, next := nextArrival(v, v.Incoming, false); n > 0 {
+					<tr>
+						<td class="typ"><img src="/assets/img/x.gif" class="tra1" alt="Merchants arriving" title="Merchants arriving"/><span class="d1">&raquo;</span></td>
+						<td><div class="mov"><span class="d1">{ itoa(n) }&nbsp;merchants arriving</span></div><div class="dur_r">in&nbsp;<span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, next))) }</span>&nbsp;hrs.</div></td>
+					</tr>
+				}
+				if n, next := nextArrival(v, v.Outgoing, true); n > 0 {
+					<tr>
+						<td class="typ"><img src="/assets/img/x.gif" class="tra2" alt="Merchants on their way" title="Merchants on their way"/><span class="a1">&raquo;</span></td>
+						<td><div class="mov"><span class="a1">{ itoa(n) }&nbsp;merchants on their way</span></div><div class="dur_r">in&nbsp;<span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, next))) }</span>&nbsp;hrs.</div></td>
+					</tr>
+				}
+				if len(v.Settlers) > 0 {
+					<tr>
+						<td class="typ"><img src="/assets/img/x.gif" class="def2" alt="Settlers on their way" title="Settlers on their way"/><span class="a1">&raquo;</span></td>
+						<td><div class="mov"><span class="a1">{ itoa(len(v.Settlers)) }&nbsp;settler parties</span></div><div class="dur_r">in&nbsp;<span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, v.Settlers[0].ArrivalTick))) }</span>&nbsp;hrs.</div></td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+}
+
+// RallyPoint renders the Rally Point page, as Templates/Build/16.tpl and
+// its parts did: the troops in the village (own and stationed), the troop
+// movements, and the form that sends troops.
+templ RallyPoint(worldPath string, v *village_overview.Village, slot int, t *Timers) {
+	<h2>Troops</h2>
+	<table cellpadding="1" cellspacing="1" class="troop_details">
+		<thead>
+			<tr><th colspan="11">{ v.Name }</th></tr>
+			<tr>
+				for _, tt := range tribeUnits(v.Tribe) {
+					<td><img class={ "unit", "u" + itoa(int(tt)) } src="/assets/img/x.gif" alt={ tt.Name() } title={ tt.Name() }/></td>
+				}
+			</tr>
+		</thead>
+		<tbody class="units">
+			<tr>
+				for _, tt := range tribeUnits(v.Tribe) {
+					if v.Troops[tt] == 0 {
+						<td class="none">0</td>
+					} else {
+						<td>{ itoa(v.Troops[tt]) }</td>
+					}
+				}
+			</tr>
+		</tbody>
+		<tbody class="infos">
+			<tr><th>Upkeep</th><td colspan="10">{ i64toa(v.TroopUpkeep()) }<img class="r4" src="/assets/img/x.gif" title="Crop" alt="Crop"/> per hour</td></tr>
+		</tbody>
+	</table>
+	for _, r := range v.Reinforcements {
+		<table cellpadding="1" cellspacing="1" class="troop_details">
+			<thead>
+				<tr><th colspan="11">Reinforcement from { r.FromVillageID.String()[:8] }</th></tr>
+			</thead>
+			<tbody class="units">
+				<tr>
+					for _, tt := range sortedTroops(r.Troops) {
+						<td><img class={ "unit", "u" + itoa(int(tt)) } src="/assets/img/x.gif" alt={ tt.Name() } title={ tt.Name() }/> { i64toa(r.Troops[tt]) }</td>
+					}
+				</tr>
+			</tbody>
+		</table>
+	}
+	if len(v.TroopsIncoming) > 0 || len(v.TroopsOut) > 0 {
+		<h2>Movements</h2>
+		<table cellpadding="1" cellspacing="1" class="under_progress">
+			<thead>
+				<tr>
+					<td>Movement</td>
+					<td>Troops</td>
+					<td>Arrival</td>
+				</tr>
+			</thead>
+			<tbody>
+				for _, m := range v.TroopsIncoming {
+					<tr>
+						<td class="desc">{ movementName(m.MovementType) } arriving</td>
+						<td class="num">{ troopList(m.Troops) }</td>
+						<td class="dur">in <span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, m.ArrivalTick))) }</span></td>
+					</tr>
+				}
+				for _, m := range v.TroopsOut {
+					<tr>
+						if m.Returning {
+							<td class="desc">Troops returning</td>
+						} else {
+							<td class="desc">{ movementName(m.MovementType) } on the way</td>
+						}
+						<td class="num">{ troopList(m.Troops) }</td>
+						<td class="dur">in <span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, m.ArrivalTick))) }</span></td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+	<h2>Send troops</h2>
+	<form method="post" name="snd" action={ templ.URL(worldPath + "/build/send-troops") }>
+		<input type="hidden" name="id" value={ itoa(slot) }/>
+		<table cellpadding="1" cellspacing="1" id="troop_send">
+			<tbody>
+				for _, tt := range tribeUnits(v.Tribe) {
+					<tr>
+						<td><img class={ "unit", "u" + itoa(int(tt)) } src="/assets/img/x.gif" alt={ tt.Name() } title={ tt.Name() }/> { tt.Name() }</td>
+						<td><input class="text" type="text" name={ "t" + itoa(int(tt)) } value="0" maxlength="6" size="5"/> / <a href="#" onclick={ templ.ComponentScript{Call: "document.snd.t" + itoa(int(tt)) + ".value=" + itoa(v.Troops[tt]) + "; return false;"} }>{ itoa(v.Troops[tt]) }</a></td>
+					</tr>
+				}
+				<tr><th>Coordinates:</th><td>(<input class="text" type="text" name="x" value="" maxlength="4" size="3"/> | <input class="text" type="text" name="y" value="" maxlength="4" size="3"/>)</td></tr>
+				<tr>
+					<th>Mission:</th>
+					<td>
+						<label><input type="radio" name="c" value="reinforce" checked="checked"/> Reinforcement</label><br/>
+						<label><input type="radio" name="c" value="attack"/> Attack: normal</label><br/>
+						<label><input type="radio" name="c" value="raid"/> Attack: raid</label>
+					</td>
+				</tr>
+				<tr>
+					<th>Catapult target:</th>
+					<td>
+						<select name="catapult_target" class="dropdown">
+							<option value="0">random</option>
+							for _, bt := range support.TownBuildings() {
+								<option value={ itoa(int(bt)) }>{ bt.Name() }</option>
+							}
+						</select>
+					</td>
+				</tr>
+			</tbody>
+		</table>
+		<p><a class="build" href="#" onclick="this.parentNode.submit(); return false;">ok</a></p>
+	</form>
+}

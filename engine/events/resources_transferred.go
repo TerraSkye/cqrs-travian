@@ -22,7 +22,7 @@ type ResourcesTransferred struct {
 }
 
 func (e ResourcesTransferred) EventType() string {
-	return cqrs.TypeName(e)
+	return "ResourcesTransferred"
 }
 
 func (e ResourcesTransferred) AggregateID() string {

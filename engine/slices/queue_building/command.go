@@ -2,7 +2,6 @@ package queue_building
 
 import (
 	"context"
-	"cqrs-travian/engine/data"
 	"cqrs-travian/engine/events"
 	"cqrs-travian/engine/support"
 	"errors"
@@ -26,6 +25,9 @@ var (
 	ErrInsufficientResources = errors.New("insufficient resources")
 	ErrQueueFull             = errors.New("build queue is full for this track")
 	ErrAlreadyMaxLevel       = errors.New("building is already at maximum level")
+	ErrSlotOccupied          = errors.New("another building stands in this slot")
+	ErrWrongSlot             = errors.New("this building cannot stand in this slot")
+	ErrRequirementsNotMet    = errors.New("the village does not meet the building's requirements")
 )
 
 var _ cqrs.Command = (*Command)(nil)
@@ -34,9 +36,12 @@ type Command struct {
 	WorldID      uuid.UUID
 	VillageID    uuid.UUID
 	PlayerID     uuid.UUID
+	QueueID      uuid.UUID
 	Slot         int                  // 1-40 field slot number
 	BuildingType support.BuildingType // type to construct/upgrade
 }
+
+func (c Command) CommandType() string { return "queue_building.Command" }
 
 func (c Command) AggregateID() string {
 	return c.VillageID.String()
@@ -47,15 +52,18 @@ type state struct {
 	playerID       uuid.UUID
 	tribe          support.Tribe
 	resources      support.Resources
-	buildingLevels map[int]int // slot -> current level (0 = unbuilt)
-	// Romans have two separate queues; others share one
-	resourceFieldsQueued int // slots 1-18 in queue
-	buildingsQueued      int // slots 19-40 in queue
+	isCapital      bool
+	speed          int                          // the world's speed multiplier
+	buildingLevels map[int]int                  // slot -> current level (0 = unbuilt)
+	slotTypes      map[int]support.BuildingType // slot -> what stands or is queued there (0 = empty)
+	queued         map[uuid.UUID]int            // jobs in the queue → their slot
 }
 
 func initialState() state {
 	return state{
 		buildingLevels: make(map[int]int),
+		slotTypes:      make(map[int]support.BuildingType),
+		queued:         make(map[uuid.UUID]int),
 	}
 }
 
@@ -65,6 +73,13 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 		s.villageExists = true
 		s.playerID = event.PlayerID
 		s.tribe = event.Tribe
+		s.isCapital = event.IsCapital
+		s.speed = max(event.SpeedMultiplier, 1)
+		for i, t := range event.ResourceFieldLayout {
+			if t != 0 {
+				s.slotTypes[i+1] = t
+			}
+		}
 		// Legacy default: villages start with 750 of each resource
 		s.resources = support.Resources{750, 750, 750, 750}
 		return s
@@ -88,32 +103,107 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 		return s
 
 	case *events.BuildingQueued:
-		if event.Slot <= resourceFieldMaxSlot {
-			s.resourceFieldsQueued++
-		} else {
-			s.buildingsQueued++
-		}
+		s.slotTypes[event.Slot] = event.BuildingType
+		s.queued[event.QueueID] = event.Slot
 		return s
 
 	case *events.BuildingCompleted:
+		// Also for buildings that were never queued, such as a new
+		// village's Main Building.
 		s.buildingLevels[event.Slot] = event.NewLevel
-		if event.Slot <= resourceFieldMaxSlot {
-			s.resourceFieldsQueued--
-		} else {
-			s.buildingsQueued--
-		}
+		s.slotTypes[event.Slot] = event.BuildingType
+		delete(s.queued, event.QueueID)
 		return s
 
 	case *events.BuildingCancelled:
-		if event.Slot <= resourceFieldMaxSlot {
-			s.resourceFieldsQueued--
-		} else {
-			s.buildingsQueued--
+		if event.WasNewBuilding && event.Slot > resourceFieldMaxSlot {
+			delete(s.slotTypes, event.Slot)
 		}
+		delete(s.queued, event.QueueID)
+		return s
+
+	case *events.BuildingDemolished:
+		s.lower(event.Slot, event.ToLevel)
+		return s
+
+	case *events.BuildingDestroyed:
+		s.lower(event.Slot, event.ToLevel)
 		return s
 	}
 
 	return s
+}
+
+// lower records a slot brought down to level by a demolition or catapults;
+// a town building at level 0 leaves the slot empty.
+func (s *state) lower(slot, level int) {
+	s.buildingLevels[slot] = level
+	if level == 0 && slot > resourceFieldMaxSlot {
+		delete(s.slotTypes, slot)
+	}
+}
+
+// queuedPerTrack counts the jobs in the queue for the resource fields and
+// for the buildings.
+func (s state) queuedPerTrack() (fields, buildings int) {
+	for _, slot := range s.queued {
+		if slot <= resourceFieldMaxSlot {
+			fields++
+		} else {
+			buildings++
+		}
+	}
+	return fields, buildings
+}
+
+// TypeLevel is the highest level of buildingType in the village, for
+// support.Constructible.
+func (s state) TypeLevel(buildingType support.BuildingType) int {
+	level := 0
+	for slot, t := range s.slotTypes {
+		if t == buildingType && s.buildingLevels[slot] > level {
+			level = s.buildingLevels[slot]
+		}
+	}
+	return level
+}
+
+// HasType reports whether buildingType stands or is queued in the village.
+func (s state) HasType(buildingType support.BuildingType) bool {
+	for _, t := range s.slotTypes {
+		if t == buildingType {
+			return true
+		}
+	}
+	return false
+}
+
+// checkSlot applies the slot rules of Building::canProcess: a slot keeps
+// its type, fields stay on slots 1-18, the Rally Point stands on slot 39
+// and the wall on slot 40 and nothing else does, and a new town building
+// must be constructible.
+func checkSlot(s state, cmd Command) error {
+	if standing, ok := s.slotTypes[cmd.Slot]; ok {
+		if standing != cmd.BuildingType {
+			return ErrSlotOccupied
+		}
+		return nil
+	}
+	switch {
+	case cmd.Slot <= resourceFieldMaxSlot:
+		// An empty field slot only happens for villages created without
+		// a layout; the field type is then fixed by the first build.
+		if !support.IsResourceField(cmd.BuildingType) {
+			return ErrWrongSlot
+		}
+		return nil
+	case !support.FitsSlot(cmd.BuildingType, cmd.Slot):
+		return ErrWrongSlot
+	}
+	if _, ok := support.Constructible(cmd.BuildingType, s, s.tribe, s.isCapital); !ok {
+		return ErrRequirementsNotMet
+	}
+	return nil
 }
 
 func decide(s state, cmd Command) ([]cqrs.Event, error) {
@@ -129,9 +219,13 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 		return nil, ErrInvalidSlot
 	}
 
-	maxLevel := data.MaxLevel(cmd.BuildingType)
+	maxLevel := support.MaxLevel(cmd.BuildingType)
 	if maxLevel == 0 {
 		return nil, ErrInvalidBuildingType
+	}
+
+	if err := checkSlot(s, cmd); err != nil {
+		return nil, err
 	}
 
 	currentLevel := s.buildingLevels[cmd.Slot]
@@ -139,21 +233,25 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 		return nil, ErrAlreadyMaxLevel
 	}
 
-	cost, durationSecs, ok := data.BuildingCost(cmd.BuildingType, currentLevel)
+	cost, _, ok := support.BuildingCost(cmd.BuildingType, currentLevel)
 	if !ok {
 		return nil, ErrInvalidBuildingType
 	}
+	// The Main Building's master builders set the pace; the job is
+	// scheduled in whole ticks at the world's speed.
+	durationSecs, _ := support.BuildDuration(cmd.BuildingType, currentLevel, s.TypeLevel(support.MainBuilding))
 
 	// Check queue capacity: Romans have separate queues per track
+	fields, buildings := s.queuedPerTrack()
 	if s.tribe == support.Roman {
-		if cmd.Slot <= resourceFieldMaxSlot && s.resourceFieldsQueued >= 1 {
+		if cmd.Slot <= resourceFieldMaxSlot && fields >= 1 {
 			return nil, ErrQueueFull
 		}
-		if cmd.Slot > resourceFieldMaxSlot && s.buildingsQueued >= 1 {
+		if cmd.Slot > resourceFieldMaxSlot && buildings >= 1 {
 			return nil, ErrQueueFull
 		}
 	} else {
-		if s.resourceFieldsQueued+s.buildingsQueued >= 1 {
+		if fields+buildings >= 1 {
 			return nil, ErrQueueFull
 		}
 	}
@@ -165,19 +263,17 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 		}
 	}
 
-	queueID := uuid.New()
-
 	return []cqrs.Event{
 		&events.BuildingQueued{
 			WorldID:       cmd.WorldID,
 			VillageID:     cmd.VillageID,
-			QueueID:       queueID,
+			QueueID:       cmd.QueueID,
 			BuildingType:  cmd.BuildingType,
 			Slot:          cmd.Slot,
 			FromLevel:     currentLevel,
 			ToLevel:       currentLevel + 1,
 			Cost:          cost,
-			DurationTicks: int64(durationSecs),
+			DurationTicks: support.TicksFor(durationSecs, s.speed),
 		},
 		&events.ResourcesConsumed{
 			WorldID:   cmd.WorldID,

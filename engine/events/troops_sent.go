@@ -25,10 +25,12 @@ type TroopsSent struct {
 	DepartureTick int64 // Tick when troops departed
 	ArrivalTick   int64 // Tick when troops arrive
 	Resources     support.Resources
+	// CatapultTarget is the building the catapults aim at, if any.
+	CatapultTarget support.BuildingType
 }
 
 func (e TroopsSent) EventType() string {
-	return cqrs.TypeName(e)
+	return "TroopsSent"
 }
 
 func (e TroopsSent) AggregateID() string {

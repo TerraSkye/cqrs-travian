@@ -48,6 +48,7 @@ func decodeQueueBuildingRequest(ctx context.Context, r *http.Request) (interface
 		WorldID:      uuid.MustParse(vars["world_id"]),
 		VillageID:    uuid.MustParse(vars["village_id"]),
 		PlayerID:     uuid.MustParse(payload.Data.PlayerID),
+		QueueID:      uuid.New(),
 		Slot:         payload.Data.Slot,
 		BuildingType: support.BuildingType(payload.Data.BuildingType),
 	}

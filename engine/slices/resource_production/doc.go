@@ -1,10 +1,11 @@
 // Package resource_production implements tick-driven resource production for villages.
 //
-// Each game tick the automation processor calculates the hourly production rate for every
-// known village (based on its resource field building types and levels), then dispatches a
-// ProduceResources command which emits ResourcesProduced into the village event stream.
+// The villages_due_production todo list tracks every village's buildings and the last tick
+// it produced for; the resource_producer processor dispatches a Command once a village has a
+// whole unit of some resource due, which emits ResourcesProduced into the village event
+// stream. A tick is one game second (support.SecondsPerTick); production is an hourly rate
+// paid out in whole units, with the fraction carried in ResourcesProduced.Carry.
 //
 // Production rate source: GameEngine/Village.php getWoodProd / getClayProd / getIronProd / getCropProd.
 // Field layout data: GameEngine/Database/db_MYSQLi.php addResourceFields().
-// Tick-to-seconds mapping: SecondsPerTick constant (default 3600 = hourly ticks).
 package resource_production

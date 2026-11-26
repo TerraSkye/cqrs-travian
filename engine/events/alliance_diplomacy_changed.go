@@ -22,7 +22,7 @@ type AllianceDiplomacyChanged struct {
 }
 
 func (e AllianceDiplomacyChanged) EventType() string {
-	return cqrs.TypeName(e)
+	return "AllianceDiplomacyChanged"
 }
 
 func (e AllianceDiplomacyChanged) AggregateID() string {

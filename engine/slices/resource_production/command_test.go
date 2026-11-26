@@ -23,130 +23,73 @@ func applyEvents(evts ...cqrs.Event) state {
 }
 
 func villageCreatedEvent() *events.VillageCreated {
-	return &events.VillageCreated{
-		WorldID:   testWorldID,
-		VillageID: testVillageID,
+	return &events.VillageCreated{WorldID: testWorldID, VillageID: testVillageID}
+}
+
+func produce(t *testing.T, s state, rate support.Resources, from, to int64) *events.ResourcesProduced {
+	t.Helper()
+	evts, err := decide(s, Command{WorldID: testWorldID, VillageID: testVillageID, Rate: rate, FromTick: from, ToTick: to})
+	if err != nil {
+		t.Fatalf("decide: %v", err)
+	}
+	if len(evts) == 0 {
+		return nil
+	}
+	return evts[0].(*events.ResourcesProduced)
+}
+
+func TestProduceResources_WholeUnitsPerHour(t *testing.T) {
+	s := applyEvents(villageCreatedEvent())
+	// 3600 per hour is one per second-tick.
+	got := produce(t, s, support.Resources{3600, 7200, 0, 3600}, 0, 10)
+	if got.Amount != (support.Resources{10, 20, 0, 10}) || got.Carry != (support.Resources{}) || got.TickCount != 10 {
+		t.Fatalf("got %+v", got)
 	}
 }
 
-func TestProduceResources_HappyPath(t *testing.T) {
+func TestProduceResources_CarriesFractions(t *testing.T) {
 	s := applyEvents(villageCreatedEvent())
+	// 2 per hour over 1000 seconds is 0.55 of a unit: nothing paid, all carried.
+	first := produce(t, s, support.Resources{2, 0, 0, 0}, 0, 1000)
+	if first.Amount != (support.Resources{}) || first.Carry != (support.Resources{2000, 0, 0, 0}) {
+		t.Fatalf("first = %+v", first)
+	}
+	// Another 1000 seconds: 4000 resource-seconds pays one unit, carries 400.
+	s = applyEvents(villageCreatedEvent(), first)
+	second := produce(t, s, support.Resources{2, 0, 0, 0}, 1000, 2000)
+	if second.Amount != (support.Resources{1, 0, 0, 0}) || second.Carry != (support.Resources{400, 0, 0, 0}) {
+		t.Fatalf("second = %+v", second)
+	}
+}
 
-	amount := support.Resources{20, 20, 20, 30}
-	cmd := Command{
-		WorldID:   testWorldID,
-		VillageID: testVillageID,
-		Amount:    amount,
-		TickCount: 1,
+func TestProduceResources_NegativeCropRoundsDown(t *testing.T) {
+	s := applyEvents(villageCreatedEvent())
+	got := produce(t, s, support.Resources{0, 0, 0, -2}, 0, 1000)
+	if got.Amount != (support.Resources{0, 0, 0, -1}) || got.Carry != (support.Resources{0, 0, 0, 1600}) {
+		t.Fatalf("got %+v", got)
 	}
+}
 
-	evts, err := decide(s, cmd)
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
+func TestProduceResources_Idempotent(t *testing.T) {
+	s := applyEvents(villageCreatedEvent(), &events.ResourcesProduced{WorldID: testWorldID, VillageID: testVillageID, Amount: support.Resources{1, 1, 1, 1}, TickCount: 100})
+	if got := produce(t, s, support.Resources{3600, 3600, 3600, 3600}, 0, 100); got != nil {
+		t.Fatalf("produced again for tick 100: %+v", got)
 	}
-	if len(evts) != 1 {
-		t.Fatalf("expected 1 event, got %d", len(evts))
+	// A command that overlaps what was produced only pays the new ticks.
+	if got := produce(t, s, support.Resources{3600, 3600, 3600, 3600}, 50, 110); got.Amount != (support.Resources{10, 10, 10, 10}) {
+		t.Fatalf("overlapping command paid %+v", got.Amount)
 	}
+}
 
-	produced, ok := evts[0].(*events.ResourcesProduced)
-	if !ok {
-		t.Fatalf("expected ResourcesProduced, got %T", evts[0])
-	}
-	if produced.Amount != amount {
-		t.Errorf("expected amount %v, got %v", amount, produced.Amount)
-	}
-	if produced.TickCount != 1 {
-		t.Errorf("expected tick 1, got %d", produced.TickCount)
+func TestProduceResources_NothingToPayIsNoEvent(t *testing.T) {
+	s := applyEvents(villageCreatedEvent())
+	if got := produce(t, s, support.Resources{}, 0, 100); got != nil {
+		t.Fatalf("a village without production recorded %+v", got)
 	}
 }
 
 func TestProduceResources_Guard_VillageNotFound(t *testing.T) {
-	s := initialState()
-
-	cmd := Command{
-		WorldID:   testWorldID,
-		VillageID: testVillageID,
-		Amount:    support.Resources{5, 5, 5, 10},
-		TickCount: 1,
-	}
-
-	_, err := decide(s, cmd)
-	if err != ErrVillageNotFound {
+	if _, err := decide(initialState(), Command{WorldID: testWorldID, VillageID: testVillageID, Rate: support.Resources{5, 5, 5, 10}, ToTick: 1}); err != ErrVillageNotFound {
 		t.Fatalf("expected ErrVillageNotFound, got %v", err)
-	}
-}
-
-func TestProduceResources_Idempotent_SameTick(t *testing.T) {
-	s := applyEvents(
-		villageCreatedEvent(),
-		&events.ResourcesProduced{
-			WorldID:   testWorldID,
-			VillageID: testVillageID,
-			Amount:    support.Resources{20, 20, 20, 30},
-			TickCount: 5,
-		},
-	)
-
-	// Attempt to produce again for tick 5 (already produced)
-	cmd := Command{
-		WorldID:   testWorldID,
-		VillageID: testVillageID,
-		Amount:    support.Resources{20, 20, 20, 30},
-		TickCount: 5,
-	}
-
-	evts, err := decide(s, cmd)
-	if err != nil {
-		t.Fatalf("expected no error for idempotent call, got %v", err)
-	}
-	if len(evts) != 0 {
-		t.Fatalf("expected 0 events for idempotent call, got %d", len(evts))
-	}
-}
-
-func TestProduceResources_Idempotent_EarlierTick(t *testing.T) {
-	s := applyEvents(
-		villageCreatedEvent(),
-		&events.ResourcesProduced{
-			WorldID:   testWorldID,
-			VillageID: testVillageID,
-			Amount:    support.Resources{20, 20, 20, 30},
-			TickCount: 10,
-		},
-	)
-
-	// Attempt to produce for tick 7 which is before tick 10
-	cmd := Command{
-		WorldID:   testWorldID,
-		VillageID: testVillageID,
-		Amount:    support.Resources{20, 20, 20, 30},
-		TickCount: 7,
-	}
-
-	evts, err := decide(s, cmd)
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if len(evts) != 0 {
-		t.Fatalf("expected 0 events for earlier tick, got %d", len(evts))
-	}
-}
-
-func TestProduceResources_ZeroAmount_Skipped(t *testing.T) {
-	s := applyEvents(villageCreatedEvent())
-
-	cmd := Command{
-		WorldID:   testWorldID,
-		VillageID: testVillageID,
-		Amount:    support.Resources{0, 0, 0, 0},
-		TickCount: 1,
-	}
-
-	evts, err := decide(s, cmd)
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if len(evts) != 0 {
-		t.Fatalf("expected 0 events for zero production, got %d", len(evts))
 	}
 }

@@ -22,7 +22,7 @@ type MessageSent struct {
 }
 
 func (e MessageSent) EventType() string {
-	return cqrs.TypeName(e)
+	return "MessageSent"
 }
 
 func (e MessageSent) AggregateID() string {

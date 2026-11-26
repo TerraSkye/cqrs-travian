@@ -2,6 +2,7 @@ package events
 
 import (
 	"cqrs-travian/engine/support"
+	"cqrs-travian/world"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -20,11 +21,11 @@ type UserAccountCreated struct {
 	Email    string
 	Password string
 	Tribe    support.Tribe
-	Quadrant support.Quadrant
+	Quadrant world.Quadrant
 }
 
 func (e UserAccountCreated) EventType() string {
-	return cqrs.TypeName(e)
+	return "UserAccountCreated"
 }
 
 func (e UserAccountCreated) AggregateID() string {

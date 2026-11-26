@@ -115,13 +115,9 @@ A Travian 3.5 clone built with CQRS and Event Sourcing in Go.
 | `HeroCreatedEvent` | Spawns hero unit for player | Player creates first village (hero auto-created) |
 | `HeroLeveledUpEvent` | Hero gains level and skill points | Hero gains enough experience points |
 | `HeroAttributeAssignedEvent` | Distributes skill points to hero stats | Player assigns points to strength/off/def/resource |
-| `HeroAdventureStartedEvent` | Hero departs for adventure location | Player sends hero on adventure |
-| `HeroAdventureCompletedEvent` | Hero returns with rewards or injuries | Hero arrives at adventure point |
-| `HeroEquipmentChangedEvent` | Hero equips/unequips an item | Player changes hero inventory |
-| `HeroDiedEvent` | Hero killed in battle or adventure | Hero health reaches zero |
+| `HeroDiedEvent` | Hero killed in battle | Hero health reaches zero |
 | `HeroRevivedEvent` | Hero regenerates after death | Hero revive timer completes in village |
 | `HeroHealthChangedEvent` | Hero health increases or decreases | Combat damage, regeneration, or healing items |
-| `AdventureSpawnedEvent` | New adventure appears for player | Server spawns adventures based on hero level |
 
 ### Alliance Events
 

@@ -27,6 +27,8 @@ type Command struct {
 	MapSize         int
 }
 
+func (c Command) CommandType() string { return "create_world.Command" }
+
 func (c Command) AggregateID() string {
 	return c.WorldID.String()
 }

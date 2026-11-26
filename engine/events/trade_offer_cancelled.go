@@ -18,7 +18,7 @@ type TradeOfferCancelled struct {
 }
 
 func (e TradeOfferCancelled) EventType() string {
-	return cqrs.TypeName(e)
+	return "TradeOfferCancelled"
 }
 
 func (e TradeOfferCancelled) AggregateID() string {

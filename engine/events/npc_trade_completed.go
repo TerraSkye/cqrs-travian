@@ -22,7 +22,7 @@ type NPCTradeCompleted struct {
 }
 
 func (e NPCTradeCompleted) EventType() string {
-	return cqrs.TypeName(e)
+	return "NPCTradeCompleted"
 }
 
 func (e NPCTradeCompleted) AggregateID() string {

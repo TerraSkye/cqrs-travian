@@ -20,7 +20,7 @@ type AllianceMemberKicked struct {
 }
 
 func (e AllianceMemberKicked) EventType() string {
-	return cqrs.TypeName(e)
+	return "AllianceMemberKicked"
 }
 
 func (e AllianceMemberKicked) AggregateID() string {

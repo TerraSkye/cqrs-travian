@@ -17,7 +17,7 @@ type GoldCompletion struct {
 }
 
 func (w GoldCompletion) EventType() string {
-	return cqrs.TypeName(w)
+	return "GoldCompletion"
 }
 
 func (w GoldCompletion) AggregateID() string {

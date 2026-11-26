@@ -19,7 +19,7 @@ type UserAccountVerified struct {
 }
 
 func (e UserAccountVerified) EventType() string {
-	return cqrs.TypeName(e)
+	return "UserAccountVerified"
 }
 
 func (e UserAccountVerified) AggregateID() string {

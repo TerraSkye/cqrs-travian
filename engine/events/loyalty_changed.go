@@ -20,7 +20,7 @@ type LoyaltyChanged struct {
 }
 
 func (e LoyaltyChanged) EventType() string {
-	return cqrs.TypeName(e)
+	return "LoyaltyChanged"
 }
 
 func (e LoyaltyChanged) AggregateID() string {

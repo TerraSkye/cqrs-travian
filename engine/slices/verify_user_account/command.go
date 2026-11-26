@@ -24,6 +24,8 @@ type Command struct {
 	Token    string
 }
 
+func (c Command) CommandType() string { return "verify_user_account.Command" }
+
 func (c Command) AggregateID() string {
 	return c.WorldID.String()
 }

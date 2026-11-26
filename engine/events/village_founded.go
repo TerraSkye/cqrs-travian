@@ -24,9 +24,12 @@ type VillageFounded struct {
 }
 
 func (e VillageFounded) EventType() string {
-	return cqrs.TypeName(e)
+	return "VillageFounded"
 }
 
+// AggregateID is the world: the founding is a fact of the world, which
+// join_world and session read, while the village itself starts its own
+// stream with VillageCreated.
 func (e VillageFounded) AggregateID() string {
-	return e.VillageID.String()
+	return e.WorldID.String()
 }

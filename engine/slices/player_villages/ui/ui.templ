@@ -1,0 +1,37 @@
+package ui
+
+import (
+	"cqrs-travian/engine/slices/player_villages"
+	"strconv"
+
+	"github.com/google/uuid"
+)
+
+// VillageList renders the player's villages as Templates/multivillage.tpl
+// did, when there are at least two: the active one marked, each a form
+// that switches to it.
+templ VillageList(worldPath string, villages []player_villages.Village, active uuid.UUID) {
+	if len(villages) > 1 {
+		<table id="vlist" cellpadding="1" cellspacing="1">
+			<thead><tr><td colspan="3">Villages:</td></tr></thead>
+			<tbody>
+				for _, v := range villages {
+					<tr>
+						if v.VillageID == active {
+							<td class="dot hl">●</td>
+						} else {
+							<td class="dot">●</td>
+						}
+						<td class="link">
+							<form method="post" action={ templ.URL(worldPath + "/switch-village") } class="build_form">
+								<input type="hidden" name="village_id" value={ v.VillageID.String() }/>
+								<a href="#" onclick="this.parentNode.submit(); return false;">{ v.Name }</a>
+							</form>
+						</td>
+						<td class="aligned_coords"><div class="cox">({ strconv.Itoa(v.Coordinate.X()) }</div><div class="pi">|</div><div class="coy">{ strconv.Itoa(v.Coordinate.Y()) })</div></td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+}

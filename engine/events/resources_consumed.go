@@ -21,7 +21,7 @@ type ResourcesConsumed struct {
 }
 
 func (e ResourcesConsumed) EventType() string {
-	return cqrs.TypeName(e)
+	return "ResourcesConsumed"
 }
 
 func (e ResourcesConsumed) AggregateID() string {

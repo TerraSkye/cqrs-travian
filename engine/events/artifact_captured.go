@@ -21,7 +21,7 @@ type ArtifactCaptured struct {
 }
 
 func (e ArtifactCaptured) EventType() string {
-	return cqrs.TypeName(e)
+	return "ArtifactCaptured"
 }
 
 func (e ArtifactCaptured) AggregateID() string {

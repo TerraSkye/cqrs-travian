@@ -21,7 +21,7 @@ type NatarVillageSpawned struct {
 }
 
 func (e NatarVillageSpawned) EventType() string {
-	return cqrs.TypeName(e)
+	return "NatarVillageSpawned"
 }
 
 func (e NatarVillageSpawned) AggregateID() string {

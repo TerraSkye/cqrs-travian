@@ -2,7 +2,6 @@ package queue_troops
 
 import (
 	"context"
-	"cqrs-travian/engine/data"
 	"cqrs-travian/engine/events"
 	"cqrs-travian/engine/support"
 	"errors"
@@ -39,11 +38,14 @@ type Command struct {
 	BuildingSlot int // slot 19-40 of the Barracks/Stable/Workshop/Residence/Palace
 }
 
+func (c Command) CommandType() string { return "queue_troops.Command" }
+
 func (c Command) AggregateID() string {
 	return c.VillageID.String()
 }
 
 type state struct {
+	speed          int // the world\'s speed multiplier
 	villageExists  bool
 	playerID       uuid.UUID
 	tribe          support.Tribe
@@ -63,6 +65,7 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 	switch event := envelope.Event.(type) {
 	case *events.VillageCreated:
 		s.villageExists = true
+		s.speed = max(event.SpeedMultiplier, 1)
 		s.playerID = event.PlayerID
 		s.tribe = event.Tribe
 		s.resources = support.Resources{750, 750, 750, 750}
@@ -123,7 +126,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 		return nil, ErrInvalidAmount
 	}
 
-	validBuildings, ok := data.UnitTrainingBuildings(cmd.TroopType)
+	validBuildings, ok := support.UnitTrainingBuildings(cmd.TroopType)
 	if !ok {
 		return nil, ErrInvalidTroopType
 	}
@@ -155,7 +158,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 		return nil, ErrWrongTrainingBuilding
 	}
 
-	cost, ok := data.UnitCost(cmd.TroopType)
+	cost, ok := support.UnitCost(cmd.TroopType)
 	if !ok {
 		return nil, ErrInvalidTroopType
 	}
@@ -173,7 +176,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 		}
 	}
 
-	timePerUnit, _ := data.TrainingTimePerUnit(cmd.TroopType, buildingLevel)
+	timePerUnit, _ := support.TrainingTimePerUnit(cmd.TroopType, buildingLevel)
 
 	queueID := uuid.New()
 
@@ -185,7 +188,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 			TroopType:     cmd.TroopType,
 			Amount:        cmd.Amount,
 			Cost:          totalCost,
-			DurationTicks: timePerUnit,
+			DurationTicks: support.TicksFor(int(timePerUnit), s.speed), // per unit
 			BuildingSlot:  cmd.BuildingSlot,
 		},
 		&events.ResourcesConsumed{

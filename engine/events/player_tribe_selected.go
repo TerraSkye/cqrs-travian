@@ -20,7 +20,7 @@ type PlayerTribeSelected struct {
 }
 
 func (e PlayerTribeSelected) EventType() string {
-	return cqrs.TypeName(e)
+	return "PlayerTribeSelected"
 }
 
 func (e PlayerTribeSelected) AggregateID() string {

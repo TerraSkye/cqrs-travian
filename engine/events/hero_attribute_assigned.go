@@ -21,7 +21,7 @@ type HeroAttributeAssigned struct {
 }
 
 func (e HeroAttributeAssigned) EventType() string {
-	return cqrs.TypeName(e)
+	return "HeroAttributeAssigned"
 }
 
 func (e HeroAttributeAssigned) AggregateID() string {

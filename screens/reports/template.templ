@@ -1,0 +1,133 @@
+package reports
+
+import (
+	"cqrs-travian/engine/slices/battle_reports"
+	"cqrs-travian/engine/slices/village_overview"
+	villageui "cqrs-travian/engine/slices/village_overview/ui"
+	"cqrs-travian/engine/support"
+	"cqrs-travian/screens/layout"
+	"strconv"
+)
+
+type pageData struct {
+	WorldID  string
+	Username string
+	Village  *village_overview.Village
+	Reports  []battle_reports.Report
+	Detail   *battle_reports.Report
+}
+
+templ page(d pageData) {
+	{{ worldPath := "/" + d.WorldID }}
+	<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+	<html>
+		<head>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<title>Travian - Reports</title>
+			<link rel="shortcut icon" href="/assets/favicon.ico"/>
+			<meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+			<link href="/assets/gpack/travian_default/lang/en/compact.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/lang/en/lang.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/travian.css" rel="stylesheet" type="text/css"/>
+			<script src="/assets/mt-full.js" type="text/javascript"></script>
+			<script src="/assets/new.js" type="text/javascript"></script>
+			<script src="/assets/unx.js" type="text/javascript"></script>
+			<script type="text/javascript">
+				window.addEvent('domready', start);
+			</script>
+		</head>
+		<body class="v35 ie ie8">
+			<div class="wrapper">
+				<div id="dynamic_header"></div>
+				@layout.TopNav(worldPath)
+				<div id="mid">
+					@layout.SideNavi(d.Username)
+					<div id="content" class="berichte">
+						if d.Detail != nil {
+							@detail(worldPath, *d.Detail)
+						} else {
+							<h1>Reports</h1>
+							if len(d.Reports) == 0 {
+								<p><span class="none">No reports.</span></p>
+							} else {
+								<table cellpadding="1" cellspacing="1" id="overview">
+									<thead>
+										<tr><th>Subject</th><th>Time</th></tr>
+									</thead>
+									<tbody>
+										for _, r := range d.Reports {
+											<tr>
+												<td class="sub">
+													if r.AttackerSide == r.AttackerWon {
+														<img class="att1" src="/assets/img/x.gif" alt="won" title="won"/>
+													} else {
+														<img class="att3" src="/assets/img/x.gif" alt="lost" title="lost"/>
+													}
+													<a href={ templ.URL(worldPath + "/berichte?id=" + r.ReportID.String()) }>{ r.Title() }</a>
+												</td>
+												<td class="dat">tick { strconv.FormatInt(r.Tick, 10) }</td>
+											</tr>
+										}
+									</tbody>
+								</table>
+							}
+						}
+					</div>
+					<div class="clear"></div>
+				</div>
+				@layout.Footer()
+				if d.Village != nil {
+					@villageui.ResourceBar(d.Village)
+				}
+				@layout.ServerTime()
+			</div>
+		</body>
+	</html>
+}
+
+templ detail(worldPath string, r battle_reports.Report) {
+	<h1>{ r.Title() }</h1>
+	@side("Attacker", r.Attacker)
+	@side("Defender", r.Defender)
+	<table cellpadding="1" cellspacing="1" class="report_info">
+		<tbody>
+			if r.Loot != (support.Resources{}) {
+				<tr><th>Bounty</th><td><img class="r1" src="/assets/img/x.gif" alt="Lumber"/>{ strconv.FormatInt(r.Loot[0], 10) } | <img class="r2" src="/assets/img/x.gif" alt="Clay"/>{ strconv.FormatInt(r.Loot[1], 10) } | <img class="r3" src="/assets/img/x.gif" alt="Iron"/>{ strconv.FormatInt(r.Loot[2], 10) } | <img class="r4" src="/assets/img/x.gif" alt="Crop"/>{ strconv.FormatInt(r.Loot[3], 10) }</td></tr>
+			}
+			if r.WallDamage > 0 {
+				<tr><th>Wall</th><td>damaged by { strconv.Itoa(r.WallDamage) } levels</td></tr>
+			}
+			for slot, lv := range r.BuildingDamage {
+				<tr><th>Building</th><td>slot { strconv.Itoa(slot) } damaged by { strconv.Itoa(lv) } levels</td></tr>
+			}
+		</tbody>
+	</table>
+	<p><a href={ templ.URL(worldPath + "/berichte") }>&laquo; back</a></p>
+}
+
+templ side(label string, s battle_reports.Side) {
+	<table cellpadding="1" cellspacing="1" class="troop_details">
+		<thead>
+			<tr><th colspan="11">{ label }: { s.VillageName }</th></tr>
+			<tr>
+				for _, tt := range unitTypes(s.Troops) {
+					<td><img class={ "unit", "u" + strconv.Itoa(int(tt)) } src="/assets/img/x.gif" alt={ tt.Name() } title={ tt.Name() }/></td>
+				}
+			</tr>
+		</thead>
+		<tbody class="units">
+			<tr>
+				<th>Troops</th>
+				for _, tt := range unitTypes(s.Troops) {
+					<td>{ strconv.FormatInt(s.Troops[tt], 10) }</td>
+				}
+			</tr>
+			<tr>
+				<th>Casualties</th>
+				for _, tt := range unitTypes(s.Troops) {
+					<td>{ strconv.FormatInt(s.Losses[tt], 10) }</td>
+				}
+			</tr>
+		</tbody>
+	</table>
+}

@@ -46,9 +46,10 @@ func decodeJoinWorldRequest(ctx context.Context, r *http.Request) (interface{}, 
 	}
 
 	var cmd = Command{
-		WorldID:  uuid.MustParse(mux.Vars(r)["id"]),
-		PlayerID: uuid.MustParse(payload.Data.PlayerID),
-		Username: payload.Data.Username,
+		WorldID:   uuid.MustParse(mux.Vars(r)["id"]),
+		PlayerID:  uuid.MustParse(payload.Data.PlayerID),
+		VillageID: uuid.New(),
+		Username:  payload.Data.Username,
 	}
 	return cmd, nil
 }

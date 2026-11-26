@@ -16,6 +16,7 @@ func init() {
 type BuildingDemolished struct {
 	WorldID      uuid.UUID
 	VillageID    uuid.UUID
+	DemolitionID uuid.UUID
 	BuildingType support.BuildingType
 	Slot         int
 	FromLevel    int
@@ -23,7 +24,7 @@ type BuildingDemolished struct {
 }
 
 func (e BuildingDemolished) EventType() string {
-	return cqrs.TypeName(e)
+	return "BuildingDemolished"
 }
 
 func (e BuildingDemolished) AggregateID() string {

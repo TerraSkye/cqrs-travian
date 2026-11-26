@@ -20,7 +20,7 @@ type GoldSpent struct {
 }
 
 func (e GoldSpent) EventType() string {
-	return cqrs.TypeName(e)
+	return "GoldSpent"
 }
 
 func (e GoldSpent) AggregateID() string {

@@ -22,7 +22,7 @@ type AllianceInvitationSent struct {
 }
 
 func (e AllianceInvitationSent) EventType() string {
-	return cqrs.TypeName(e)
+	return "AllianceInvitationSent"
 }
 
 func (e AllianceInvitationSent) AggregateID() string {

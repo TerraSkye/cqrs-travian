@@ -125,3 +125,392 @@ Started: zo 17 mei 2026 17:46:41 CEST
 - onTick acquires write lock to snapshot currentTick + ready jobs, then releases before dispatching commands to avoid holding lock during I/O
 ---
 >>> Iteration 5
+
+## 2026-05-18 - world_creation_docs - ~N/A tokens
+
+**Legacy source studied:** `install/include/wdata.php`, `GameEngine/Database/db_MYSQLi.php`
+(populateOasis, populateOasisUnits, populateOasisUnits2, populateOasisdata),
+`GameEngine/Admin/Mods/natarend.php`
+
+**What was extracted:**
+- Full map tile generation algorithm: exact probability weights (out of 1000) for all 12 village layout types and all 12 oasis types — matching Travian 3.5
+- Special coordinate rules: (0,0) and (+MapSize,+MapSize) are always Layout 3
+- Oasis animal spawning: per-oasis-type animal species and random count ranges (from populateOasisUnits2)
+- Natar capital placement at (+MapSize,+MapSize) with fallback to 18 preset coordinates
+- Spawnable tile ring expansion algorithm (existing code, now documented)
+
+**Files created/modified:**
+- `engine/slices/create_world/doc.go` — enriched with map generation algorithm, exact weights, special coordinates, and post-creation step overview
+- `engine/slices/spawn_world_npcs/doc.go` — new slice doc; full oasis animal table per type, Natar village placement rules, idempotency guard, fallback order
+- `engine/slices/spawnable_tiles_collection/doc.go` — documented ring-expansion formula, quadrant partitioning, fallback order, events consumed
+- `engine/slices/preferred_quadrant/doc.go` — documented quadrant hint semantics, impact on join_world, fallback guarantee
+
+**Learnings:**
+- Oasis 12 (+50% crop) has weight 12, not 8 like oases 1-11 — this is intentional in the original PHP
+- `populateOasisUnits2` (the installation-time version) uses flat random ranges per animal type; `populateOasisUnits` (automation respawn) uses an iterative while-loop up to a difficulty-scaled max
+- Natar difficulty: oasistype 1-3 → high=1 (medium animals), 4-9 → high=2 (heavy), 10-12 → high=0 (light) — crop oases are paradoxically lightly defended
+- The border-tile special case in world/generate.go (forcing Layout 3 on all edges) does NOT exist in the PHP original; only (0,0) and (+MapSize,+MapSize) are forced
+---
+>>> Iteration 6
+
+## 2026-07-04 - cancel_building - ~15000 tokens
+
+**Legacy source studied:** `GameEngine/Building.php` (removeBuilding), `GameEngine/Database.php` (removeBuilding/addBuilding) — found the legacy refund logic entangled with Plus-account multi-item queue continuation (loopcon/master) that this project's queue_building does not model. Used the already-verified T3.6 refund rule from EVENTMODELING.md instead (ground truth, independent of that queue-depth detail).
+
+**What was extracted:**
+- Command: CancelBuilding — player cancels a pending queue item
+- Business rules:
+  - toLevel==1 (new construction): 100% refund, wasNewBuilding true
+  - toLevel>1 (upgrade): 75% refund (25% loss penalty)
+  - Refund is a flat percentage of cost, not time- or level-difference-based
+  - Allowed any time before completion
+
+**Files created/modified:**
+- `engine/events/building_cancelled.go` — added ToLevel, RefundRate, WasNewBuilding fields
+- `engine/slices/cancel_building/{command,command_test,doc,http}.go` — 7 tests
+
+**Learnings:**
+- BuildingCancelled event already existed (unused) with RefundedResources but no rate/level fields — extended it rather than creating a new event
+- Resource refund flows through a companion ResourcesReceived event, not baked into BuildingCancelled itself — mirrors how queue_building pairs BuildingQueued with ResourcesConsumed
+---
+>>> Iteration 7
+
+## 2026-07-04 - demolish_building - ~20000 tokens
+
+**Legacy source studied:** `GameEngine/Building.php` (downgradeBuilding — confirmed dead code, never called from procBuild's dispatcher), `Templates/Build/15_1.tpl` (the actual demolish UI/flow), `GameEngine/Database.php` (addDemolition — the real path)
+
+**What was extracted:**
+- Two commands in one slice: DemolishBuildingCommand (player starts) + CompleteDemolitionCommand (automation finishes), sharing state/evolve — mirrors queue_building+complete_building's split but kept in a single package since intent.md lists demolish_building as one item
+- New events: BuildingDemolitionQueued (start signal, carries DurationTicks); extended pre-existing (unused) BuildingDemolished with DemolitionID
+- Business rules:
+  - Requires Main Building level >= 10 (DEMOLISH_LEVEL_REQ)
+  - Only town buildings (slots 19-40), not resource fields
+  - Only one demolition in progress per village at a time
+  - No resource cost/refund; duration = timeToBuildCurrentLevel / 2
+  - NOT modelled: legacy's Embassy-demolition-blocks-alliance-eviction guard (needs the not-yet-built alliance aggregate)
+
+**Files created/modified:**
+- `engine/events/building_demolition_queued.go` — new event
+- `engine/events/building_demolished.go` — added DemolitionID field
+- `engine/slices/demolish_building/{command,processor,command_test,doc}.go` — 11 tests
+
+**Learnings:**
+- Legacy numeric building-type IDs (Main Building=15, Academy=22, etc.) do NOT match this project's Go BuildingType enum ordering — always translate by NAME via Building.php's procResType(), never by raw number
+- The legacy formula additionally scales demolish/build duration by the Main Building's construction-speed attribute (bid15 attri%); this project's queue_building doesn't model that either, so it's omitted here for consistency (documented simplification, not a missed rule)
+---
+>>> Iteration 8
+
+## 2026-07-04 - destroy_building - ~8000 tokens
+
+**Legacy source studied:** `GameEngine/Automation.php` (resolveCatapultsDestruction), `GameEngine/Battle.php` (confirmed zero references to research/training/tdata — catapults only touch building levels)
+
+**What was extracted:**
+- Command: DestroyBuilding (to be dispatched by the future battle-resolution processor) — LevelsDestroyed side-loaded per the project's randomness/derived-value convention
+- Business rules:
+  - Catapults only decrement building levels; NEVER cancel a pending queue item (verified: a research/training/upgrade in progress on the target continues to completion even mid-rubble)
+  - Level floors at 0 ("rubble"); hitting an already-rubbled target is a no-op
+  - No ownership check (attacker doesn't own the target village)
+
+**Files created/modified:**
+- `engine/slices/destroy_building/{command,command_test,doc}.go` — 5 tests
+
+**Learnings:**
+- This is the first slice in the project designed to be driven by a not-yet-built upstream (resolve_battle) — it deliberately does not evolve on BuildingQueued at all, which IS the mechanism that enforces "catapults don't touch the queue"
+---
+>>> Iteration 9
+
+## 2026-07-04 - complete_troop_training - ~10000 tokens
+
+**What was extracted:**
+- Command: CompleteTroopTraining — automation dispatches when a queued batch's total duration elapses
+- Business rule: whole batch completes atomically in one TroopTrainingCompleted event (not unit-by-unit as EVENTMODELING.md's narrative describes) — consistent with how complete_building resolves an entire queued upgrade in one event
+
+**Files created/modified:**
+- `engine/slices/complete_troop_training/{command,processor,command_test,doc}.go` — 4 tests
+
+**Learnings:**
+- TroopTrainingStarted/TroopTrainingCompleted events already existed (unused, pre-added); only TroopTrainingCompleted was needed for this slice's scope — TroopTrainingStarted left for a future per-unit-window tracking slice
+- Unlike complete_building's per-track single-job model, queue_troops has no cap on concurrent batches per building slot, so the processor tracks jobs by QueueID globally rather than one-per-track
+---
+>>> Iteration 10
+
+## 2026-07-04 - start_research + complete_research - ~30000 tokens
+
+**Legacy source studied:** `GameEngine/Technology.php` (meetRRequirement, researchTech), `GameEngine/Data/resdata.php` ($r2-$r29 cost/time tables)
+
+**What was extracted:**
+- Commands: StartResearch (player) + CompleteResearch (automation, separate slices per intent.md's explicit 4-item split)
+- Business rules:
+  - Per-troop-type requirement table: Academy level + one secondary building's level (varies per unit, not a clean formula — ported case-by-case from meetRRequirement)
+  - Academy researches exactly ONE technology at a time per village
+  - Once researched, permanent (no un-research event)
+  - CurrentTick side-loaded into the command per EVENTMODELING.md's tick-scheduling convention (first slice in the project to do this explicitly)
+
+**Files created/modified:**
+- `engine/data/research.go` — ResearchRequirement table (24 troop types) + ResearchCost table ported from resdata.php
+- `engine/slices/start_research/{command,command_test,doc,http}.go` — 9 tests
+- `engine/slices/complete_research/{command,processor,command_test,doc}.go` — 5 tests
+
+**Learnings:**
+- meetTRequirement (training gate, used by queue_troops) and meetRRequirement (research gate, used here) are different functions — queue_troops does NOT currently check ResearchCompleted status before allowing training; flagged as a known gap, not fixed (out of scope, would touch an already-tested slice)
+- Requirement table is NOT a clean per-tribe-offset formula: e.g. Roman local-4 and Gaul local-3 share identical requirement VALUES by coincidence, not by design — ported case-by-case rather than parametrized
+---
+>>> Iteration 11
+
+## 2026-07-04 - start_troop_upgrade + complete_troop_upgrade - ~35000 tokens
+
+**Legacy source studied:** `GameEngine/Technology.php` (upgradeSword/upgradeArmour), `GameEngine/Data/resdata.php` ($ab1-$ab48 per-unit cost/time tables, parsed programmatically rather than hand-copied — 24 tables x 20 levels)
+
+**What was extracted:**
+- Commands: StartTroopUpgrade (player) + CompleteTroopUpgrade (automation)
+- Business rules:
+  - Blacksmith (weapon) and Armoury (armor) are independent queues, each processing one upgrade at a time (Plus-account extra depth not modelled, consistent with queue_building)
+  - Troop must be researched first, UNLESS it's the tribe's basic unit (TroopType % 10 == 1)
+  - Upgrade level capped at the smithy's own building level, and at level 20 overall
+  - Legacy source uses the SAME per-unit cost/time table for both weapon and armor upgrades of a given troop — ported faithfully even though it looks like it could be a legacy quirk
+
+**Files created/modified:**
+- `engine/events/troop_upgrade_started.go`, `troop_upgrade_completed.go` — added UpgradeType field (both pre-existing, unused events)
+- `engine/support/smithy_upgrade_type.go` — new SmithyUpgradeType enum (Weapon/Armor)
+- `engine/data/troop_upgrades.go`, `troop_upgrade_table.go` — cost/time tables for 24 troop types x 20 levels, parsed from resdata.php with a script rather than hand-copied
+- `engine/slices/start_troop_upgrade/{command,command_test,doc,http}.go` — 10 tests
+- `engine/slices/complete_troop_upgrade/{command,processor,command_test,doc}.go` — 6 tests
+
+**Learnings:**
+- Expansion units (Chief, Settler — TroopType 9,10,19,20,29,30) have no $ab table at all — no weapon/armor upgrade track exists for them
+- Validate "does this troop type have an upgrade table at all" BEFORE the research-gate check, not after — otherwise an invalid troop type returns the wrong error (ErrNotResearched instead of ErrInvalidTroopType) since the research check runs unconditionally on any troop%10!= 1
+---
+>>> Iteration 12
+
+## 2026-11-08 - village_overview (dorf1/dorf2 read model + templ ui) - ~N/A tokens
+
+**Legacy source studied:** `Templates/field.tpl`, `Templates/res.tpl`, `Templates/production.tpl`, `Templates/dorf2.tpl`, `dorf1.php`, `GameEngine/Village.php` (maxstore/maxcrop capping, getCropProd), `GameEngine/Data/buidata.php` (bid10/bid11/bid38/bid39 'attri' = storage capacity), `GameEngine/Building.php` (procResType names)
+
+**What was extracted:**
+- STATE_VIEW slice `village_overview`: one Village per VillageID with resource stock, storage capacity, hourly production, population/crop consumption, the building in each of the 40 slots, and the build queue (with EndTick)
+- Rules:
+  - Villages start with 750 of each resource; stock is capped at capacity (800 base; Warehouse/Granary and Great variants add their 'attri' per level)
+  - A town building cancelled as new construction, demolished or destroyed to level 0 leaves an empty slot; a resource field keeps its type at level 0
+  - Crop consumption = population only (no troop read model yet)
+
+**Files created/modified:**
+- `engine/support/building.go` — `BuildingType.Name()`, `StorageCapacity`, `Population`, `BaseStorageCapacity`
+- `engine/slices/village_overview/{projection,query,doc,projection_test}.go` — projection with `Reset`, query, 4 tests
+- `engine/slices/village_overview/ui/{ui.templ,sprites.go,helpers.go}` — templ components `ResourceBar`, `ResourceFields`, `Production`, `BuildQueue`, `VillageCentre` with the original client's sprite classes (legacy building ids) and image-map hotspots
+- `screens/dorf1`, `screens/dorf2` — migrated from html/template to templ pages composing the slice ui (template.html removed); the first screens on the planned per-slice ui pattern
+- `engine/setup.go` — registers the projection, query and debug-console query; `NudgeAfterCommands` command bus middleware wakes every projection runner after a successful command
+- `infra/projection.go` — `WaitForProjectionAt(ctx, name, position)` for read-your-writes after a command
+- `screens/login/http.go` — waits for active_session to reach the login's GlobalPosition before redirecting to dorf1 (fixes "no session" right after login)
+
+**Learnings:**
+- `support.Resources` index order is wood, clay, iron, crop (as `BuildingCost` and `ProductionPerTick` fill it); `Resources.Has`'s parameter names (wood, iron, clay, crop) are mislabeled but index-consistent
+- Legacy building ids (gid) drive the CSS sprite classes (`g15`, `rf3`, `level7_active`, `g15b`) and differ from this project's BuildingType enum; the ui package keeps the mapping. The enum has no City Wall/Earth Wall/Palisade yet, so slot 40 renders without a wall
+- Villages are created with no Main Building; legacy addVillage gave f26 = Main Building level 1. Not changed here (would touch join_world/create_village)
+- Without a nudge after commands, projections catch up on their 1s poll, so a page served right after a redirect could miss the command's events
+---
+>>> Iteration 13
+
+## 2026-11-08 - build screen (resource field upgrade) + shared layout - ~N/A tokens
+
+**Legacy source studied:** `Templates/header.tpl`, `Templates/Build/1.tpl`, `Templates/Build/upgrade.tpl`, `build.php`, `GameEngine/Building.php` (canBuild)
+
+**What was extracted:**
+- `screens/layout` (templ): `TopNav`, `SideNavi`, `Footer` — the chrome karte had and dorf1/dorf2 lacked (statistics, reports/messages, Plus); dorf1/dorf2 compose it
+- `village_overview/ui.BuildingDetails`: build page of a slot — name, level, description, production now and at next level (fields), next-level cost/pop/time, and the upgrade action or the reason (max level, upgrade in progress, workers at work, not enough resources), following canBuild's order
+- `village_overview.Village.QueueFull(slot)` / `CanAfford(cost)` mirror queue_building's guards for display
+- `screens/build`: GET `/{world}/build?id=N` and POST `/{world}/build` (form id) → `queue_building.Command` with PlayerID from the village read model; waits for village_overview at the AppendResult position, then redirects to dorf1/dorf2
+- `engine/setup.go`: queue_building and cancel_building now registered on the command bus (were debug-console only)
+
+**Learnings:**
+- The legacy upgrade action was a GET with a session checker token (`dorf1.php?a=ID&c=...`); ported as a POST form, styled as the `a.build` link
+- With ticks_per_minute=60 and SecondsPerTick=3600 a level-1 field (260s) completes on the next tick, i.e. within a second — the dorf1 "_active" marker is rarely visible on such a world
+- Empty town slots (19-40) still show a placeholder: choosing a new building (legacy avaliable.tpl with its requirement tree) is the next piece for dorf2
+---
+>>> Iteration 14
+
+## 2026-11-08 - new building construction (dorf2 empty sites) - ~N/A tokens
+
+**Legacy source studied:** `Templates/Build/avaliable.tpl` (+ `avaliable/*.tpl`, `availupgrade.tpl`), `GameEngine/Building.php` (meetRequirement, canProcess)
+
+**What was extracted:**
+- `engine/support/requirements.go`: requirement table per town building (needed building levels, tribe, capital/non-capital, repeat level, exclusions, unavailable), `Constructible(type, village, tribe, capital) (missing, ok)`, `IsResourceField`, `IsTownBuilding`, `TownBuildings`, `RallyPointSlot`/`WallSlot`
+- `queue_building`: state now tracks the building type per slot (from the layout, queued and completed jobs, cancellations, demolitions, catapults); new guards `ErrSlotOccupied` (a slot keeps its type), `ErrWrongSlot` (Rally Point only on 39 and only it; wall slot has no types yet; fields stay on 1-18), `ErrRequirementsNotMet`
+- `village_overview.Village.BuildOptions(slot)`: available / soon lists for an empty site, same rules
+- `village_overview/ui.NewBuildingList`: the "Construct new building" page with description, costs, pop, time and the construct action or the missing requirements; `descriptions.go` holds the original texts for all buildings
+- `screens/build` POST takes `building_type` for an empty site; errors shown are the business rule, not the dispatch wrapping
+
+**Learnings:**
+- Legacy getTypeCount counts queued jobs as built, so a queued building blocks a second one — mirrored by putting BuildingQueued types in the slot map
+- Legacy meetRequirement and avaliable.tpl disagree in places (cranny needs no Main Building in meetRequirement, but avaliable.tpl lists it only from Main Building 1); the enforcement side (meetRequirement) was ported, and the list uses the same function so both agree here
+- Repeat thresholds are fixed legacy levels (Cranny 10, Warehouse/Granary/Trapper 20), not `support.MaxLevel` — the cost table's lengths do not all match the legacy max levels (Cranny has 20 rows, Trapper 10)
+- Palace's "isCastleBuilt" (one palace per realm) needs a player-level read model; not enforced yet. Great Warehouse/Granary need artifacts: listed as unavailable
+---
+>>> Iteration 15
+
+## 2026-11-08 - walls, build time in ticks from the Main Building, crop upkeep, corrected cost table - ~N/A tokens
+
+**Legacy source studied:** `GameEngine/Database.php` (getBuildingTime), `GameEngine/Data/buidata.php` (bid1-bid42, bid15 'attri'), `GameEngine/Village.php` (calculateProduction), `Templates/dorf2.tpl` (wall background classes)
+
+**What was extracted:**
+- `support.CityWall/EarthWall/Palisade` (enum values 40-42) with their cost tables, `IsWall`, `WallOf(tribe)`, `FitsSlot(type, slot)`; requirements by tribe; slot 40 only. dorf2 background `d2_11` (City Wall), `d2_12` (Earth Wall), `d2_1` (Palisade), `d2_0` without
+- `support.BuildDuration(type, level, mainBuildingLevel)`: table time × Main Building factor (bid15 attri, 100% → 49.83%), ×5 without a Main Building (the Main Building itself is never slowed by itself). `support.SecondsPerTick`, `TicksFor(seconds)` (rounds up), `SecondsOf(ticks)`
+- `BuildingQueued.DurationTicks` is now really in ticks (queue_building emits `TicksFor(BuildDuration(...))`); buildings_under_construction and village_overview add it to the current tick directly. The build page shows the scheduled time (ticks back to seconds), so a 260s job on hourly ticks shows 1:00:00
+- Crop upkeep: `villages_due_production` tracks all 40 slots and subtracts the population from crop production per tick (Village::calculateProduction); `village_overview.Production()` is net crop, `FieldProduction()` gross; the resource bar shows `population/gross` next to the crop icon
+
+**Bug fixed:** `engine/support/buildings.go` buildingData was keyed by the legacy numeric ids laid onto this enum's positions (so `MainBuilding` (25) held the Residence's bid25 costs, `GreatWorkshop` (22) the Academy's, …) and town buildings lacked the index-0 placeholder, shifting every cost one level up. Regenerated from buidata.php with the name mapping and the placeholder; MaxLevel is now right (Main Building 20, Cranny 10, Wonder 100)
+
+**Learnings:**
+- Research/troop/demolition slices still carry seconds in their DurationTicks fields and convert with their own ceilDiv; only the building path was converted here
+- cancel_building's refund uses BuildingCost and its tests still pass with the corrected table
+---
+>>> Iteration 16
+
+## 2026-11-08 - a tick is one game second; production in whole units with carry; initial Main Building - ~N/A tokens
+
+**Legacy source studied:** `GameEngine/Village.php` (processProduction: rate/3600 × elapsed seconds), `GameEngine/Database.php` (addVillage: f26t=15, f26=1)
+
+**What changed:**
+- `support.SecondsPerTick = 1` (worlds tick once per real second, so game time runs at real time; SpeedMultiplier not applied yet). All timed slices (buildings, research, troop training, smithy upgrades, demolitions) now schedule in seconds = ticks; the build page and queue show real durations (Iron Mine level 1 with Main Building 1: 0:07:30)
+- `resource_production.Command{Rate, FromTick, ToTick}`: the aggregate pays out whole units from `carry + rate × elapsed` and keeps the remainder in `ResourcesProduced.Carry` (resource-seconds, 0-3599). Negative crop rounds down. No event when nothing changes
+- `villages_due_production`: `HourlyRate()` (net of population), `Carry`, `Due(tick)` (at least `MinProductionInterval` = 60 ticks since the last payout and a whole unit to pay or lose); `Claim` stamps `CurrentTick` on each item so the processor knows what to produce through
+- `create_village` emits a level 1 Main Building on slot 26 (`support.MainBuildingSlot`) after VillageCreated, as addVillage did; without one every build took five times as long
+- `queue_building` tracks queued jobs by QueueID instead of per-track counters, so a BuildingCompleted without a job (the initial Main Building) no longer drives a counter negative and opens a second queue slot
+
+**Learnings:**
+- With hourly ticks the UI and the game disagreed everywhere: "per hour" was paid per second and any build under an hour rounded up to 1:00:00. One game second per tick makes the legacy formulas apply unchanged
+- Carrying the fraction in the event keeps the aggregate and the todo list rebuildable from the log without a rate in the event
+- On a fresh village (8/h per resource) the first payout comes after 450 s; a resource rate of n/h pays one unit every 3600/n seconds
+---
+>>> Iteration 17
+
+## 2026-11-08 - speed multiplier, cancel from the queue, demolition page, storage/Main Building figures - ~N/A tokens
+
+**Legacy source studied:** `Templates/Building.tpl` (queue with cancel), `Templates/Build/15.tpl`, `15_1.tpl` (demolition), `10.tpl`, `11.tpl` (capacity rows)
+
+**What changed:**
+- Speed: `VillageCreated.SpeedMultiplier` (players_without_village learns it from WorldCreated, village_creation passes it, create_village records it). `support.TicksFor(seconds, speed)` = legacy time / SPEED; production rate × speed (`villages_due_production.Village.Rate()`); the village read model shows production × speed and build times at speed. Research, troop training and smithy upgrades do not apply speed yet
+- Build queue (`building_contract`) with a cancel action per job: POST `/build/cancel` → `cancel_building.Command`, refund per the slice (100% for level 1)
+- Main Building page: construction time percentage now/next (`support.MainBuildingSpeedPercent`), and from level 10 the demolition section (in progress, or a select of demolishable slots → POST `/build/demolish` → `demolish_building.DemolishBuildingCommand`, now registered on the bus). `village_overview.Village.Demolition` tracks `BuildingDemolitionQueued`/`BuildingDemolished`; demolition durations also in ticks at speed
+- Warehouse/Granary pages: capacity now and at the next level
+- A queued new building takes its slot's type at once (level 0, "b" sprite), as legacy showed it
+
+**Learnings:**
+- The speed reaches village aggregates through VillageCreated rather than a world lookup, so every village slice stays self-contained; the todo list for pending villages carries the world's speed from WorldCreated
+- Legacy 15_1.tpl also offered cancelling a demolition; no command exists for that yet
+---
+>>> Iteration 18
+
+## 2026-11-08 - cancel demolition, speed on all timers, Barracks/Stable/Workshop training page - ~N/A tokens
+
+**Legacy source studied:** `Templates/Build/15_1.tpl` (cancel link), `Templates/Build/19.tpl`, `19_train.tpl`, `GameEngine/Data/unitdata.php` ('pop'), `GameEngine/Lang/en.php` (U1-U30)
+
+**What changed:**
+- `demolish_building.CancelDemolitionCommand` → new `BuildingDemolitionCancelled` event; demolitions_in_progress drops the job, village_overview clears it; cancel action on the Main Building page (POST `/build/demolish/cancel`)
+- Speed applied to research, smithy upgrades and troop training (`support.TicksFor(seconds, speed)` with the speed from VillageCreated); `TroopTrainingQueued.DurationTicks` is ticks per unit; troops_in_training adds `DurationTicks × Amount`
+- `support.TroopType.Name()`, `Upkeep()`, `TribeOf`, `IsBasicUnit`
+- village_overview tracks troops at home, training batches and researched units (`TroopTrainingQueued/Completed`, `ResearchCompleted`); `TrainOptions(slot)` lists what the building on a slot trains (tribe's units this building type trains, researched unless basic) with cost, upkeep, time per unit at the building's level and the most the stock pays for; `TrainingAt(slot)`
+- `ui.Training`: the legacy build_details/under_progress tables with amount inputs and max links; shown on any training building's page. POST `/build/train` sends one queue_troops command per unit type with an amount. queue_troops registered on the bus
+- `ui_test.go` renders the Barracks page and checks it (no cheap live path: a Barracks needs Main Building 3 and a Rally Point)
+
+**Learnings:**
+- Legacy unit ids u1-u30 equal this enum's values, so the `unit u{n}` sprite classes need no mapping, unlike buildings
+- queue_troops still has no research gate (known gap); the page only offers researched units, so the gap is invisible from the UI
+---
+>>> Iteration 19
+
+## 2026-11-08 - Academy research page, Blacksmith/Armoury upgrade pages - ~N/A tokens
+
+**Legacy source studied:** `Templates/Build/22.tpl`, `22_1.tpl` (research list), `12_upgrades.tpl` (smithy list)
+
+**What changed:**
+- village_overview tracks the research in progress (`ResearchStarted`/`ResearchCompleted`), weapon and armour levels per unit and the upgrade in progress per smithy (`TroopUpgradeStarted`/`Completed`)
+- `ResearchOptions()`: the tribe's unresearched units with cost, time at speed and the reason it cannot start (requirements from `support.ResearchRequirementFor`, research in progress, resources). `SmithyOptions(upgradeType)`: researched units with an upgrade track, their level, next cost/time and the reason (max level, smithy level cap, busy, resources) — same order as start_troop_upgrade's guards
+- `ui.Research` and `ui.Smithy` (legacy build_details/researches + under_progress tables); shown on the Academy, Blacksmith and Armoury pages. POST `/build/research` → `start_research.Command`, POST `/build/upgrade-troops` → `start_troop_upgrade.Command`, both side-loading `CurrentTick` from the read model. Both handlers registered on the bus
+
+**Learnings:**
+- All build-page actions follow one shape now: load session + village, dispatch with PlayerID from the read model, wait for village_overview at the AppendResult position, redirect to the slot's page; refusals render the page with the business rule
+- Remaining building pages (Marketplace, Rally Point, Embassy, Town Hall, Residence settlers, Hero's Mansion, Cranny) need their own domains first: trade, troop movement, alliance, celebrations, found_village, hero
+---
+>>> Iteration 20
+
+## 2026-11-12 - found_village from the Residence, player village list and switching, queue countdown, race fixes - ~N/A tokens
+
+**Legacy source studied:** `Templates/Build/25*.tpl`, `Automation::sendSettlersComplete`, `GameEngine/Data/unitdata.php` (settler speed 5), `Templates/multivillage.tpl`, `Templates/Building.tpl` + `unx.js` (initCounter/executeCounter, mb() resource ticker)
+
+**What changed:**
+- `found_village.Command` (source village stream): owner, expansion slots (`support.ExpansionSlots`: Residence 10/20, Palace 10/15/20) minus parties sent, three settlers at home (`support.SettlerOf`), not the own tile; emits `TroopsSent` of `MovementSettle` with the new village's ID as destination and arrival at distance / 5 fields per hour (`world.Distance`, wrap-around). Distance side-loaded by the page from `world_map.TileQuery` (new: tile, village/oasis, occupied, world size)
+- `settlers_en_route` todo list (keyed by the new village, due at arrival) + `village_founding` processor: checks the tile is still a free village tile, then `found_village.AnnounceCommand` on the world stream (`VillageFounded`, whose AggregateID is now the world: join_world and session read it there) and `SettleCommand` on the new village's stream (`VillageCreated` non-capital with the tile's layout and speed, Main Building 1). Settlers at a taken tile are lost (legacy returned them)
+- village_overview: `ExpansionsUsed`, settler parties, `ExpansionSlots`, `SettlersAtHome`, `CanFound`; Residence/Palace page section with the found-village form (POST `/build/found`)
+- `player_villages` read model + `ui.VillageList` on dorf1/dorf2 (shown with two or more villages); `screens/switch_village` POST `/switch-village` → `session.SwitchActiveVillageCommand`
+- Countdowns: `ui.Timers` numbers `<span id="timerN">` contiguously per page (unx.js walks timer1… and ticks them down, reloading at zero); build queue has the legacy "done at HH:MM" column; dorf1/dorf2/build pages run `window.addEvent('domready', start)`, which also animates the resource bar from the `l1..l4` titles
+- Races fixed: preferred_quadrant and world_listing globals now behind mutexes (a concurrent map read crashed the server once projections were nudged)
+- spawnable_tiles_collection: the spawn ring's time floor is in game seconds (`SecondsPerExpansion` = 5 h) instead of ticks, and only the current world's ticks move it — with one tick per second the ring left the map within seconds and joins failed with "no quadrant coordinates found"
+
+**Learnings:**
+- `VillageFounded` must live on the world stream: the session aggregate (world stream) validates village ownership from it, and join_world marks occupied tiles from it
+- The spawnable read model is single-world global state; a second world replaces the first. The startup world in cmd/api.go plus a smoke world share it
+- Culture points are not modelled; founding only needs the Residence level and settlers
+---
+>>> Iteration 21
+
+## 2026-11-12 - dorf1 queue placement, legacy action links, units trained one by one, build page states - ~N/A tokens
+
+**Legacy source studied:** `dorf1.php` + `Templates/troops.tpl` (closes map_details before Building.tpl), `Templates/Build/upgrade.tpl` (bindicate states, $loopsame), `Building::calculateAvaliable`, `Technology::getTrainingList`/`procTrain` (one unit per eachtime, batches in turn)
+
+**What changed:**
+- dorf1: build queue rendered outside `map_details` like dorf2; `ui.Troops` (troops.tpl) added inside it
+- Build-page actions are `<a class="build">` / `<a class="research">` anchors submitting their form (original markup and CSS), cancel icons are links; page CSS overrides removed
+- Troop training: `complete_troop_training.Command.Amount` is the units done since the last step (capped at what remains; partial completions keep the batch pending); `troops_in_training.Batch` tracks Remaining/TicksPerUnit/NextTick, is due per unit (`Due(tick)`), and a building trains its batches in turn (a batch starts when the slot's previous batch ends); `infra.TodoList.Items()` snapshot for that. village_overview mirrors it (remaining units, NextTick, sequential EndTick) and the page shows "Next unit finished in"
+- Build page: a queued slot shows the costs of the level after the queued one with "The workers are already at work." (no "Upgrade in progress"); shortages show "Enough resources in h:mm:ss at HH:MM" from the net production, "Upgrade the Warehouse/Granary first." when the cost exceeds the capacity, or the negative-crop warning. Research, smithy and new-building lists use the same text
+
+**Learnings:**
+- The legacy timer ids must be contiguous per page (`initCounter` stops at the first gap): every countdown goes through one `ui.Timers`
+- `troops.tpl` closing `#map_details` is why the original dorf1 queue sits beside the map, not under the production table
+---
+>>> Iteration 22
+
+## 2026-11-22 - production bonuses, building attribute rows, server clock, culture points - ~N/A tokens
+
+**Legacy source studied:** `Village::getWoodProd` etc. (bonus = output × attri/100), `buidata.php` 'attri'/'cp', `Templates/Build/5.tpl`, `23.tpl`, `31.tpl`, `14.tpl`, `25_2.tpl`, `Database::updateVSumField` (cp accrual every 10 min), `Building::recountCP`, `cp.php`
+
+**What changed:**
+- `support.BuildingAttribute` table (bonus %, speed %, hidden units, defence %, durability %, attack %, traps, training time %); `ApplyProductionBonuses` used by villages_due_production and village_overview, so Sawmill/Brickyard/Iron Foundry/Grain Mill/Bakery now raise production
+- Build pages show the attribute now/next for those types; `layout.ServerTime` (#stime/tp1, ticked by unx.js) on dorf1/dorf2/build
+- Culture points: `BuildingLevel.CP` (regenerated table), `CulturePointsPerDay`, `CulturePointsNeeded(villages, speed)` (cp0 / cp1 for fast worlds); `CulturePointsEarned` on the player's stream via `accrue_culture_points` (whole points, carry in point-seconds), `players_due_culture` todo list (rate from every village's buildings, due every 10 min when a point is earned) + `culture_point_accrual` processor; `culture_points` read model (Total, PerDay); Residence page culture section (25_2 labels); `found_village.Command` side-loads CulturePoints and Villages and refuses below the threshold
+
+**Learnings:**
+- Events append to the command's stream regardless of their own AggregateID: PlayerJoinedWorld (AggregateID PlayerID) lives on the world stream because join_world's command is the world
+- The user's debug seed in create_village gives new villages level 10 fields (marked TODO); tests check the first two events only
+---
+>>> Iteration 23
+
+## 2026-11-22 - Town Hall celebrations, Marketplace sending, movements box - ~N/A tokens
+
+**Legacy source studied:** `celebration.php`, `GameEngine/Data/cel.php` ($cel, $sc, $gc), `Automation::celebrationComplete`, `Templates/Build/24_1.tpl`, `GameEngine/Market.php` (merchantAvail, sendResource, maxcarry per tribe × Trade Office), `Generator::procDistanceTime` (merchant speeds 16/12/24), `Automation::marketComplete`, `Templates/Build/17.tpl`, `Templates/movement.tpl`
+
+**What changed:**
+- `support.CelebrationOf/CelebrationDuration` (small 500 cp, great 2000 cp from Town Hall 10; $sc/$gc durations); `CelebrationStarted/Completed` events; `hold_celebration.Command` (owner, Town Hall level, one at a time, resources) + `CompleteCommand`; `celebrations_in_progress` todo list + `celebration_completion` processor; `culture_points` adds the points on completion; Town Hall page lists both with cost/time and "Hold", and the one in progress; POST `/build/celebrate`
+- `support.MerchantCapacity(tribe, tradeOffice)`, `MerchantSpeed`, `Merchants(level)`, `MerchantsNeeded`; Trade Office attribute table; `send_resources.Command` (Marketplace ≥1, not self, stock, merchants free) → `MerchantsSent` + `ResourcesConsumed`; `DeliverCommand` on the target (`MerchantsArrived` + `ResourcesReceived`), `ReturnCommand` on the source (`MerchantsReturned`); `merchants_en_route` todo list (to target, then returning) + `merchant_movement` processor; village_overview tracks outgoing/incoming shipments and free merchants; Marketplace page with the send form and the trades on their way; POST `/build/send-resources` (target village from `world_map.TileQuery`, which now returns the village at the tile)
+- dorf1 `movements` box (merchants arriving / on their way, settler parties) with countdowns
+
+**Learnings:**
+- Legacy merchant trips: the merchants return after the same travel time; `merchants_en_route` keeps the trip length to schedule the return
+- The debug level-10 fields make a fresh village's production 600/800/800/1167 per hour; smoke numbers depend on it
+---
+>>> Iteration 24
+
+## 2026-11-22 - Rally Point: send troops, battles (T3.6 engine), reinforcements, reports - ~N/A tokens
+
+**Legacy source studied:** `GameEngine/Battle.php` (calculateBattle, getDataDef, sigma, calculateCatapultsDamage, calculateNewBuildingLevel), `GameEngine/Data/unitdata.php` (atk/di/dc/speed/cap), `Automation::sendunitsComplete` (loot split, return), `sendreinfunitsComplete`, `Generator::procDistanceTime` (slowest unit, Tournament Square), `Templates/Build/16*.tpl`, `EVENTMODELING.md` (Military / Movement design, kirilloid combat notes, catapult target gating) and `EVENTMODELING_CORRECTIONS.md` (#9 Tournament Square T3.6 values)
+
+**What changed:**
+- `support.UnitStats` carries attack, infantry/cavalry defence, speed, capacity and upkeep for u1-u40; `IsCavalry/IsRam/IsCatapult/IsScout/IsChief`, `SlowestSpeed`, `TroopUpkeep`
+- `support.Battle` (pure): smithy formula `v + (v + 300·pop/7)·(1.007^lvl − 1)`, wall factor per tribe (1.030/1.020/1.025), Residence/Palace bonus `(2·lvl² + 10)·wall`, Brewery, adduced defence by the attacker's infantry/cavalry share, morale `1/max(0.667, (defPop/attPop)^(0.2·min(1, off/def)))`, size exponent `2·(1.8592 − n^0.015)` clamped [1.2578, 1.5] (1.5 under 1000 troops), raid losses `x/(1+x)`, normal losses `min(x,1)` with the loser wiped, rams/catapults via `4·σ(ratio)·⌊n/durability⌋·upgrade/morale` and the level-walk, bounty = survivors' capacity. `support.Loot` splits the bounty evenly over what the crannies do not hide. No heroes, artifacts, scouting or conquest yet
+- `send_troops.Command` (Rally Point ≥1, own units at home, attack/raid not to the own village, travel = slowest unit, Tournament Square +10%/level beyond 30 fields) → `TroopsSent` (now with `CatapultTarget`); `ReturnCommand` → `TroopsReturned` + `ResourcesReceived` (loot)
+- `troop_arrival.ReinforceCommand` → `ReinforcementArrived` (stationed with the sender's armour levels); `ResolveBattleCommand` → `BattleResolved` (extended with MovementID, AttackerPlayer, Raid, ReinforcementLosses, ResolvedTick), `TroopsKilled`, `ResourcesRaided`, `WallDamaged`, `BuildingDestroyed`
+- `troops_en_route` todo list (to target, then survivors returning after the same travel; keeps each attacking village's tribe, population, weapon levels and Brewery) + `troop_movement` processor
+- village_overview: troops home/out/returning, incoming movements, stationed reinforcements, raids and wall damage; Rally Point page (troops table with upkeep, reinforcements, movements with countdowns, send form with mission radio and catapult target); POST `/build/send-troops`
+- `battle_reports` read model (both players get the report: troops and casualties per side, loot, wall/building damage) and the `/berichte` screen (list and detail)
+- Live chain verified on a 1000× world: Rally Point → Barracks → 4 Legionnaires → raid of a settled village → BattleResolved → report "smoker's village raids Victim" with loot 50/50/50/50 → troops home with the loot
+
+**Divergence from EVENTMODELING.md noted:** the model wants one stream per movement; this port keeps departure/return on the source village's stream and arrival/battle on the target's (as merchants and settlers already do). Catapult targets are chosen freely on the form; the Rally Point level gating (RP1 random … RP20 two targets) is not enforced yet. Resource payouts every 60 ticks mean a fast world's stock refreshes once a minute.

@@ -19,7 +19,7 @@ type WorldEnded struct {
 }
 
 func (e WorldEnded) EventType() string {
-	return cqrs.TypeName(e)
+	return "WorldEnded"
 }
 
 func (e WorldEnded) AggregateID() string {

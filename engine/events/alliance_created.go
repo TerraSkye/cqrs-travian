@@ -21,7 +21,7 @@ type AllianceCreated struct {
 }
 
 func (e AllianceCreated) EventType() string {
-	return cqrs.TypeName(e)
+	return "AllianceCreated"
 }
 
 func (e AllianceCreated) AggregateID() string {

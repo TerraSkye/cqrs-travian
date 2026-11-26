@@ -21,7 +21,7 @@ type ResourcesOverflow struct {
 }
 
 func (e ResourcesOverflow) EventType() string {
-	return cqrs.TypeName(e)
+	return "ResourcesOverflow"
 }
 
 func (e ResourcesOverflow) AggregateID() string {

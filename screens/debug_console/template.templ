@@ -1,0 +1,104 @@
+package debug_console
+
+templ layout(data viewData) {
+	<!doctype html>
+	<html>
+		<head>
+			<meta charset="utf-8"/>
+			<title>Debug: Console</title>
+			<script src="https://unpkg.com/htmx.org@2.0.4"></script>
+			<style>
+				body { font-family: ui-monospace, "SF Mono", Consolas, monospace; margin: 1.5rem; background:#0b0d10; color:#e6e6e6; }
+				h1 { font-size:1.1rem; font-weight:600; margin-bottom:1rem; }
+				.layout { display:flex; gap:1.5rem; align-items:flex-start; }
+				nav { width:280px; flex-shrink:0; }
+				nav h2 { font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; color:#8fc4ff; margin:1rem 0 .4rem; }
+				nav h2:first-child { margin-top:0; }
+				nav ul { list-style:none; margin:0; padding:0; }
+				nav button { all:unset; display:block; width:100%; box-sizing:border-box; padding:.35rem .5rem; border-radius:4px; font:inherit; font-size:.8rem; cursor:pointer; color:#e6e6e6; }
+				nav button:hover { background:#15181c; }
+				nav button.active { background:#243447; color:#8fc4ff; }
+				main { flex:1; min-width:0; }
+				.badge { display:inline-block; padding:.1rem .4rem; border-radius:3px; background:#243447; color:#8fc4ff; font-size:.75rem; text-transform:uppercase; }
+				.badge.query { background:#2a3d2c; color:#9adf9e; }
+				.title { margin-bottom:.75rem; }
+				.title strong { margin-left:.5rem; font-size:.95rem; }
+				textarea { width:100%; min-height:220px; background:#1b1f24; color:#e6e6e6; border:1px solid #333; border-radius:4px; padding:.6rem; font:inherit; font-size:.8rem; box-sizing:border-box; resize:vertical; }
+				button.run { margin-top:.6rem; background:#243447; color:#8fc4ff; border:1px solid #345; border-radius:4px; padding:.4rem .9rem; font:inherit; font-size:.8rem; cursor:pointer; }
+				button.run:hover { background:#2c405a; }
+				pre { white-space:pre-wrap; word-break:break-word; background:#1b1f24; border:1px solid #333; border-radius:4px; padding:.6rem; margin-top:.75rem; }
+				.error { border-color:#5a2b2b; background:#241414; color:#ff9b9b; }
+				.placeholder { color:#999; }
+				.htmx-indicator { opacity:0; transition:opacity .1s; margin-left:.5rem; }
+				.htmx-request .htmx-indicator, .htmx-request.htmx-indicator { opacity:1; }
+			</style>
+		</head>
+		<body>
+			<h1>Console (debug)</h1>
+			<div class="layout">
+				<nav>
+					<h2>Commands</h2>
+					<ul>
+						for _, a := range data.Actions {
+							if a.Kind == "command" {
+								<li>
+									<button
+										hx-get={ "/debug/console?action=" + a.Name }
+										hx-target="#detail"
+										hx-swap="innerHTML"
+										hx-push-url={ "?action=" + a.Name }
+										class={ templ.KV("active", data.Selected == a.Name) }
+									>{ a.Name }</button>
+								</li>
+							}
+						}
+					</ul>
+					<h2>Queries</h2>
+					<ul>
+						for _, a := range data.Actions {
+							if a.Kind == "query" {
+								<li>
+									<button
+										hx-get={ "/debug/console?action=" + a.Name }
+										hx-target="#detail"
+										hx-swap="innerHTML"
+										hx-push-url={ "?action=" + a.Name }
+										class={ templ.KV("active", data.Selected == a.Name) }
+									>{ a.Name }</button>
+								</li>
+							}
+						}
+					</ul>
+				</nav>
+				<main id="detail">
+					@detail(data)
+				</main>
+			</div>
+		</body>
+	</html>
+}
+
+templ detail(data viewData) {
+	if data.Selected != "" {
+		<div class="title">
+			<span class={ "badge", templ.KV("query", data.Kind == "query") }>{ data.Kind }</span>
+			<strong>{ data.Selected }</strong>
+		</div>
+		<form hx-post={ "/debug/console?action=" + data.Selected } hx-target="#detail" hx-swap="innerHTML">
+			<textarea name="payload" spellcheck="false">{ data.Payload }</textarea>
+			<div>
+				<button class="run" type="submit">Fire</button>
+				<span class="htmx-indicator">running…</span>
+			</div>
+		</form>
+		if data.Ran {
+			if data.ResultErr != "" {
+				<pre class="error">{ data.ResultErr }</pre>
+			} else {
+				<pre>{ data.Result }</pre>
+			}
+		}
+	} else {
+		<p class="placeholder">Select a command or query on the left. Its example payload will load below, editable before you fire it.</p>
+	}
+}

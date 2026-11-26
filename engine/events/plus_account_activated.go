@@ -20,7 +20,7 @@ type PlusAccountActivated struct {
 }
 
 func (e PlusAccountActivated) EventType() string {
-	return cqrs.TypeName(e)
+	return "PlusAccountActivated"
 }
 
 func (e PlusAccountActivated) AggregateID() string {

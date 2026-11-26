@@ -22,7 +22,7 @@ type IGMSent struct {
 }
 
 func (e IGMSent) EventType() string {
-	return cqrs.TypeName(e)
+	return "IGMSent"
 }
 
 func (e IGMSent) AggregateID() string {

@@ -43,13 +43,18 @@ Input Events (evolve):
 - VillageCreated: marks village as existing, sets owner, tribe, initial resources
 - ResourcesProduced: adds produced resources to village stores
 - ResourcesConsumed: subtracts consumed resources from village stores
-- BuildingQueued: increments queue count for the appropriate track
-- BuildingCompleted: updates building level, decrements queue count
+- BuildingQueued: adds the job to the queue
+- BuildingCompleted: updates building level, takes the job out of the queue
+  (a building completed without a job, such as a new village's Main
+  Building, only sets the level)
 - BuildingCancelled: decrements queue count, refunds resources
 
 Output Events (decide):
-- BuildingQueued: records the queued upgrade with cost and duration
-- ResourcesConsumed: records the immediate resource deduction
+  - BuildingQueued: records the queued upgrade with cost and duration in
+    ticks (support.TicksFor of the seconds support.BuildDuration gives:
+    the table time, shortened by the Main Building, five times as long
+    without one)
+  - ResourcesConsumed: records the immediate resource deduction
 
 # Errors
 

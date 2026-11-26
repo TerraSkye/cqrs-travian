@@ -20,7 +20,7 @@ type WorldWonderLevelIncreased struct {
 }
 
 func (e WorldWonderLevelIncreased) EventType() string {
-	return cqrs.TypeName(e)
+	return "WorldWonderLevelIncreased"
 }
 
 func (e WorldWonderLevelIncreased) AggregateID() string {

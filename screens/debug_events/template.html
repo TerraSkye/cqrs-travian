@@ -1,0 +1,62 @@
+    {{define "layout"}}
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Debug: Game Events</title>
+<script src="https://unpkg.com/htmx.org@2.0.4"></script>
+<style>
+	body { font-family: ui-monospace, "SF Mono", Consolas, monospace; margin: 1.5rem; background:#0b0d10; color:#e6e6e6; }
+	h1 { font-size:1.1rem; font-weight:600; margin-bottom:1rem; }
+	.toolbar { margin-bottom:1rem; display:flex; gap:.75rem; align-items:center; }
+	select { background:#1b1f24; color:#e6e6e6; border:1px solid #333; padding:.35rem .5rem; border-radius:4px; font:inherit; }
+	table { width:100%; border-collapse: collapse; font-size:.8rem; }
+	th, td { border-bottom:1px solid #22262b; padding:.4rem .5rem; text-align:left; vertical-align:top; }
+	th { position:sticky; top:0; background:#0b0d10; }
+	tr:hover { background:#15181c; }
+	.badge { display:inline-block; padding:.1rem .4rem; border-radius:3px; background:#243447; color:#8fc4ff; font-size:.75rem; white-space:nowrap; }
+	pre { margin:0; white-space:pre-wrap; word-break:break-word; max-width:640px; }
+	.htmx-indicator { opacity:0; transition:opacity .1s; }
+	.htmx-request .htmx-indicator, .htmx-request.htmx-indicator { opacity:1; }
+	.count { color:#999; }
+</style>
+</head>
+<body>
+	<h1>Game Events (debug)</h1>
+	<form class="toolbar" hx-get="/debug/game-events" hx-target="#events-body" hx-swap="outerHTML" hx-trigger="change">
+		<label for="type">Event type:</label>
+		<select id="type" name="type">
+			<option value="">All types</option>
+			{{range .EventTypes}}
+			<option value="{{.}}" {{if eq $.Selected .}}selected{{end}}>{{.}}</option>
+			{{end}}
+		</select>
+		<span class="htmx-indicator">loading…</span>
+		<span class="count">{{len .Entries}} events</span>
+	</form>
+	<table>
+		<thead>
+			<tr><th>Global#</th><th>Occurred</th><th>Type</th><th>Stream ID</th><th>Ver</th><th>Payload</th></tr>
+		</thead>
+		{{template "rows" .}}
+	</table>
+</body>
+</html>
+{{end}}
+
+{{define "rows"}}
+<tbody id="events-body">
+	{{range .Entries}}
+	<tr>
+		<td>{{.GlobalVersion}}</td>
+		<td>{{.OccurredAt}}</td>
+		<td><span class="badge">{{.EventType}}</span></td>
+		<td>{{.StreamID}}</td>
+		<td>{{.Version}}</td>
+		<td><details><summary>view</summary><pre>{{.PayloadJSON}}</pre></details></td>
+	</tr>
+	{{else}}
+	<tr><td colspan="6">No events found.</td></tr>
+	{{end}}
+</tbody>
+{{end}}

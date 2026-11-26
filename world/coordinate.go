@@ -1,133 +1,108 @@
 package world
 
 import (
-	"errors"
+	"encoding/json"
 	"fmt"
+	"math"
 )
 
-var InvalidSize = errors.New("invalid size")
-
+// Coordinate is a point on a World's grid.
+//
+// A Coordinate is always normalized (wrapped) for whichever World produced
+// it, so two Coordinates representing the same tile on the same World are
+// guaranteed to be equal — safe to use as map keys or to compare with ==.
+//
+// Coordinate has no exported constructor: it must be obtained from a World
+// (via GetCoordinate, GetCoordinateById, or Relative) so that guarantee
+// always holds. The zero value is a valid Coordinate (0|0), but Coordinates
+// from two different Worlds should never be compared or mixed, since
+// normalization is relative to a specific World's size.
 type Coordinate struct {
-	coordinate
+	x int
+	y int
 }
 
-func (c *Coordinate) String() string {
-	return fmt.Sprintf("(%d|%d)", c.coordinate.x, c.coordinate.y)
+// X returns the coordinate's x-axis value.
+func (c Coordinate) X() int { return c.x }
+
+// Y returns the coordinate's y-axis value.
+func (c Coordinate) Y() int { return c.y }
+
+// String returns a human-readable representation, e.g. "(3|-12)".
+func (c Coordinate) String() string {
+	return fmt.Sprintf("(%d|%d)", c.x, c.y)
 }
 
-type coordinate struct {
-	size int
-	x    int
-	y    int
-}
-
-func NewCoordinate(size int, x int, y int) (Coordinate, error) {
-	if size%2 == 0 {
-		return Coordinate{}, InvalidSize
-	}
-	c := Coordinate{
-		coordinate{
-			size: size,
-			x:    abs(size, x),
-			y:    abs(size, y),
-		},
-	}
-	return c, nil
-}
-
-func (c *Coordinate) X() int {
-	return c.x
-}
-
-func (c *Coordinate) Y() int {
-	return c.y
-}
-
-func (c *coordinate) Id() int {
-	equator := c.size / 2
-
-	return ((c.x + equator) * c.size) + c.y + equator
-}
-
-func (c coordinate) Relative(x int, y int) *Coordinate {
-
-	if x < 0 && c.x < 0 || x > 0 && c.x > 0 || x > 0 && c.x < 0 {
-		c.x = abs(c.size, c.x+x)
-	} else {
-		c.x = abs(c.size, c.x-(x*-1))
-	}
-
-	if y < 0 && c.y < 0 || y > 0 && c.y > 0 || y > 0 && c.y < 0 {
-		c.y = abs(c.size, c.y+y)
-	} else {
-		c.y = abs(c.size, c.y-(y*-1))
-	}
-
-	return &Coordinate{c}
-}
-
-func abs(size int, value int) int {
-	equator := size / 2
-	// since we work with negative coordinates, we add half the map to it, that way we get positive coordinates only
-	absoluteCoordinate := equator + value
-	// we do modules of the map
-	absoluteCoordinate = absoluteCoordinate % size
-	// now we remove te equator again to get the negative
-	absoluteCoordinate = absoluteCoordinate - equator
-	// if the absolute coordinate is bigger then half the map, we have to add the size once more.
-	if absoluteCoordinate < equator*-1 {
-		absoluteCoordinate = absoluteCoordinate + size
-	}
-	// now we have resolved the overflow of a coordinate.
-	return absoluteCoordinate
-}
-
-func (c *Coordinate) Quadrant() Quadrant {
-	if c.x <= 0 && c.y >= 0 {
+// Quadrant returns which quadrant of the map c falls in, relative to the
+// center (0|0). Coordinates lying exactly on an axis belong to both
+// adjacent quadrants (e.g. (0|5) is both NW and NE).
+//
+// Not to be confused with World.HalfAxis, which is an unrelated numeric
+// value (the half-axis span of a World).
+func (c Coordinate) Quadrant() Quadrant {
+	switch {
+	case c.x <= 0 && c.y >= 0:
 		return QuadrantNW
-	} else if c.x >= 0 && c.y >= 0 {
+	case c.x >= 0 && c.y >= 0:
 		return QuadrantNE
-	} else if c.x <= 0 && c.y <= 0 {
+	case c.x <= 0 && c.y <= 0:
 		return QuadrantSW
-	} else if c.x >= 0 && c.y <= 0 {
-		return QuadrantNW
-	} else {
+	case c.x >= 0 && c.y <= 0:
+		return QuadrantSE
+	default:
 		return QuadrantRandom
 	}
 }
 
-type Quadrant string
-
-const (
-	QuadrantNW     Quadrant = "nw"     // North-West: x < 0, y > 0
-	QuadrantNE     Quadrant = "ne"     // North-East: x > 0, y > 0
-	QuadrantSW     Quadrant = "sw"     // South-West: x < 0, y < 0
-	QuadrantSE     Quadrant = "se"     // South-East: x > 0, y < 0
-	QuadrantRandom Quadrant = "random" // any
-)
-
-func isInQuadrant(x, y int, quadrant Quadrant) bool {
-	switch quadrant {
-	case QuadrantNW:
-		return x <= 0 && y >= 0
-	case QuadrantNE:
-		return x >= 0 && y >= 0
-	case QuadrantSW:
-		return x <= 0 && y <= 0
-	case QuadrantSE:
-		return x >= 0 && y <= 0
-	case QuadrantRandom:
-		return true
-	default:
-		return true
-	}
+// MarshalJSON encodes c as {"x":<x>,"y":<y>}.
+func (c Coordinate) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		X int `json:"x"`
+		Y int `json:"y"`
+	}{c.x, c.y})
 }
 
-func (q Quadrant) IsValid() bool {
-	switch q {
-	case QuadrantNW, QuadrantNE, QuadrantSW, QuadrantSE:
-		return true
-	default:
-		return false
+// UnmarshalJSON decodes c from {"x":<x>,"y":<y>}.
+//
+// It bypasses the normal construction path (World.GetCoordinate et al.), so
+// a Coordinate produced this way is not guaranteed to be normalized for any
+// particular World.
+func (c *Coordinate) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		X int `json:"x"`
+		Y int `json:"y"`
 	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	c.x = raw.X
+	c.y = raw.Y
+	return nil
 }
+
+// Distance is the distance between two coordinates in fields on a world of
+// size tiles per axis, which wraps around at its edges, as
+// Generator::procDistanceTime measured it.
+func Distance(a, b Coordinate, size int) float64 {
+	dx := abs(a.x - b.x)
+	dy := abs(a.y - b.y)
+	if size > 0 {
+		if dx > size/2 {
+			dx = size - dx
+		}
+		if dy > size/2 {
+			dy = size - dy
+		}
+	}
+	return math.Sqrt(float64(dx*dx + dy*dy))
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}
+
+// NewCoordinate is a coordinate as given, without a world's wrapping.
+func NewCoordinate(x, y int) Coordinate { return Coordinate{x: x, y: y} }

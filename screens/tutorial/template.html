@@ -1,0 +1,218 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+	<title>Travian - Tutorial</title>
+	<link rel="shortcut icon" href="/assets/favicon.ico" />
+	<link rel="stylesheet" type="text/css" href="/assets/gpack/travian/main.css" />
+	<link rel="stylesheet" type="text/css" href="/assets/gpack/travian/main_en.css" />
+	<meta name="content-language" content="en" />
+	<meta http-equiv="imagetoolbar" content="no" />
+	<script src="/assets/mt-core.js" type="text/javascript"></script>
+	<script src="/assets/new.js" type="text/javascript"></script>
+</head>
+<body class="webkit contentPage">
+<div class="wrapper">
+	<div id="header">
+		<h1>Welcome to Travian</h1>
+	</div>
+	<div id="navigation">
+		<a href="/" class="home"><img src="/assets/img/x.gif" alt="Travian" /></a>
+		<table class="menu">
+			<tr>
+				<td><a href="/tutorial"><span>Tutorial</span></a></td>
+				<td><a href="/guide"><span>Manual</span></a></td>
+				<td><a href="http://forum.travian.com/" target="_blank"><span>Forum</span></a></td>
+				<td><a href="/?signup"><span>Register</span></a></td>
+				<td><a href="/?login"><span>Login</span></a></td>
+			</tr>
+		</table>
+	</div>
+	<div id="content">
+		<div class="grit">
+			<h1>Tutorial</h1>
+
+			{{if eq .Step 1}}
+			<h2>(1/5) Your village</h2>
+			<table class="tutorial_table">
+				<tbody>
+					<tr>
+						<td class="visual">
+							<img src="/assets/img/en/tut/dorf_klein.jpg" alt="" />
+							This is how you start...
+						</td>
+						<td class="visual">
+							<img src="/assets/img/en/tut/dorf_gross.jpg" alt="" />
+							...and later your village could look like that.
+						</td>
+					</tr>
+					<tr>
+						<td class="beschreibung" colspan="2">
+							In the beginning your small village will have just one building.
+							<br /><br />
+							We will show you how to expand your village so that it becomes a mighty and prosperous city on the next page.
+						</td>
+					</tr>
+				</tbody>
+			</table>
+			<table id="tutorial_nav">
+				<tbody>
+					<tr>
+						<td class="nav_prev"><a href="/" title="back">&laquo; back</a></td>
+						<td class="nav_next"><a href="/tutorial?s=2" title="forward">forward &raquo;</a></td>
+					</tr>
+				</tbody>
+			</table>
+			{{end}}
+
+			{{if eq .Step 2}}
+			<h2>(2/5) Resources</h2>
+			<table class="tutorial_table">
+				<tbody>
+					<tr>
+						<td class="visual">
+							<img src="/assets/img/en/tut/rohstofffeld.gif" alt="" />
+							1. Choose a resource field
+						</td>
+						<td class="visual">
+							<img src="/assets/img/en/tut/rohstofffeld2.gif" alt="" />
+							2. Extend the resource field
+						</td>
+					</tr>
+					<tr>
+						<td class="beschreibung" colspan="2">
+							There are four different types of resources in Travian: lumber, clay, iron and crop.
+							<br /><br />
+							Before you expand your village's buildings, you should develop some resource fields to increase your resource supply.
+						</td>
+					</tr>
+				</tbody>
+			</table>
+			<table id="tutorial_nav">
+				<tbody>
+					<tr>
+						<td class="nav_prev"><a href="/tutorial?s=1" title="back">&laquo; back</a></td>
+						<td class="nav_next"><a href="/tutorial?s=3" title="forward">forward &raquo;</a></td>
+					</tr>
+				</tbody>
+			</table>
+			{{end}}
+
+			{{if eq .Step 3}}
+			<h2>(3/5) Buildings</h2>
+			<table class="tutorial_table">
+				<tbody>
+					<tr>
+						<td class="visual">
+							<img src="/assets/img/en/tut/dorfzentrum1.gif" alt="" />
+							1. Choose building site
+						</td>
+						<td class="visual">
+							<img src="/assets/img/en/tut/dorfzentrum2.gif" alt="" />
+							2. Construct a building
+						</td>
+					</tr>
+					<tr>
+						<td class="beschreibung" colspan="2">
+							After taking care of your resource supply you can start the expansion of your village.
+							<br /><br />
+							A warehouse and a granary enable you to store more resources. A cranny saves your resources from getting stolen by enemy raiders.
+						</td>
+					</tr>
+				</tbody>
+			</table>
+			<table id="tutorial_nav">
+				<tbody>
+					<tr>
+						<td class="nav_prev"><a href="/tutorial?s=2" title="back">&laquo; back</a></td>
+						<td class="nav_next"><a href="/tutorial?s=4" title="forward">forward &raquo;</a></td>
+					</tr>
+				</tbody>
+			</table>
+			{{end}}
+
+			{{if eq .Step 4}}
+			<h2>(4/5) Neighbours</h2>
+			<table class="tutorial_table">
+				<tbody>
+					<tr>
+						<td class="visual">
+							<img src="/assets/img/en/tut/karte.jpg" alt="" />
+							Your village and your neighbours
+						</td>
+					</tr>
+					<tr>
+						<td class="beschreibung">
+							In Travian you are not alone; you interact with thousands of other players in the Travian world.
+							<br /><br />
+							The players in your surrounding area are most important to you. Thanks to the map you have a good overview of who they are.
+						</td>
+					</tr>
+				</tbody>
+			</table>
+			<table id="tutorial_nav">
+				<tbody>
+					<tr>
+						<td class="nav_prev"><a href="/tutorial?s=3" title="back">&laquo; back</a></td>
+						<td class="nav_next"><a href="/tutorial?s=5" title="forward">forward &raquo;</a></td>
+					</tr>
+				</tbody>
+			</table>
+			{{end}}
+
+			{{if eq .Step 5}}
+			<h2>(5/5) Navigation</h2>
+			<table class="tutorial_table">
+				<tbody>
+					<tr>
+						<td class="visual">
+							<img src="/assets/img/en/tut/navi.jpg" alt="" />
+							The navigation bar
+						</td>
+					</tr>
+					<tr>
+						<td class="beschreibung">
+							<ol start="1" type="1">
+								<li><b>Overview:</b> Here you find your resource fields</li>
+								<li><b>Centre:</b> In the village you can build buildings</li>
+								<li><b>Map:</b> Here you can have a look at your village's surrounding area and your neighbours</li>
+								<li><b>Statistics:</b> Ranking of all players</li>
+								<li><b>Reports:</b> Information on happenings in your village</li>
+								<li><b>Messages:</b> Send and receive messages</li>
+							</ol>
+						</td>
+					</tr>
+					<tr>
+						<td class="beschreibung">
+							Now you know everything important about Travian. After registration you can start playing!
+						</td>
+					</tr>
+				</tbody>
+			</table>
+			<table id="tutorial_nav">
+				<tbody>
+					<tr>
+						<td class="nav_prev"><a href="/tutorial?s=4" title="back">&laquo; back</a></td>
+						<td class="nav_next"><a href="/?signup" title="to the registration">&raquo; to the registration</a></td>
+					</tr>
+				</tbody>
+			</table>
+			{{end}}
+
+		</div>
+		<div class="clear"></div>
+	</div>
+	<div id="footer">
+		<div class="container">
+			<ul class="menu">
+				<li><a href="/guide?s=3">FAQ</a>|</li>
+				<li><a href="/?screenshots">Screenshots</a>|</li>
+				<li><a href="/rules">Game Rules</a>|</li>
+				<li><a href="/terms">Terms</a>|</li>
+				<li><a href="/imprint">Imprint</a></li>
+				<li class="copyright">&copy; 2024 - Travian - All rights reserved</li>
+			</ul>
+		</div>
+	</div>
+</div>
+</body>
+</html>

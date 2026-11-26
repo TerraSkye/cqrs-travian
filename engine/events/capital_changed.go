@@ -19,7 +19,7 @@ type CapitalChanged struct {
 }
 
 func (e CapitalChanged) EventType() string {
-	return cqrs.TypeName(e)
+	return "CapitalChanged"
 }
 
 func (e CapitalChanged) AggregateID() string {

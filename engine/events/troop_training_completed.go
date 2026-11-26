@@ -22,7 +22,7 @@ type TroopTrainingCompleted struct {
 }
 
 func (e TroopTrainingCompleted) EventType() string {
-	return cqrs.TypeName(e)
+	return "TroopTrainingCompleted"
 }
 
 func (e TroopTrainingCompleted) AggregateID() string {

@@ -18,7 +18,7 @@ type PlayerSittingDisabled struct {
 }
 
 func (e PlayerSittingDisabled) EventType() string {
-	return cqrs.TypeName(e)
+	return "PlayerSittingDisabled"
 }
 
 func (e PlayerSittingDisabled) AggregateID() string {

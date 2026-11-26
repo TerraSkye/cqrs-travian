@@ -1,28 +1,24 @@
 package world
 
-import (
-	"math/rand"
-)
+import "math/rand"
 
+// tileFactory produces a single Tile, using the enclosing generator's
+// seeded random source for any tile-level randomization (e.g. display
+// layout variants).
 type tileFactory func() Tile
 
-// weightedTile stores the number of times this tile should occur relative to others.
+// weightedTile pairs a Tile factory with its relative weight: how often it
+// should occur relative to the other entries in the same weighted set.
 type weightedTile struct {
 	weight  int
 	factory tileFactory
 }
 
-func generateWorld(seed rand.Source, size int) map[Coordinate]Tile {
-	seeded := rand.New(seed)
-	quadrant := size / 2
-
-	tiles := make(map[Coordinate]Tile, (quadrant*2+1)*(quadrant*2+1))
-
-	// Define weights for each tile type
-	weightedTiles := []weightedTile{
-		// -------------------------------------------------------------------------
-		// VILLAGES — Layouts (wood-clay-iron-crop)
-		// -------------------------------------------------------------------------
+// villageWeights defines the relative occurrence of each village resource
+// layout (wood-clay-iron-crop). See tileLayouts in tile.go for the layout
+// ID to resource-string mapping.
+func villageWeights(seeded *rand.Rand) []weightedTile {
+	return []weightedTile{
 		{10, func() Tile { return NewVillage(1, uint64(seeded.Intn(9)+1)) }},  // 3-3-3-9
 		{80, func() Tile { return NewVillage(2, uint64(seeded.Intn(9)+1)) }},  // 3-4-5-6
 		{310, func() Tile { return NewVillage(3, uint64(seeded.Intn(9)+1)) }}, // 4-4-4-6
@@ -35,10 +31,12 @@ func generateWorld(seed rand.Source, size int) map[Coordinate]Tile {
 		{80, func() Tile { return NewVillage(10, uint64(seeded.Intn(9)+1)) }}, // 3-5-4-6
 		{80, func() Tile { return NewVillage(11, uint64(seeded.Intn(9)+1)) }}, // 4-3-5-6
 		{80, func() Tile { return NewVillage(12, uint64(seeded.Intn(9)+1)) }}, // 5-4-3-6
+	}
+}
 
-		// -------------------------------------------------------------------------
-		// OASES — Boost descriptions
-		// -------------------------------------------------------------------------
+// oasisWeights defines the relative occurrence of each oasis boost variant.
+func oasisWeights() []weightedTile {
+	return []weightedTile{
 		{8, func() Tile { return NewOasis(1) }},  // +25% wood
 		{8, func() Tile { return NewOasis(2) }},  // +25% wood
 		{8, func() Tile { return NewOasis(3) }},  // +25% wood, +25% crop
@@ -52,38 +50,56 @@ func generateWorld(seed rand.Source, size int) map[Coordinate]Tile {
 		{8, func() Tile { return NewOasis(11) }}, // +25% crop
 		{8, func() Tile { return NewOasis(12) }}, // +25% crop, +25% crop
 	}
+}
 
-	// Compute total weight for normalization
+// generateTiles builds the tile layout for the given World and seed.
+// Generation is deterministic: the same (World, seed) pair always produces
+// the same layout.
+//
+// The map is toroidal, so there are no border tiles — every coordinate is
+// generated the same way, with one exception: the center tile (0|0) is
+// always a fixed type-3 village.
+func generateTiles(w *World, seed rand.Source) map[Coordinate]Tile {
+	seeded := rand.New(seed)
+	equator := w.HalfAxis()
+	tiles := make(map[Coordinate]Tile, w.Size()*w.Size())
+
+	weightedTiles := append(villageWeights(seeded), oasisWeights()...)
+
 	totalWeight := 0
 	for _, wt := range weightedTiles {
 		totalWeight += wt.weight
 	}
 
-	// Generate map tiles
-	for x := -quadrant; x <= quadrant; x++ {
-		for y := -quadrant; y <= quadrant; y++ {
-			coord, err := NewCoordinate(size, x, y)
-			if err != nil {
-				continue // skip invalid coords
-			}
+	for x := -equator; x <= equator; x++ {
+		for y := -equator; y <= equator; y++ {
+			coord, _ := w.GetCoordinate(x, y)
 
 			var tile Tile
-			if x == quadrant || x == -quadrant || y == quadrant || y == -quadrant {
-				tile = NewVillage(3, uint64(seeded.Intn(9)+1)) // Border always type 3 village
-			} else {
-				roll := seeded.Intn(totalWeight)
-				for _, wt := range weightedTiles {
-					if roll < wt.weight {
-						tile = wt.factory()
-						break
-					}
-					roll -= wt.weight
-				}
+			switch {
+			case x == 0 && y == 0:
+				// Center tile is always a fixed type-3 village.
+				tile = NewVillage(3, uint64(seeded.Intn(9)+1))
+			default:
+				tile = rollWeightedTile(seeded, weightedTiles, totalWeight)
 			}
-
 			tiles[coord] = tile
 		}
 	}
-
 	return tiles
+}
+
+// rollWeightedTile picks a Tile from weightedTiles according to their
+// relative weights, using totalWeight as the precomputed sum of all
+// weights.
+func rollWeightedTile(seeded *rand.Rand, weightedTiles []weightedTile, totalWeight int) Tile {
+	roll := seeded.Intn(totalWeight)
+	for _, wt := range weightedTiles {
+		if roll < wt.weight {
+			return wt.factory()
+		}
+		roll -= wt.weight
+	}
+	// Unreachable as long as totalWeight equals the sum of all weights.
+	return 0
 }

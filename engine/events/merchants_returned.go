@@ -19,7 +19,7 @@ type MerchantsReturned struct {
 }
 
 func (e MerchantsReturned) EventType() string {
-	return cqrs.TypeName(e)
+	return "MerchantsReturned"
 }
 
 func (e MerchantsReturned) AggregateID() string {

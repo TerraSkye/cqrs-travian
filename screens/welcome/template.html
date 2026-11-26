@@ -1,0 +1,113 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html>
+<head>
+	<title>Travian - Complete Registration</title>
+	<link rel="shortcut icon" href="/assets/favicon.ico" />
+	<meta name="content-language" content="en" />
+	<meta http-equiv="cache-control" content="max-age=0" />
+	<meta http-equiv="imagetoolbar" content="no" />
+	<meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+	<link href="/assets/gpack/travian_default/lang/en/compact.css" rel="stylesheet" type="text/css" />
+	<link href="/assets/gpack/travian_default/lang/en/lang.css" rel="stylesheet" type="text/css" />
+	<link href="/assets/gpack/travian_default/travian.css" rel="stylesheet" type="text/css" />
+	<script src="/assets/mt-core.js" type="text/javascript"></script>
+	<script src="/assets/new.js" type="text/javascript"></script>
+</head>
+<body class="v35 ie ie7" onload="initCounter()">
+<div class="wrapper">
+	<div id="dynamic_header"></div>
+	<div id="header"></div>
+	<div id="mid">
+		<div id="side_navi">
+			<a id="logo" href="/" name="logo"><img src="/assets/img/x.gif" alt="Travian" /></a>
+			<p>
+				<a href="/">Home</a>
+			</p>
+		</div>
+
+		<div id="content" class="signup">
+			<h1><img src="/assets/img/x.gif" class="anmelden" alt="Complete registration" /></h1>
+			<h5><img src="/assets/img/x.gif" class="img_u05" alt="Registration" /></h5>
+
+			{{if .Error}}
+			<p class="error_box"><span class="error">{{.Error}}</span></p>
+			{{end}}
+
+			{{if eq .Error ""}}
+			<p>Welcome, <strong>{{.Username}}</strong>! Choose your tribe and starting region to begin.</p>
+			{{end}}
+
+			<form name="snd" method="post" action="/welcome/{{.WorldID}}">
+
+				<table cellpadding="1" cellspacing="1" id="sign_select">
+					<tbody>
+						<tr class="top">
+							<th><img src="/assets/img/x.gif" class="img_u06" alt="Choose tribe" /></th>
+							<th colspan="2"><img src="/assets/img/x.gif" class="img_u07" alt="Starting position" /></th>
+						</tr>
+						<tr>
+							<td class="nat">
+								<label><input class="radio" type="radio" name="tribe" value="roman" checked="checked" />&nbsp;Romans</label>
+							</td>
+							<td class="pos1">
+								<label><input class="radio" type="radio" name="quadrant" value="random" checked="checked" />&nbsp;Random</label>
+							</td>
+							<td class="pos2">&nbsp;</td>
+						</tr>
+						<tr>
+							<td>
+								<label><input class="radio" type="radio" name="tribe" value="teutons" />&nbsp;Teutons</label>
+							</td>
+							<td>
+								<label><input class="radio" type="radio" name="quadrant" value="nw" />&nbsp;NW <b>(-|+)</b>&nbsp;</label>
+							</td>
+							<td>
+								<label><input class="radio" type="radio" name="quadrant" value="ne" />&nbsp;NE <b>(+|+)</b></label>
+							</td>
+						</tr>
+						<tr class="btm">
+							<td>
+								<label><input class="radio" type="radio" name="tribe" value="gual" />&nbsp;Gauls</label>
+							</td>
+							<td>
+								<label><input class="radio" type="radio" name="quadrant" value="sw" />&nbsp;SW <b>(-|-)</b></label>
+							</td>
+							<td>
+								<label><input class="radio" type="radio" name="quadrant" value="se" />&nbsp;SE <b>(+|-)</b></label>
+							</td>
+						</tr>
+					</tbody>
+				</table>
+
+				<p>
+					<input class="check" type="checkbox" name="agree" value="1" required="required" />
+					I accept the <a href="/rules" target="_blank">game rules</a>
+				</p>
+
+				<p class="btn">
+					<button value="anmelden" name="s1" id="btn_signup" class="trav_buttons">Start playing</button>
+				</p>
+			</form>
+
+			<p class="info">One account per server.</p>
+		</div>
+
+		<div id="side_info" class="outgame"></div>
+		<div class="clear"></div>
+	</div>
+	<div class="footer-stopper outgame"></div>
+	<div class="clear"></div>
+	<div id="footer">
+		<div class="container">
+			<ul class="menu">
+				<li><a href="/guide?s=3">FAQ</a>|</li>
+				<li><a href="/rules">Rules</a>|</li>
+				<li><a href="/terms">Terms</a>|</li>
+				<li><a href="/imprint">Imprint</a></li>
+				<li class="copyright">&copy; 2024 - Travian - All rights reserved</li>
+			</ul>
+		</div>
+	</div>
+</div>
+</body>
+</html>

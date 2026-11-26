@@ -20,7 +20,7 @@ type ResearchCompleted struct {
 }
 
 func (e ResearchCompleted) EventType() string {
-	return cqrs.TypeName(e)
+	return "ResearchCompleted"
 }
 
 func (e ResearchCompleted) AggregateID() string {

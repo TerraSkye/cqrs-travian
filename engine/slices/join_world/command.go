@@ -2,12 +2,10 @@ package join_world
 
 import (
 	"context"
-	"cqrs-travian/engine/data"
 	"cqrs-travian/engine/events"
 	"cqrs-travian/engine/support"
 	"cqrs-travian/world"
 	"errors"
-	"math/rand"
 
 	"github.com/google/uuid"
 	cqrs "github.com/terraskye/eventsourcing"
@@ -25,9 +23,12 @@ var _ cqrs.Command = (*Command)(nil)
 type Command struct {
 	WorldID    uuid.UUID
 	PlayerID   uuid.UUID
+	VillageID  uuid.UUID
 	Username   string
 	Coordinate world.Coordinate
 }
+
+func (c Command) CommandType() string { return "join_world.Command" }
 
 func (c Command) AggregateID() string {
 	return c.WorldID.String()
@@ -40,8 +41,7 @@ type accountState struct {
 }
 
 type state struct {
-	world         world.World
-	seed          rand.Source
+	exists        bool
 	accounts      map[string]accountState       // username -> state
 	joinedPlayers map[string]struct{}           // username -> joined
 	occupiedTiles map[world.Coordinate]struct{} // coord -> occupied
@@ -60,9 +60,7 @@ func initialState() state {
 func evolve(s state, envelope *cqrs.Envelope) state {
 	switch event := envelope.Event.(type) {
 	case *events.WorldCreated:
-		seed := rand.NewSource(event.Seed)
-		s.world = world.NewWorld(seed, event.MapSize)
-		s.seed = seed
+		s.exists = true
 		return s
 
 	case *events.Tick:
@@ -84,9 +82,6 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 
 	case *events.PlayerJoinedWorld:
 		s.joinedPlayers[event.Username] = struct{}{}
-		return s
-
-	case *events.VillageCreated:
 		s.occupiedTiles[event.Coordinate] = struct{}{}
 		return s
 
@@ -119,34 +114,16 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 		return nil, ErrNoSpawnLocationFound
 	}
 
-	// Generate village ID
-	villageID := uuid.New()
-
-	// Determine resource field layout from the tile at the spawn coordinate
-	fieldLayout := data.ResourceFieldLayout(3) // default 4-4-4-6
-	if s.world != nil {
-		if tile, err := s.world.ViewTile(cmd.Coordinate); err == nil {
-			fieldLayout = data.ResourceFieldLayout(int(tile.LayoutID()))
-		}
-	}
-
+	// The capital village is created in its own stream, by the village_creation
+	// processor, once the player has joined.
 	return []cqrs.Event{
 		&events.PlayerJoinedWorld{
 			WorldID:    cmd.WorldID,
 			PlayerID:   cmd.PlayerID,
+			VillageID:  cmd.VillageID,
 			Username:   cmd.Username,
 			Tribe:      acc.tribe,
 			Coordinate: cmd.Coordinate,
-		},
-		&events.VillageCreated{
-			WorldID:             cmd.WorldID,
-			PlayerID:            cmd.PlayerID,
-			VillageID:           villageID,
-			Name:                cmd.Username + "'s village",
-			Coordinate:          cmd.Coordinate,
-			Tribe:               acc.tribe,
-			IsCapital:           true,
-			ResourceFieldLayout: fieldLayout,
 		},
 	}, nil
 }

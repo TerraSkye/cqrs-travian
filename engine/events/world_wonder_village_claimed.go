@@ -21,7 +21,7 @@ type WorldWonderVillageClaimed struct {
 }
 
 func (e WorldWonderVillageClaimed) EventType() string {
-	return cqrs.TypeName(e)
+	return "WorldWonderVillageClaimed"
 }
 
 func (e WorldWonderVillageClaimed) AggregateID() string {

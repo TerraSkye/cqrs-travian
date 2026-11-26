@@ -4,6 +4,7 @@ import (
 	"context"
 	"cqrs-travian/engine/events"
 	"cqrs-travian/engine/support"
+	"cqrs-travian/world"
 	"errors"
 	"regexp"
 	"strings"
@@ -36,13 +37,16 @@ var (
 var _ cqrs.Command = (*Command)(nil)
 
 type Command struct {
-	WorldID  uuid.UUID
-	Username string
-	Email    string
-	Password string
-	Tribe    support.Tribe
-	Quadrant support.Quadrant
+	WorldID    uuid.UUID
+	Username   string
+	Email      string
+	Password   string
+	Tribe      support.Tribe
+	Quadrant   world.Quadrant
+	AutoVerify bool // skip email verification (e.g. Discord SSO)
 }
+
+func (c Command) CommandType() string { return "create_user_account.Command" }
 
 func (c Command) AggregateID() string {
 	return c.WorldID.String()
@@ -113,18 +117,28 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 		return nil, ErrEmailAlreadyExists
 	}
 
-	// Generate verification token
-	token := uuid.New().String()
+	created := &events.UserAccountCreated{
+		WorldID:  cmd.WorldID,
+		Username: cmd.Username,
+		Email:    cmd.Email,
+		Password: cmd.Password,
+		Tribe:    cmd.Tribe,
+		Quadrant: cmd.Quadrant,
+	}
 
+	if cmd.AutoVerify {
+		return []cqrs.Event{
+			created,
+			&events.UserAccountVerified{
+				WorldID:  cmd.WorldID,
+				Username: cmd.Username,
+			},
+		}, nil
+	}
+
+	token := uuid.New().String()
 	return []cqrs.Event{
-		&events.UserAccountCreated{
-			WorldID:  cmd.WorldID,
-			Username: cmd.Username,
-			Email:    cmd.Email,
-			Password: cmd.Password,
-			Tribe:    cmd.Tribe,
-			Quadrant: cmd.Quadrant,
-		},
+		created,
 		&events.UserAccountVerificationTokenCreated{
 			WorldID:  cmd.WorldID,
 			Username: cmd.Username,

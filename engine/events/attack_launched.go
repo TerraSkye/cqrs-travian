@@ -30,7 +30,7 @@ type AttackLaunched struct {
 }
 
 func (e AttackLaunched) EventType() string {
-	return cqrs.TypeName(e)
+	return "AttackLaunched"
 }
 
 func (e AttackLaunched) AggregateID() string {

@@ -84,13 +84,14 @@ Input Events (evolve):
 - WorldCreatedEvent: Initializes the world
 - UserAccountCreatedEvent: Account exists
 - UserAccountVerifiedEvent: Account is verified
-- PlayerJoinedWorldEvent: Player already joined
-- VillageCreatedEvent: Tracks occupied tiles
+- PlayerJoinedWorldEvent: Player already joined; tracks occupied tiles
 - VillageFoundedEvent: Tracks occupied tiles
 
 Output Events (decide):
-- PlayerJoinedWorldEvent: Player joins the world
-- VillageCreatedEvent: Player's starting village is created
+- PlayerJoinedWorldEvent: Player joins the world, reserving the tile and the
+  VillageID of their capital. The village itself is a separate aggregate: the
+  players_without_village todo list and the village_creation processor create
+  it in its own stream with create_village.
 
 # Errors
 

@@ -1,0 +1,95 @@
+package players_without_village
+
+import (
+	"context"
+	"cqrs-travian/engine/events"
+	"cqrs-travian/engine/support"
+	"cqrs-travian/infra"
+	"cqrs-travian/world"
+
+	"github.com/google/uuid"
+	cqrs "github.com/terraskye/eventsourcing"
+	"github.com/terraskye/eventsourcing/automation"
+	"github.com/terraskye/eventsourcing/projection"
+)
+
+// ProjectionName names the projection that keeps this todo list up to date.
+const ProjectionName = "players_without_village"
+
+// Player is a player that joined a world and has no capital village yet.
+type Player struct {
+	WorldID    uuid.UUID
+	PlayerID   uuid.UUID
+	VillageID  uuid.UUID
+	Username   string
+	Tribe      support.Tribe
+	Coordinate world.Coordinate
+	Speed      int // the world's speed multiplier, for the village
+}
+
+// TodoList lists the players that joined a world, keyed by the VillageID of
+// their capital, until that village is created.
+type TodoList struct {
+	todo   *infra.TodoList[uuid.UUID, Player]
+	speeds infra.WorldTicks // speed multiplier per world (a tick-sized int per world)
+}
+
+func NewTodoList() *TodoList {
+	return &TodoList{todo: infra.NewTodoList[uuid.UUID, Player]()}
+}
+
+// NewProjection keeps list up to date.
+func NewProjection(list *TodoList) projection.Definition {
+	processor := cqrs.NewEventGroupProcessor(
+		cqrs.OnEvent(list.onWorldCreated),
+		cqrs.OnEvent(list.onPlayerJoinedWorld),
+		cqrs.OnEvent(list.onVillageCreated),
+		cqrs.OnEvent(list.onWorldEnded),
+	)
+	return projection.Definition{
+		Name:       ProjectionName,
+		Handler:    processor,
+		EventTypes: processor.StreamFilter(),
+		Reset:      list.Reset,
+	}
+}
+
+// Reset empties the list so the projection can be rebuilt from the log.
+func (l *TodoList) Reset(context.Context) error {
+	l.speeds.Reset()
+	l.todo.Reset()
+	return nil
+}
+
+// Claim leases players without a capital village.
+func (l *TodoList) Claim(ctx context.Context, req automation.ClaimRequest) ([]infra.Todo[Player], error) {
+	return l.todo.Claim(ctx, req, func(Player) bool { return true })
+}
+
+func (l *TodoList) onWorldCreated(_ context.Context, event *events.WorldCreated) error {
+	l.speeds.Set(event.WorldID, int64(max(event.SpeedMultiplier, 1)))
+	return nil
+}
+
+func (l *TodoList) onPlayerJoinedWorld(ctx context.Context, event *events.PlayerJoinedWorld) error {
+	l.todo.Put(ctx, event.VillageID, Player{
+		WorldID:    event.WorldID,
+		PlayerID:   event.PlayerID,
+		VillageID:  event.VillageID,
+		Username:   event.Username,
+		Tribe:      event.Tribe,
+		Coordinate: event.Coordinate,
+		Speed:      int(max(l.speeds.Get(event.WorldID), 1)),
+	})
+	return nil
+}
+
+func (l *TodoList) onVillageCreated(_ context.Context, event *events.VillageCreated) error {
+	l.todo.Delete(event.VillageID)
+	return nil
+}
+
+func (l *TodoList) onWorldEnded(_ context.Context, event *events.WorldEnded) error {
+	l.todo.DeleteWhere(func(item Player) bool { return item.WorldID == event.WorldID })
+	return nil
+}

@@ -280,3 +280,83 @@ func TestQueueBuilding_Guard_InsufficientResources(t *testing.T) {
 		t.Fatalf("expected ErrInsufficientResources, got %v", err)
 	}
 }
+
+func TestQueueBuilding_NewConstruction(t *testing.T) {
+	village := villageCreatedEvent(support.Roman)
+	village.IsCapital = true
+	village.ResourceFieldLayout = support.ResourceFieldLayout(3)
+	mainBuilt := &events.BuildingCompleted{WorldID: testWorldID, VillageID: testVillageID, QueueID: uuid.New(), BuildingType: support.MainBuilding, Slot: 26, NewLevel: 3}
+	rallyBuilt := &events.BuildingCompleted{WorldID: testWorldID, VillageID: testVillageID, QueueID: uuid.New(), BuildingType: support.RallyPoint, Slot: 39, NewLevel: 1}
+
+	tests := []struct {
+		name   string
+		events []cqrs.Event
+		slot   int
+		typ    support.BuildingType
+		err    error
+	}{
+		{"main building on an empty site", nil, 26, support.MainBuilding, nil},
+		{"barracks without a rally point", []cqrs.Event{mainBuilt}, 20, support.Barracks, ErrRequirementsNotMet},
+		{"barracks with its needs", []cqrs.Event{mainBuilt, rallyBuilt}, 20, support.Barracks, nil},
+		{"second main building", []cqrs.Event{mainBuilt}, 20, support.MainBuilding, ErrRequirementsNotMet},
+		{"rally point outside slot 39", nil, 20, support.RallyPoint, ErrWrongSlot},
+		{"cranny on slot 39", nil, 39, support.Cranny, ErrWrongSlot},
+		{"a cranny on the wall slot", nil, 40, support.Cranny, ErrWrongSlot},
+		{"the tribe's wall on the wall slot", nil, 40, support.CityWall, nil},
+		{"another tribe's wall", nil, 40, support.Palisade, ErrRequirementsNotMet},
+		{"a wall in the village centre", nil, 20, support.CityWall, ErrWrongSlot},
+		{"a field in the village centre", nil, 20, support.Woodcutter, ErrWrongSlot},
+		{"another type on an occupied slot", []cqrs.Event{mainBuilt}, 26, support.Cranny, ErrSlotOccupied},
+		{"another type on a field", nil, 1, support.ClayPit, ErrSlotOccupied},
+		{"upgrade of what stands there", []cqrs.Event{mainBuilt}, 26, support.MainBuilding, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := applyEvents(append([]cqrs.Event{village}, tt.events...)...)
+			s.resources = support.Resources{10000, 10000, 10000, 10000}
+			_, err := decide(s, Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, QueueID: uuid.New(), Slot: tt.slot, BuildingType: tt.typ})
+			if err != tt.err {
+				t.Fatalf("decide = %v, want %v", err, tt.err)
+			}
+		})
+	}
+}
+
+func TestQueueBuilding_QueuedBuildingCountsAsBuilt(t *testing.T) {
+	village := villageCreatedEvent(support.Gual)
+	s := applyEvents(village, &events.BuildingQueued{WorldID: testWorldID, VillageID: testVillageID, QueueID: uuid.New(), BuildingType: support.MainBuilding, Slot: 26, ToLevel: 1})
+	s.resources = support.Resources{10000, 10000, 10000, 10000}
+	s.queued = map[uuid.UUID]int{} // isolate the requirement check from the queue limit
+	if _, err := decide(s, Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, QueueID: uuid.New(), Slot: 20, BuildingType: support.MainBuilding}); err != ErrRequirementsNotMet {
+		t.Fatalf("decide = %v, want ErrRequirementsNotMet for a second main building while one is queued", err)
+	}
+}
+
+func TestQueueBuilding_DurationInTicksFromMainBuilding(t *testing.T) {
+	village := villageCreatedEvent(support.Gual)
+	village.ResourceFieldLayout = support.ResourceFieldLayout(3)
+	queue := func(s state) *events.BuildingQueued {
+		s.resources = support.Resources{10000, 10000, 10000, 10000}
+		evs, err := decide(s, Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, QueueID: uuid.New(), Slot: 1, BuildingType: support.Woodcutter})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return evs[0].(*events.BuildingQueued)
+	}
+	// Woodcutter level 1 takes 260s; without a Main Building five times as
+	// long (1300s), still one tick; with a Main Building the table time.
+	if got := queue(applyEvents(village)).DurationTicks; got != support.TicksFor(1300, 1) {
+		t.Errorf("DurationTicks without Main Building = %d, want %d", got, support.TicksFor(1300, 1))
+	}
+	mainBuilt := &events.BuildingCompleted{WorldID: testWorldID, VillageID: testVillageID, QueueID: uuid.New(), BuildingType: support.MainBuilding, Slot: 26, NewLevel: 1}
+	if got := queue(applyEvents(village, mainBuilt)).DurationTicks; got != support.TicksFor(260, 1) {
+		t.Errorf("DurationTicks with Main Building = %d, want %d", got, support.TicksFor(260, 1))
+	}
+	// At 3x speed the same job takes a third of the ticks.
+	fast := villageCreatedEvent(support.Gual)
+	fast.ResourceFieldLayout = support.ResourceFieldLayout(3)
+	fast.SpeedMultiplier = 3
+	if got := queue(applyEvents(fast, mainBuilt)).DurationTicks; got != 87 {
+		t.Errorf("DurationTicks at 3x = %d, want 87", got)
+	}
+}

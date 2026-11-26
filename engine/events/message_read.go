@@ -19,7 +19,7 @@ type MessageRead struct {
 }
 
 func (e MessageRead) EventType() string {
-	return cqrs.TypeName(e)
+	return "MessageRead"
 }
 
 func (e MessageRead) AggregateID() string {

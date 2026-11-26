@@ -28,7 +28,7 @@ type SpyMissionCompleted struct {
 }
 
 func (e SpyMissionCompleted) EventType() string {
-	return cqrs.TypeName(e)
+	return "SpyMissionCompleted"
 }
 
 func (e SpyMissionCompleted) AggregateID() string {

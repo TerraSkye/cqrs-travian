@@ -1,0 +1,72 @@
+// Package layout holds the page chrome every in-game screen shares: the
+// top navigation and the side navigation, ported from the original client's
+// Templates/header.tpl and menu.tpl. Screens compose these around the slice
+// ui components that render their read models.
+package layout
+
+// TopNav renders the #header bar with the main navigation: village
+// overview, village centre, map, statistics, reports and messages, and the
+// Plus menu. worldPath is the world's URL prefix ("/<worldId>").
+templ TopNav(worldPath string) {
+	<div id="header">
+		<div id="mtop">
+			<a href={ templ.URL(worldPath + "/dorf1") } id="n1" accesskey="1"><img src="/assets/img/x.gif" title="Village overview" alt="Village overview"/></a>
+			<a href={ templ.URL(worldPath + "/dorf2") } id="n2" accesskey="2"><img src="/assets/img/x.gif" title="Village centre" alt="Village centre"/></a>
+			<a href={ templ.URL(worldPath + "/karte") } id="n3" accesskey="3"><img src="/assets/img/x.gif" title="Map" alt="Map"/></a>
+			<a href={ templ.URL(worldPath + "/statistiken") } id="n4" accesskey="4"><img src="/assets/img/x.gif" title="Statistics" alt="Statistics"/></a>
+			<div id="n5" class="i1">
+				<a href={ templ.URL(worldPath + "/berichte") } accesskey="5"><img src="/assets/img/x.gif" class="l" title="Reports" alt="Reports"/></a>
+				<a href={ templ.URL(worldPath + "/nachrichten") } accesskey="6"><img src="/assets/img/x.gif" class="r" title="Messages" alt="Messages"/></a>
+			</div>
+			<a href={ templ.URL(worldPath + "/plus") } id="plus">
+				<span class="plus_text">
+					<span class="plus_g">P</span>
+					<span class="plus_o">l</span>
+					<span class="plus_g">u</span>
+					<span class="plus_o">s</span>
+				</span>
+				<img src="/assets/img/x.gif" id="btn_plus" class="active" title="Plus menu" alt="Plus menu"/>
+			</a>
+			<div class="clear"></div>
+		</div>
+	</div>
+}
+
+// SideNavi renders the #side_navi column: the logo and the player's name.
+templ SideNavi(username string) {
+	<div id="side_navi">
+		<a id="logo" href="/" name="logo"><img src="/assets/img/x.gif" alt="Travian"/></a>
+		<p>
+			<a href="/">Home</a>
+			if username != "" {
+				<span>{ username }</span>
+			}
+		</p>
+	</div>
+}
+
+// Footer renders the #footer block.
+templ Footer() {
+	<div class="footer-stopper"></div>
+	<div class="clear"></div>
+	<div id="footer">
+		<div id="mfoot">
+			<div class="footer-menu">
+				<div class="copyright">&copy; 2026 Travian — All rights reserved</div>
+			</div>
+		</div>
+	</div>
+}
+
+// ServerTime renders the #stime block with the server's clock, which the
+// original client's unx.js ticks up (the "tp1" counter).
+templ ServerTime() {
+	<div id="stime">
+		<div id="ltime">
+			<div id="ltimeWrap">
+				Server time: <span id="tp1" class="b">{ now() }</span>
+				<br/>
+			</div>
+		</div>
+	</div>
+}

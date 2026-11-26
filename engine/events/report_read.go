@@ -19,7 +19,7 @@ type ReportRead struct {
 }
 
 func (e ReportRead) EventType() string {
-	return cqrs.TypeName(e)
+	return "ReportRead"
 }
 
 func (e ReportRead) AggregateID() string {

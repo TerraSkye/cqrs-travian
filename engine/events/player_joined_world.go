@@ -17,6 +17,7 @@ func init() {
 type PlayerJoinedWorld struct {
 	WorldID    uuid.UUID
 	PlayerID   uuid.UUID
+	VillageID  uuid.UUID // the capital village the player starts with, created in its own stream
 	AccountID  uuid.UUID
 	Username   string
 	Tribe      support.Tribe
@@ -24,7 +25,7 @@ type PlayerJoinedWorld struct {
 }
 
 func (e PlayerJoinedWorld) EventType() string {
-	return cqrs.TypeName(e)
+	return "PlayerJoinedWorld"
 }
 
 func (e PlayerJoinedWorld) AggregateID() string {

@@ -20,7 +20,7 @@ type HeroDied struct {
 }
 
 func (e HeroDied) EventType() string {
-	return cqrs.TypeName(e)
+	return "HeroDied"
 }
 
 func (e HeroDied) AggregateID() string {

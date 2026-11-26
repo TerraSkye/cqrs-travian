@@ -23,10 +23,11 @@ type VillageCreated struct {
 	Tribe               support.Tribe
 	IsCapital           bool
 	ResourceFieldLayout [18]support.BuildingType // building type per slot 1-18 (index = slot-1)
+	SpeedMultiplier     int                      // the world's game speed (1x, 2x, …); 0 means 1x
 }
 
 func (e VillageCreated) EventType() string {
-	return cqrs.TypeName(e)
+	return "VillageCreated"
 }
 
 func (e VillageCreated) AggregateID() string {

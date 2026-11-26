@@ -24,7 +24,7 @@ type ReportCreated struct {
 }
 
 func (e ReportCreated) EventType() string {
-	return cqrs.TypeName(e)
+	return "ReportCreated"
 }
 
 func (e ReportCreated) AggregateID() string {

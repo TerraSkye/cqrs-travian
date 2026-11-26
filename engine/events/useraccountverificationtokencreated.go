@@ -21,7 +21,7 @@ type UserAccountVerificationTokenCreated struct {
 }
 
 func (e UserAccountVerificationTokenCreated) EventType() string {
-	return cqrs.TypeName(e)
+	return "UserAccountVerificationTokenCreated"
 }
 
 func (e UserAccountVerificationTokenCreated) AggregateID() string {

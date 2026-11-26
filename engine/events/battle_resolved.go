@@ -28,10 +28,20 @@ type BattleResolved struct {
 	WallDamage           int
 	BuildingDamage       map[int]int
 	LoyaltyChange        int
+
+	// MovementID is the attack's movement, Raid whether it was a raid,
+	// AttackerPlayer who attacked, and ReinforcementLosses what each
+	// stationed reinforcement (by its movement) lost; the survivors start
+	// home at ResolvedTick.
+	MovementID          uuid.UUID
+	AttackerPlayer      uuid.UUID
+	Raid                bool
+	ReinforcementLosses map[uuid.UUID]support2.Troops
+	ResolvedTick        int64
 }
 
 func (e BattleResolved) EventType() string {
-	return cqrs.TypeName(e)
+	return "BattleResolved"
 }
 
 func (e BattleResolved) AggregateID() string {

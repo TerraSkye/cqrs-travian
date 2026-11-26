@@ -14,14 +14,15 @@ func init() {
 }
 
 type TroopUpgradeCompleted struct {
-	WorldID   uuid.UUID
-	VillageID uuid.UUID
-	TroopType support.TroopType
-	NewLevel  int
+	WorldID     uuid.UUID
+	VillageID   uuid.UUID
+	TroopType   support.TroopType
+	UpgradeType support.SmithyUpgradeType // weapon (Blacksmith) or armor (Armoury)
+	NewLevel    int
 }
 
 func (e TroopUpgradeCompleted) EventType() string {
-	return cqrs.TypeName(e)
+	return "TroopUpgradeCompleted"
 }
 
 func (e TroopUpgradeCompleted) AggregateID() string {

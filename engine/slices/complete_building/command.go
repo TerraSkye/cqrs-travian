@@ -26,6 +26,8 @@ type Command struct {
 	NewLevel     int
 }
 
+func (c Command) CommandType() string { return "complete_building.Command" }
+
 func (c Command) AggregateID() string { return c.VillageID.String() }
 
 type state struct {

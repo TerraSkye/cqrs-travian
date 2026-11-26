@@ -1,0 +1,13 @@
+POST http://localhost:9090/debug/travian/world
+Content-Type: application/json
+
+{
+  "data": {
+    "world_id": "{{$uuid}}",
+    "name": "{{$random.beer.hop}}",
+    "seed": {{$random.integer(100)}},
+    "ticks_per_minute": 60,
+    "speed_multiplier": 1,
+    "map_size": 200
+  }
+}

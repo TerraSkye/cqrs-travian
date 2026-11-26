@@ -19,7 +19,7 @@ type AllianceInvitationDeclined struct {
 }
 
 func (e AllianceInvitationDeclined) EventType() string {
-	return cqrs.TypeName(e)
+	return "AllianceInvitationDeclined"
 }
 
 func (e AllianceInvitationDeclined) AggregateID() string {
