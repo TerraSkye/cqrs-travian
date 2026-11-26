@@ -69,6 +69,10 @@ const (
 	WallSlot       = 40
 	// MainBuildingSlot is where a new village's Main Building stands.
 	MainBuildingSlot = 26
+	// ResourceFieldSlots is how many slots hold fields (1-18); the town
+	// buildings stand on 19-MaxSlot.
+	ResourceFieldSlots = 18
+	MaxSlot            = 40
 )
 
 // IsResourceField reports whether buildingType is one of the four fields.

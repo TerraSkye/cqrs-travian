@@ -19,6 +19,10 @@ type TroopsReturned struct {
 	VillageID  uuid.UUID
 	Troops     support.Troops
 	Resources  support.Resources
+
+	// Tick is the world tick this happened at, so a village can settle its
+	// production up to it before applying the change (economy.Village).
+	Tick int64
 }
 
 func (e TroopsReturned) EventType() string {

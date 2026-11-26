@@ -98,6 +98,24 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 		}
 	}
 
+	evs = append(evs, &events.BuildingCompleted{
+		WorldID:      cmd.WorldID,
+		VillageID:    cmd.VillageID,
+		QueueID:      uuid.NewSHA1(cmd.VillageID, bytes.NewBufferString(fmt.Sprintf("%s-%d", support.Granary.Name(), 20)).Bytes()),
+		BuildingType: support.Granary,
+		Slot:         20,
+		NewLevel:     10,
+	})
+
+	evs = append(evs, &events.BuildingCompleted{
+		WorldID:      cmd.WorldID,
+		VillageID:    cmd.VillageID,
+		QueueID:      uuid.NewSHA1(cmd.VillageID, bytes.NewBufferString(fmt.Sprintf("%s-%d", support.Warehouse.Name(), 21)).Bytes()),
+		BuildingType: support.Warehouse,
+		Slot:         21,
+		NewLevel:     10,
+	})
+
 	return evs, nil
 }
 

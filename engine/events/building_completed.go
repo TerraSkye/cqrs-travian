@@ -20,6 +20,10 @@ type BuildingCompleted struct {
 	BuildingType support.BuildingType
 	Slot         int
 	NewLevel     int
+
+	// Tick is the world tick this happened at, so a village can settle its
+	// production up to it before applying the change (economy.Village).
+	Tick int64
 }
 
 func (e BuildingCompleted) EventType() string {

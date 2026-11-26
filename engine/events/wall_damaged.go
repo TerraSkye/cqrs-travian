@@ -18,6 +18,10 @@ type WallDamaged struct {
 	OldLevel  int
 	NewLevel  int
 	RamsUsed  int
+
+	// Tick is the world tick this happened at, so a village can settle its
+	// production up to it before applying the change (economy.Village).
+	Tick int64
 }
 
 func (e WallDamaged) EventType() string {

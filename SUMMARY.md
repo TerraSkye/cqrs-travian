@@ -33,7 +33,18 @@ detailed per-iteration log is `progress.txt`; this is the state of play.
   morale, size exponent, raid vs normal losses, rams, catapults, loot
   beyond crannies); stationed reinforcements; survivors return with loot;
   battle reports for both players (`/berichte`).
+- Map tile page (karte?d=): sprite by layout, land distribution or oasis
+  bonus, village info with distance, and the options (centre map, found
+  village, send troops, send merchants, raid oasis).
 - Dashboard: every projection rebuildable; automations shown with pause.
+- Test suite fully green.
+
+## In progress (agents on worktrees from branch feature/village-port)
+
+- Messages and the nachrichten page.
+- Combat extras: scouting, chief attacks and conquest, catapult target
+  gating by Rally Point level, settlers returning from a taken tile.
+- Next pair: Marketplace trade offers; alliances and the Embassy.
 
 ## Not yet (compared with the original)
 

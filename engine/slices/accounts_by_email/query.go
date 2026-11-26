@@ -2,11 +2,10 @@ package accounts_by_email
 
 import (
 	"context"
-	xerr "cqrs-travian/errors"
+	"cqrs-travian/infra"
 	"strings"
 
 	"github.com/google/uuid"
-	cqrs "github.com/terraskye/eventsourcing"
 )
 
 // FindAccountByEmailQuery looks up an existing account by (world, email),
@@ -28,17 +27,12 @@ type FindAccountByEmailReadModel struct {
 }
 
 func HandleFindAccountByEmailQuery(ctx context.Context, query FindAccountByEmailQuery) (*FindAccountByEmailReadModel, error) {
-
-	if global := cqrs.GlobalPositionFromContext(ctx); global != 0 && global < checkpointVersion.Load() {
-		return nil, xerr.ErrNotCaughtUp
+	if err := infra.WaitForProjection(ctx, ProjectionName); err != nil {
+		return nil, err
 	}
-
-	key := accountKey{
-		worldId: query.WorldID,
-		email:   strings.ToLower(query.Email),
-	}
-
-	info, ok := accountsByEmail[key]
+	mu.RLock()
+	defer mu.RUnlock()
+	info, ok := accountsByEmail[accountKey{worldID: query.WorldID, email: strings.ToLower(query.Email)}]
 	if !ok {
 		return &FindAccountByEmailReadModel{Found: false}, nil
 	}

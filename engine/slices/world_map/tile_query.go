@@ -2,6 +2,7 @@ package world_map
 
 import (
 	"context"
+	"cqrs-travian/engine/support"
 	"cqrs-travian/infra"
 	"cqrs-travian/world"
 	"errors"
@@ -21,12 +22,15 @@ func (q TileQuery) ID() []byte { return []byte(q.WorldID.String()) }
 type TileReadModel struct {
 	Coordinate world.Coordinate
 	Tile       world.Tile
-	IsVillage  bool      // a village tile (not an oasis)
-	Occupied   bool      // a village stands there
-	VillageID  uuid.UUID // the village standing there, if any
-	Village    string    // its name
-	Owner      string    // its owner's username
-	Size       int       // the world's size, for distances
+	IsVillage  bool          // a village tile (not an oasis)
+	Occupied   bool          // a village stands there
+	VillageID  uuid.UUID     // the village standing there, if any
+	Village    string        // its name
+	Owner      string        // its owner's username
+	OwnerTribe support.Tribe // its owner's tribe
+	IsCapital  bool
+	TileID     int // the tile's id on the map, for map links
+	Size       int // the world's size, for distances
 }
 
 func HandleTileQuery(ctx context.Context, query TileQuery) (*TileReadModel, error) {
@@ -56,6 +60,9 @@ func HandleTileQuery(ctx context.Context, query TileQuery) (*TileReadModel, erro
 		VillageID:  info.VillageID,
 		Village:    info.Name,
 		Owner:      info.Owner,
+		OwnerTribe: info.Tribe,
+		IsCapital:  info.IsCapital,
+		TileID:     w.Id(coord),
 		Size:       w.Size(),
 	}, nil
 }

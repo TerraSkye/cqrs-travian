@@ -4,7 +4,6 @@ import (
 	"context"
 	"cqrs-travian/engine/processors/building_completion"
 	"cqrs-travian/engine/processors/celebration_completion"
-	"cqrs-travian/engine/processors/culture_point_accrual"
 	"cqrs-travian/engine/processors/demolition_completion"
 	"cqrs-travian/engine/processors/join_verified_users"
 	"cqrs-travian/engine/processors/merchant_movement"
@@ -18,7 +17,6 @@ import (
 	"cqrs-travian/engine/processors/village_founding"
 	"cqrs-travian/engine/processors/world_progression"
 	"cqrs-travian/engine/slices/accounts_by_email"
-	"cqrs-travian/engine/slices/accrue_culture_points"
 	"cqrs-travian/engine/slices/active_session"
 	"cqrs-travian/engine/slices/advance_tick"
 	"cqrs-travian/engine/slices/authenticate_user"
@@ -42,7 +40,6 @@ import (
 	"cqrs-travian/engine/slices/join_world"
 	"cqrs-travian/engine/slices/merchants_en_route"
 	"cqrs-travian/engine/slices/player_villages"
-	"cqrs-travian/engine/slices/players_due_culture"
 	"cqrs-travian/engine/slices/players_without_village"
 	preffered_quadrant "cqrs-travian/engine/slices/preferred_quadrant"
 	"cqrs-travian/engine/slices/queue_building"
@@ -193,6 +190,7 @@ func (s *Setup) RegisterQueryHandlers(queryBus *cqrs.QueryBus) {
 	cqrs.RegisterQueryHandlerFunc(queryBus, player_villages.HandleQuery)
 	cqrs.RegisterQueryHandlerFunc(queryBus, culture_points.HandleQuery)
 	cqrs.RegisterQueryHandlerFunc(queryBus, battle_reports.HandleQuery)
+	cqrs.RegisterQueryHandlerFunc(queryBus, accounts_by_email.HandleFindAccountByEmailQuery)
 	cqrs.RegisterQueryHandlerFunc(queryBus, world_map.HandleTileQuery)
 }
 
@@ -213,7 +211,6 @@ func (s *Setup) RegisterCommandHandlers(commandBus *cqrs.CommandBus, eventStore 
 	cqrs.Register(commandBus, found_village.NewCommandHandler(eventStore))
 	cqrs.Register(commandBus, found_village.NewSettleCommandHandler(eventStore))
 	cqrs.Register(commandBus, found_village.NewAnnounceCommandHandler(eventStore))
-	cqrs.Register(commandBus, accrue_culture_points.NewCommandHandler(eventStore))
 	cqrs.Register(commandBus, hold_celebration.NewCommandHandler(eventStore))
 	cqrs.Register(commandBus, hold_celebration.NewCompleteCommandHandler(eventStore))
 	cqrs.Register(commandBus, send_resources.NewCommandHandler(eventStore))
@@ -239,7 +236,7 @@ func (s *Setup) RegisterProjectors() {
 	s.runProjection(processorDefinition(world_listing.ProjectionName, world_listing.NewProjector(), world_listing.Reset))
 	s.runProjection(processorDefinition(spawnable_tiles_collection.ProjectionName, spawnable_tiles_collection.NewProjector(), spawnable_tiles_collection.Reset))
 	s.runProjection(processorDefinition(preffered_quadrant.ProjectionName, preffered_quadrant.NewProjector(), preffered_quadrant.Reset))
-	//s.runProjection(processorDefinition("authenticate_user_lookup", accounts_by_email.NewLookupProjector()))
+	s.runProjection(accounts_by_email.NewProjection())
 	s.runProjection(processorDefinition(active_session.ProjectionName, active_session.NewProjector(), active_session.Reset))
 	s.runProjection(processorDefinition(world_map.ProjectionName, world_map.NewProjector(), world_map.Reset))
 	s.runProjection(village_overview.NewProjection())
@@ -420,11 +417,6 @@ func (s *Setup) RegisterAutomations(queryBus *cqrs.QueryBus, commandBus *cqrs.Co
 		list := celebrations_in_progress.NewTodoList()
 		todoList := s.runProjection(celebrations_in_progress.NewProjection(list))
 		runAutomation(s, celebration_completion.NewAutomation(list, todoList, commandBus))
-	}
-	{
-		list := players_due_culture.NewTodoList()
-		todoList := s.runProjection(players_due_culture.NewProjection(list))
-		runAutomation(s, culture_point_accrual.NewAutomation(list, todoList, commandBus))
 	}
 	{
 		list := villages_due_production.NewTodoList()

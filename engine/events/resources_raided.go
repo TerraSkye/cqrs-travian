@@ -19,6 +19,10 @@ type ResourcesRaided struct {
 	DefenderVillage uuid.UUID
 	Amount          support.Resources
 	CarryCapacity   int64
+
+	// Tick is the world tick this happened at, so a village can settle its
+	// production up to it before applying the change (economy.Village).
+	Tick int64
 }
 
 func (e ResourcesRaided) EventType() string {

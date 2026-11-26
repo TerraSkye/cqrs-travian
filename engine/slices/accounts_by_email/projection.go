@@ -3,15 +3,16 @@ package accounts_by_email
 import (
 	"context"
 	"cqrs-travian/engine/events"
-	"cqrs-travian/infra"
 	"strings"
-	"sync/atomic"
+	"sync"
 
 	"github.com/google/uuid"
 	cqrs "github.com/terraskye/eventsourcing"
+	"github.com/terraskye/eventsourcing/projection"
 )
 
-var checkpointVersion atomic.Uint64
+// ProjectionName names the projection that keeps this read model up to date.
+const ProjectionName = "accounts_by_email"
 
 type accountInfo struct {
 	username string
@@ -19,43 +20,71 @@ type accountInfo struct {
 }
 
 type accountKey struct {
-	worldId uuid.UUID
+	worldID uuid.UUID
 	email   string
 }
 
-// accountsByEmail indexes accounts by (worldID, lowercased email) so a
+// accountsByEmail indexes accounts by (world, lowercased email) so a
 // trusted external identity (e.g. Discord OAuth, which already re-verifies
 // email ownership) can resolve an existing account's username without a
-// password. worldID -> email -> info.
-var accountsByEmail = make(map[accountKey]accountInfo)
+// password.
+var (
+	mu              sync.RWMutex
+	accountsByEmail = make(map[accountKey]accountInfo)
+)
 
-type Projector struct{}
+type projector struct{}
 
 func NewProjector() *cqrs.EventGroupProcessor {
-	p := &Projector{}
+	p := &projector{}
 	return cqrs.NewEventGroupProcessor(
-		infra.OnEventWithCheckpoint(p.onUserAccountCreated, &checkpointVersion),
-		infra.OnEventWithCheckpoint(p.onUserAccountVerified, &checkpointVersion),
+		cqrs.OnEvent(p.onUserAccountCreated),
+		cqrs.OnEvent(p.onUserAccountVerified),
+		cqrs.OnEvent(p.onWorldEnded),
 	)
 }
 
-func (p *Projector) onUserAccountCreated(ctx context.Context, event *events.UserAccountCreated) error {
+// NewProjection describes the projection for the runner, with the Reset
+// the dashboard's rebuild needs.
+func NewProjection() projection.Definition {
+	processor := NewProjector()
+	return projection.Definition{Name: ProjectionName, Handler: processor, EventTypes: processor.StreamFilter(), Reset: Reset}
+}
 
-	key := accountKey{
-		worldId: event.WorldID,
-		email:   strings.ToLower(event.Email),
-	}
-
-	accountsByEmail[key] = accountInfo{username: event.Username}
+// Reset empties the read model so the projection can be rebuilt from the log.
+func Reset(context.Context) error {
+	mu.Lock()
+	defer mu.Unlock()
+	accountsByEmail = make(map[accountKey]accountInfo)
 	return nil
 }
 
-func (p *Projector) onUserAccountVerified(ctx context.Context, event *events.UserAccountVerified) error {
-	for email, info := range accountsByEmail {
-		if info.username == event.Username && email.worldId == event.WorldID {
+func (p *projector) onUserAccountCreated(_ context.Context, event *events.UserAccountCreated) error {
+	mu.Lock()
+	defer mu.Unlock()
+	accountsByEmail[accountKey{worldID: event.WorldID, email: strings.ToLower(event.Email)}] = accountInfo{username: event.Username}
+	return nil
+}
+
+func (p *projector) onUserAccountVerified(_ context.Context, event *events.UserAccountVerified) error {
+	mu.Lock()
+	defer mu.Unlock()
+	for key, info := range accountsByEmail {
+		if key.worldID == event.WorldID && info.username == event.Username {
 			info.verified = true
-			accountsByEmail[email] = info
+			accountsByEmail[key] = info
 			break
+		}
+	}
+	return nil
+}
+
+func (p *projector) onWorldEnded(_ context.Context, event *events.WorldEnded) error {
+	mu.Lock()
+	defer mu.Unlock()
+	for key := range accountsByEmail {
+		if key.worldID == event.WorldID {
+			delete(accountsByEmail, key)
 		}
 	}
 	return nil

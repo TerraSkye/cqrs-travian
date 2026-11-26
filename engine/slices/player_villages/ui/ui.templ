@@ -25,7 +25,7 @@ templ VillageList(worldPath string, villages []player_villages.Village, active u
 						<td class="link">
 							<form method="post" action={ templ.URL(worldPath + "/switch-village") } class="build_form">
 								<input type="hidden" name="village_id" value={ v.VillageID.String() }/>
-								<a href="#" onclick="this.parentNode.submit(); return false;">{ v.Name }</a>
+								<a href="#" onclick="this.closest('form').submit(); return false;">{ v.Name }</a>
 							</form>
 						</td>
 						<td class="aligned_coords"><div class="cox">({ strconv.Itoa(v.Coordinate.X()) }</div><div class="pi">|</div><div class="coy">{ strconv.Itoa(v.Coordinate.Y()) })</div></td>

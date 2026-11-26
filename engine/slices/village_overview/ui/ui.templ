@@ -106,7 +106,7 @@ templ BuildQueue(worldPath string, v *village_overview.Village, t *Timers) {
 						<td class="ico">
 							<form method="post" action={ templ.URL(worldPath + "/build/cancel") } class="build_form">
 								<input type="hidden" name="queue_id" value={ job.QueueID.String() }/>
-								<a href="#" onclick="this.parentNode.submit(); return false;"><img src="/assets/img/x.gif" class="del" title="cancel" alt="cancel"/></a>
+								<a href="#" onclick="this.closest('form').submit(); return false;"><img src="/assets/img/x.gif" class="del" title="cancel" alt="cancel"/></a>
 							</form>
 						</td>
 						{{ left := support.SecondsOf(ticksLeft(v, job)) }}
@@ -281,7 +281,7 @@ templ BuildingDetails(worldPath string, v *village_overview.Village, slot int, e
 					if u.Reason == "" {
 						<form method="post" action={ templ.URL(worldPath + "/build") } class="build_form">
 							<input type="hidden" name="id" value={ itoa(slot) }/>
-							<a class="build" href="#" onclick="this.parentNode.submit(); return false;">Upgrade to level { itoa(u.Level) }.</a>
+							<a class="build" href="#" onclick="this.closest('form').submit(); return false;">Upgrade to level { itoa(u.Level) }.</a>
 						</form>
 					} else {
 						<span class="none">{ u.Reason }</span>
@@ -349,7 +349,7 @@ templ buildOption(worldPath string, v *village_overview.Village, slot int, o vil
 						<form method="post" action={ templ.URL(worldPath + "/build") } class="build_form">
 							<input type="hidden" name="id" value={ itoa(slot) }/>
 							<input type="hidden" name="building_type" value={ itoa(int(o.Type)) }/>
-							<a class="build" href="#" onclick="this.parentNode.submit(); return false;">Construct building</a>
+							<a class="build" href="#" onclick="this.closest('form').submit(); return false;">Construct building</a>
 						</form>
 					} else {
 						<span class="none">{ status }</span>
@@ -369,7 +369,7 @@ templ demolition(worldPath string, v *village_overview.Village, t *Timers) {
 		<p>
 			<form method="post" action={ templ.URL(worldPath + "/build/demolish/cancel") } class="build_form">
 				<input type="hidden" name="demolition_id" value={ v.Demolition.DemolitionID.String() }/>
-				<a href="#" onclick="this.parentNode.submit(); return false;"><img src="/assets/img/x.gif" class="del" title="cancel" alt="cancel"/></a>
+				<a href="#" onclick="this.closest('form').submit(); return false;"><img src="/assets/img/x.gif" class="del" title="cancel" alt="cancel"/></a>
 			</form>
 			<b>Demolition of { v.Demolition.BuildingType.Name() } to level { itoa(v.Demolition.ToLevel) }: <span id={ t.Next() }>{ formatDuration(support.SecondsOf(demolitionTicksLeft(v))) }</span></b>
 		</p>
@@ -382,7 +382,7 @@ templ demolition(worldPath string, v *village_overview.Village, t *Timers) {
 					<option value={ itoa(slot) }>{ itoa(slot) }. { v.Slots[slot].Type.Name() } (lvl { itoa(v.Slots[slot].Level) })</option>
 				}
 			</select>
-			<a class="build" href="#" onclick="this.parentNode.submit(); return false;">Demolish</a>
+			<a class="build" href="#" onclick="this.closest('form').submit(); return false;">Demolish</a>
 		</form>
 	}
 }
@@ -480,7 +480,7 @@ templ Research(worldPath string, v *village_overview.Village, slot int, t *Timer
 								<form method="post" action={ templ.URL(worldPath + "/build/research") } class="build_form">
 									<input type="hidden" name="id" value={ itoa(slot) }/>
 									<input type="hidden" name="troop_type" value={ itoa(int(o.Type)) }/>
-									<a class="research" href="#" onclick="this.parentNode.submit(); return false;">Research</a>
+									<a class="research" href="#" onclick="this.closest('form').submit(); return false;">Research</a>
 								</form>
 							} else {
 								<div class="none">{ withResourceTime(v, o.Cost, o.Reason) }</div>
@@ -545,7 +545,7 @@ templ Smithy(worldPath string, v *village_overview.Village, slot int, upgradeTyp
 									<input type="hidden" name="id" value={ itoa(slot) }/>
 									<input type="hidden" name="troop_type" value={ itoa(int(o.Type)) }/>
 									<input type="hidden" name="upgrade_type" value={ string(upgradeType) }/>
-									<a class="build" href="#" onclick="this.parentNode.submit(); return false;">Upgrade</a>
+									<a class="build" href="#" onclick="this.closest('form').submit(); return false;">Upgrade</a>
 								</form>
 							} else {
 								<div class="none">{ withResourceTime(v, o.Cost, o.Reason) }</div>
@@ -610,7 +610,7 @@ templ Expansion(worldPath string, v *village_overview.Village, t *Timers, cultur
 			<p>
 				Send three settlers to
 				(<input type="text" class="text" name="x" value="0" maxlength="4" size="3"/> | <input type="text" class="text" name="y" value="0" maxlength="4" size="3"/>)
-				<a class="build" href="#" onclick="this.parentNode.submit(); return false;">Found village</a>
+				<a class="build" href="#" onclick="this.closest('form').submit(); return false;">Found village</a>
 			</p>
 		</form>
 	} else {
@@ -687,7 +687,7 @@ templ Celebrations(worldPath string, v *village_overview.Village, slot int, t *T
 							<form method="post" action={ templ.URL(worldPath + "/build/celebrate") } class="build_form">
 								<input type="hidden" name="id" value={ itoa(slot) }/>
 								<input type="hidden" name="type" value={ string(o.Type) }/>
-								<a class="research" href="#" onclick="this.parentNode.submit(); return false;">Hold</a>
+								<a class="research" href="#" onclick="this.closest('form').submit(); return false;">Hold</a>
 							</form>
 						} else {
 							<div class="none">{ withResourceTime(v, o.Cost, o.Reason) }</div>
@@ -731,7 +731,7 @@ templ Market(worldPath string, v *village_overview.Village, slot int, t *Timers)
 				<tr><th>Coordinates:</th><td>(<input class="text" type="text" name="x" value="" maxlength="4" size="3"/> | <input class="text" type="text" name="y" value="" maxlength="4" size="3"/>)</td></tr>
 			</tbody>
 		</table>
-		<p><a class="build" href="#" onclick="this.parentNode.submit(); return false;">go</a></p>
+		<p><a class="build" href="#" onclick="this.closest('form').submit(); return false;">go</a></p>
 	</form>
 	if len(v.Outgoing) > 0 || len(v.Incoming) > 0 {
 		<table cellpadding="1" cellspacing="1" class="under_progress">
@@ -907,6 +907,6 @@ templ RallyPoint(worldPath string, v *village_overview.Village, slot int, t *Tim
 				</tr>
 			</tbody>
 		</table>
-		<p><a class="build" href="#" onclick="this.parentNode.submit(); return false;">ok</a></p>
+		<p><a class="build" href="#" onclick="this.closest('form').submit(); return false;">ok</a></p>
 	</form>
 }

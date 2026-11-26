@@ -520,7 +520,7 @@ func BuildQueue(worldPath string, v *village_overview.Village, t *Timers) templ.
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\"> <a href=\"#\" onclick=\"this.parentNode.submit(); return false;\"><img src=\"/assets/img/x.gif\" class=\"del\" title=\"cancel\" alt=\"cancel\"></a></form></td>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\"> <a href=\"#\" onclick=\"this.closest('form').submit(); return false;\"><img src=\"/assets/img/x.gif\" class=\"del\" title=\"cancel\" alt=\"cancel\"></a></form></td>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1514,14 +1514,14 @@ func BuildingDetails(worldPath string, v *village_overview.Village, slot int, er
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 120, "\"> <a class=\"build\" href=\"#\" onclick=\"this.parentNode.submit(); return false;\">Upgrade to level ")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 120, "\"> <a class=\"build\" href=\"#\" onclick=\"this.closest('form').submit(); return false;\">Upgrade to level ")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var92 string
 					templ_7745c5c3_Var92, templ_7745c5c3_Err = templ.JoinStringErrs(itoa(u.Level))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `engine/slices/village_overview/ui/ui.templ`, Line: 284, Col: 115}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `engine/slices/village_overview/ui/ui.templ`, Line: 284, Col: 120}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var92))
 					if templ_7745c5c3_Err != nil {
@@ -1885,7 +1885,7 @@ func buildOption(worldPath string, v *village_overview.Village, slot int, o vill
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 151, "\"> <a class=\"build\" href=\"#\" onclick=\"this.parentNode.submit(); return false;\">Construct building</a></form>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 151, "\"> <a class=\"build\" href=\"#\" onclick=\"this.closest('form').submit(); return false;\">Construct building</a></form>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1971,7 +1971,7 @@ func demolition(worldPath string, v *village_overview.Village, t *Timers) templ.
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 158, "\"> <a href=\"#\" onclick=\"this.parentNode.submit(); return false;\"><img src=\"/assets/img/x.gif\" class=\"del\" title=\"cancel\" alt=\"cancel\"></a></form><b>Demolition of ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 158, "\"> <a href=\"#\" onclick=\"this.closest('form').submit(); return false;\"><img src=\"/assets/img/x.gif\" class=\"del\" title=\"cancel\" alt=\"cancel\"></a></form><b>Demolition of ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2108,7 +2108,7 @@ func demolition(worldPath string, v *village_overview.Village, t *Timers) templ.
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 171, "</select> <a class=\"build\" href=\"#\" onclick=\"this.parentNode.submit(); return false;\">Demolish</a></form>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 171, "</select> <a class=\"build\" href=\"#\" onclick=\"this.closest('form').submit(); return false;\">Demolish</a></form>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2746,7 +2746,7 @@ func Research(worldPath string, v *village_overview.Village, slot int, t *Timers
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 223, "\"> <a class=\"research\" href=\"#\" onclick=\"this.parentNode.submit(); return false;\">Research</a></form>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 223, "\"> <a class=\"research\" href=\"#\" onclick=\"this.closest('form').submit(); return false;\">Research</a></form>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -3119,7 +3119,7 @@ func Smithy(worldPath string, v *village_overview.Village, slot int, upgradeType
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 256, "\"> <a class=\"build\" href=\"#\" onclick=\"this.parentNode.submit(); return false;\">Upgrade</a></form>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 256, "\"> <a class=\"build\" href=\"#\" onclick=\"this.closest('form').submit(); return false;\">Upgrade</a></form>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -3401,7 +3401,7 @@ func Expansion(worldPath string, v *village_overview.Village, t *Timers, culture
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 280, "\" class=\"build_form\"><p>Send three settlers to (<input type=\"text\" class=\"text\" name=\"x\" value=\"0\" maxlength=\"4\" size=\"3\"> | <input type=\"text\" class=\"text\" name=\"y\" value=\"0\" maxlength=\"4\" size=\"3\">) <a class=\"build\" href=\"#\" onclick=\"this.parentNode.submit(); return false;\">Found village</a></p></form>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 280, "\" class=\"build_form\"><p>Send three settlers to (<input type=\"text\" class=\"text\" name=\"x\" value=\"0\" maxlength=\"4\" size=\"3\"> | <input type=\"text\" class=\"text\" name=\"y\" value=\"0\" maxlength=\"4\" size=\"3\">) <a class=\"build\" href=\"#\" onclick=\"this.closest('form').submit(); return false;\">Found village</a></p></form>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3785,7 +3785,7 @@ func Celebrations(worldPath string, v *village_overview.Village, slot int, t *Ti
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 312, "\"> <a class=\"research\" href=\"#\" onclick=\"this.parentNode.submit(); return false;\">Hold</a></form>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 312, "\"> <a class=\"research\" href=\"#\" onclick=\"this.closest('form').submit(); return false;\">Hold</a></form>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3954,7 +3954,7 @@ func Market(worldPath string, v *village_overview.Village, slot int, t *Timers) 
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 326, "\"><table cellpadding=\"1\" cellspacing=\"1\" id=\"send_select\"><tbody><tr><th>Lumber:</th><td><input class=\"text\" type=\"text\" name=\"r1\" value=\"0\" maxlength=\"6\"></td></tr><tr><th>Clay:</th><td><input class=\"text\" type=\"text\" name=\"r2\" value=\"0\" maxlength=\"6\"></td></tr><tr><th>Iron:</th><td><input class=\"text\" type=\"text\" name=\"r3\" value=\"0\" maxlength=\"6\"></td></tr><tr><th>Crop:</th><td><input class=\"text\" type=\"text\" name=\"r4\" value=\"0\" maxlength=\"6\"></td></tr><tr><th>Coordinates:</th><td>(<input class=\"text\" type=\"text\" name=\"x\" value=\"\" maxlength=\"4\" size=\"3\"> | <input class=\"text\" type=\"text\" name=\"y\" value=\"\" maxlength=\"4\" size=\"3\">)</td></tr></tbody></table><p><a class=\"build\" href=\"#\" onclick=\"this.parentNode.submit(); return false;\">go</a></p></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 326, "\"><table cellpadding=\"1\" cellspacing=\"1\" id=\"send_select\"><tbody><tr><th>Lumber:</th><td><input class=\"text\" type=\"text\" name=\"r1\" value=\"0\" maxlength=\"6\"></td></tr><tr><th>Clay:</th><td><input class=\"text\" type=\"text\" name=\"r2\" value=\"0\" maxlength=\"6\"></td></tr><tr><th>Iron:</th><td><input class=\"text\" type=\"text\" name=\"r3\" value=\"0\" maxlength=\"6\"></td></tr><tr><th>Crop:</th><td><input class=\"text\" type=\"text\" name=\"r4\" value=\"0\" maxlength=\"6\"></td></tr><tr><th>Coordinates:</th><td>(<input class=\"text\" type=\"text\" name=\"x\" value=\"\" maxlength=\"4\" size=\"3\"> | <input class=\"text\" type=\"text\" name=\"y\" value=\"\" maxlength=\"4\" size=\"3\">)</td></tr></tbody></table><p><a class=\"build\" href=\"#\" onclick=\"this.closest('form').submit(); return false;\">go</a></p></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -4864,7 +4864,7 @@ func RallyPoint(worldPath string, v *village_overview.Village, slot int, t *Time
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 413, "</select></td></tr></tbody></table><p><a class=\"build\" href=\"#\" onclick=\"this.parentNode.submit(); return false;\">ok</a></p></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 413, "</select></td></tr></tbody></table><p><a class=\"build\" href=\"#\" onclick=\"this.closest('form').submit(); return false;\">ok</a></p></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

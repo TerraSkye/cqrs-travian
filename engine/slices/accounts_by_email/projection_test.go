@@ -1,34 +1,38 @@
 package accounts_by_email
 
 import (
-	"reflect"
+	"cqrs-travian/engine/events"
 	"testing"
 
+	"github.com/google/uuid"
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-func TestNewProjector(t *testing.T) {
-	tests := []struct {
-		name   string
-		want   *cqrs.EventGroupProcessor
-		events []cqrs.Event
-	}{
-		{},
+func TestAccountsAreFoundByEmailCaseInsensitively(t *testing.T) {
+	if err := Reset(t.Context()); err != nil {
+		t.Fatal(err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-
-			processor := NewProjector()
-
-			for _, ev := range tt.events {
-				if err := processor.Handle(t.Context(), ev); err != nil {
-					t.Fatalf("Handle: %v", err)
-				}
-			}
-
-			if got := NewProjector(); !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("NewProjector() = %v, want %v", got, tt.want)
-			}
-		})
+	handler := NewProjector()
+	world := uuid.New()
+	for _, e := range []cqrs.Event{
+		&events.UserAccountCreated{WorldID: world, Username: "ann", Email: "Ann@Example.com"},
+		&events.UserAccountVerified{WorldID: world, Username: "ann"},
+	} {
+		if err := handler.Handle(t.Context(), e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	found, err := HandleFindAccountByEmailQuery(t.Context(), FindAccountByEmailQuery{WorldID: world, Email: "ann@example.com"})
+	if err != nil || !found.Found || found.Username != "ann" || !found.Verified {
+		t.Fatalf("found = %+v, %v", found, err)
+	}
+	if other, _ := HandleFindAccountByEmailQuery(t.Context(), FindAccountByEmailQuery{WorldID: uuid.New(), Email: "ann@example.com"}); other.Found {
+		t.Error("found in another world")
+	}
+	if err := handler.Handle(t.Context(), &events.WorldEnded{WorldID: world}); err != nil {
+		t.Fatal(err)
+	}
+	if gone, _ := HandleFindAccountByEmailQuery(t.Context(), FindAccountByEmailQuery{WorldID: world, Email: "ann@example.com"}); gone.Found {
+		t.Error("still found after the world ended")
 	}
 }

@@ -514,3 +514,46 @@ Started: zo 17 mei 2026 17:46:41 CEST
 - Live chain verified on a 1000× world: Rally Point → Barracks → 4 Legionnaires → raid of a settled village → BattleResolved → report "smoker's village raids Victim" with loot 50/50/50/50 → troops home with the loot
 
 **Divergence from EVENTMODELING.md noted:** the model wants one stream per movement; this port keeps departure/return on the source village's stream and arrival/battle on the target's (as merchants and settlers already do). Catapult targets are chosen freely on the form; the Rally Point level gating (RP1 random … RP20 two targets) is not enforced yet. Resource payouts every 60 ticks mean a fast world's stock refreshes once a minute.
+---
+>>> Iteration 25
+
+## 2026-11-26 - map tile page, accounts_by_email on the projection pattern, green test suite - ~N/A tokens
+
+**Legacy source studied:** `Templates/Map/vilview.tpl` (title per tile kind, `#detailed_map` class f<layout>/w<oasis>, land distribution, oasis bonuses, village_info, options with their conditions)
+
+**What changed:**
+- `screens/karte_detail` rewritten as a templ page: the tile sprite by layout (was always f1), land distribution from the layout, oasis bonus table, village info (tribe, owner, inhabitants, distance from the active village), options: centre map; found new village (with the legacy short reasons: Residence, settlers, culture points) on a free valley; send troops / send merchants to another village (or "build a Rally Point/Marketplace first"); raid an unoccupied oasis. `world_map.TileReadModel` now carries OwnerTribe, IsCapital and TileID
+- `accounts_by_email` converted to the projection pattern (`NewProjection` with `Reset`, mutex, `WaitForProjection` in the query, WorldEnded cleanup, a real test), registered as projection and query handler; the old atomic-checkpoint helper `infra/ojg.go` removed with it
+- The session projection tests moved to `active_session` on its public API; the stale session happy-path test now gives the capital through PlayerJoinedWorld. The suite is fully green (33 packages)
+- Branch `feature/village-port` holds the committed baseline; two slice agents (messages, combat extras) work in worktrees from it
+
+**Learnings:**
+- Oasis conquest is not modelled, so every oasis shows as unoccupied; nature troops in oases are not spawned yet either (the troops table says none)
+---
+>>> Iteration 26
+
+## 2026-11-26 - culture points as a calculation - ~N/A tokens
+
+**Design revisit (user):** earned culture points are a function of the building history and the clock, nothing on the write side consumes them except as a side-loaded figure, so they deserve no events.
+
+**What changed:**
+- Removed `accrue_culture_points` (command), `CulturePointsEarned` (event), `players_due_culture` (todo list) and `culture_point_accrual` (processor)
+- `culture_points` read model accrues point-seconds per player on every Tick at the rate its villages' buildings earn (at the world's speed) and adds celebrations; `Total = pointSeconds / 86400 + bonus`. New accounts start at the world's current tick. found_village still side-loads the total from the query
+
+**Learnings:**
+- Per-tick accrual over all players of a world is O(players) per second; fine for now, a per-player "rate since tick" lazy formula would scale further
+- The same argument applies to resource production (see iteration 27 plan): the original stored a balance and a last-update time and integrated production on each access
+---
+>>> Iteration 27 (part 1)
+
+## 2026-11-26 - economy package prepared, balance-changing events dated - ~N/A tokens
+
+**Design revisit (user):** produced resources are a calculation since the last interaction, not events. The original kept `wood/clay/iron/crop` plus `lastupdate` per village and integrated production on each access (`Village::processProduction`).
+
+**What changed (the part that cannot conflict with the slice agents):**
+- `engine/economy`: `Village` holds slots, own troops, stationed guests, a balance as of a tick and a per-resource carry below one unit. `Rate()` (fields × bonuses × speed, crop net of population and upkeep), `Capacity()`, `Settle(tick)` (whole-unit payout, carry, capped, floored), `Stock(tick)`, `CanAfford(cost, tick)`, `Apply(envelope)` evolving every balance- or rate-changing event after settling up to its tick. Four tests
+- `Tick int64` added to ResourcesConsumed, ResourcesReceived, ResourcesRaided, BuildingCompleted/Demolished/Destroyed, WallDamaged, TroopTrainingCompleted, TroopsReturned, TroopsKilled, ReinforcementArrived (emitters still leave it 0 — part 2)
+- `support.ResourceFieldSlots`/`MaxSlot` now live in support (village_overview keeps its aliases)
+- The user's debug seed in create_village had an unterminated append; closed it. It still seeds a Granary and a Warehouse on the same slot 20 — the last one wins
+
+**Part 2 after the merge:** every village aggregate embeds `economy.Village`, commands that spend carry `CurrentTick`, `queue_building`/`queue_troops` get it, and `resource_production`, `villages_due_production`, `resource_producer`, `ResourcesProduced` go; `village_overview` settles on query

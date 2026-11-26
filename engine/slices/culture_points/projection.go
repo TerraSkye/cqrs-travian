@@ -3,7 +3,6 @@ package culture_points
 import (
 	"context"
 	"cqrs-travian/engine/events"
-	"cqrs-travian/engine/slices/players_due_culture"
 	"cqrs-travian/engine/support"
 	"cqrs-travian/infra"
 	"errors"
@@ -16,18 +15,30 @@ import (
 
 const ProjectionName = "culture_points"
 
+// SecondsPerDay is the day the rates are per.
+const SecondsPerDay = 86400
+
 type village struct {
 	playerID uuid.UUID
 	types    [41]support.BuildingType
 	levels   [41]int
 }
 
+// account is a player's points: the point-seconds their villages earned
+// up to lastTick at the rate then in force, plus the celebrations.
+type account struct {
+	worldID      uuid.UUID
+	pointSeconds int64
+	bonus        int64
+	lastTick     int64
+}
+
 var (
 	mu       sync.RWMutex
-	totals   = make(map[uuid.UUID]int64)     // player → points earned
-	villages = make(map[uuid.UUID]*village)  // village → buildings
-	speeds   = make(map[uuid.UUID]int)       // world → speed
-	worlds   = make(map[uuid.UUID]uuid.UUID) // player → world
+	accounts = make(map[uuid.UUID]*account)
+	villages = make(map[uuid.UUID]*village)
+	speeds   = make(map[uuid.UUID]int)
+	ticks    = make(map[uuid.UUID]int64) // world → current tick
 )
 
 type projector struct{}
@@ -36,12 +47,13 @@ func NewProjector() *cqrs.EventGroupProcessor {
 	p := &projector{}
 	return cqrs.NewEventGroupProcessor(
 		cqrs.OnEvent(p.onWorldCreated),
+		cqrs.OnEvent(p.onPlayerJoinedWorld),
 		cqrs.OnEvent(p.onVillageCreated),
 		cqrs.OnEvent(p.onBuildingCompleted),
 		cqrs.OnEvent(p.onBuildingDemolished),
 		cqrs.OnEvent(p.onBuildingDestroyed),
-		cqrs.OnEvent(p.onCulturePointsEarned),
 		cqrs.OnEvent(p.onCelebrationCompleted),
+		cqrs.OnEvent(p.onTick),
 		cqrs.OnEvent(p.onWorldEnded),
 	)
 }
@@ -54,17 +66,54 @@ func NewProjection() projection.Definition {
 func Reset(context.Context) error {
 	mu.Lock()
 	defer mu.Unlock()
-	totals = make(map[uuid.UUID]int64)
+	accounts = make(map[uuid.UUID]*account)
 	villages = make(map[uuid.UUID]*village)
 	speeds = make(map[uuid.UUID]int)
-	worlds = make(map[uuid.UUID]uuid.UUID)
+	ticks = make(map[uuid.UUID]int64)
 	return nil
+}
+
+// CulturePointsPerDay is what a village's buildings earn per day, from
+// their types and levels (Building::recountCP).
+func CulturePointsPerDay(types [41]support.BuildingType, levels [41]int) int64 {
+	var cp int64
+	for slot := 1; slot <= 40; slot++ {
+		if types[slot] != 0 {
+			cp += int64(support.CulturePointsPerDay(types[slot], levels[slot]))
+		}
+	}
+	return cp
+}
+
+// rate is what a player's villages earn per day at the world's speed; the
+// caller holds mu.
+func rate(playerID uuid.UUID) int64 {
+	var cp int64
+	for _, v := range villages {
+		if v.playerID == playerID {
+			cp += CulturePointsPerDay(v.types, v.levels)
+		}
+	}
+	a, ok := accounts[playerID]
+	if !ok {
+		return cp
+	}
+	return cp * int64(max(speeds[a.worldID], 1))
 }
 
 func (p *projector) onWorldCreated(_ context.Context, event *events.WorldCreated) error {
 	mu.Lock()
 	defer mu.Unlock()
 	speeds[event.WorldID] = max(event.SpeedMultiplier, 1)
+	return nil
+}
+
+func (p *projector) onPlayerJoinedWorld(_ context.Context, event *events.PlayerJoinedWorld) error {
+	mu.Lock()
+	defer mu.Unlock()
+	if _, ok := accounts[event.PlayerID]; !ok {
+		accounts[event.PlayerID] = &account{worldID: event.WorldID, lastTick: ticks[event.WorldID]}
+	}
 	return nil
 }
 
@@ -76,7 +125,9 @@ func (p *projector) onVillageCreated(_ context.Context, event *events.VillageCre
 		v.types[i+1] = t
 	}
 	villages[event.VillageID] = v
-	worlds[event.PlayerID] = event.WorldID
+	if _, ok := accounts[event.PlayerID]; !ok {
+		accounts[event.PlayerID] = &account{worldID: event.WorldID, lastTick: ticks[event.WorldID]}
+	}
 	return nil
 }
 
@@ -112,35 +163,49 @@ func setLevel(villageID uuid.UUID, slot int, buildingType support.BuildingType, 
 	}
 }
 
-func (p *projector) onCulturePointsEarned(_ context.Context, event *events.CulturePointsEarned) error {
-	mu.Lock()
-	defer mu.Unlock()
-	totals[event.PlayerID] += event.Amount
-	return nil
-}
-
 func (p *projector) onCelebrationCompleted(_ context.Context, event *events.CelebrationCompleted) error {
 	mu.Lock()
 	defer mu.Unlock()
-	totals[event.PlayerID] += event.CulturePoints
+	if a, ok := accounts[event.PlayerID]; ok {
+		a.bonus += event.CulturePoints
+	}
+	return nil
+}
+
+// onTick accrues what every player of the world earned since the last
+// tick: the rate is read before the buildings completed in between change
+// it, which is what the original's ten-minute recount did too.
+func (p *projector) onTick(_ context.Context, event *events.Tick) error {
+	mu.Lock()
+	defer mu.Unlock()
+	ticks[event.WorldID] = event.TickCount
+	for id, a := range accounts {
+		if a.worldID != event.WorldID {
+			continue
+		}
+		if elapsed := event.TickCount - a.lastTick; elapsed > 0 {
+			a.pointSeconds += rate(id) * elapsed * support.SecondsPerTick
+		}
+		a.lastTick = event.TickCount
+	}
 	return nil
 }
 
 func (p *projector) onWorldEnded(_ context.Context, event *events.WorldEnded) error {
 	mu.Lock()
 	defer mu.Unlock()
-	for player, w := range worlds {
-		if w == event.WorldID {
-			delete(totals, player)
-			delete(worlds, player)
+	for id, a := range accounts {
+		if a.worldID == event.WorldID {
+			delete(accounts, id)
 		}
 	}
 	for id, v := range villages {
-		if worlds[v.playerID] == uuid.Nil {
+		if _, ok := accounts[v.playerID]; !ok {
 			delete(villages, id)
 		}
 	}
 	delete(speeds, event.WorldID)
+	delete(ticks, event.WorldID)
 	return nil
 }
 
@@ -166,15 +231,9 @@ func HandleQuery(ctx context.Context, query Query) (*ReadModel, error) {
 	}
 	mu.RLock()
 	defer mu.RUnlock()
-	w, ok := worlds[query.PlayerID]
+	a, ok := accounts[query.PlayerID]
 	if !ok {
 		return nil, ErrUnknownPlayer
 	}
-	var perDay int64
-	for _, v := range villages {
-		if v.playerID == query.PlayerID {
-			perDay += players_due_culture.CulturePointsPerDay(v.types, v.levels)
-		}
-	}
-	return &ReadModel{Total: totals[query.PlayerID], PerDay: perDay * int64(max(speeds[w], 1))}, nil
+	return &ReadModel{Total: a.pointSeconds/SecondsPerDay + a.bonus, PerDay: rate(query.PlayerID)}, nil
 }

@@ -18,6 +18,10 @@ type ResourcesConsumed struct {
 	VillageID uuid.UUID
 	Amount    support.Resources
 	Reason    string
+
+	// Tick is the world tick this happened at, so a village can settle its
+	// production up to it before applying the change (economy.Village).
+	Tick int64
 }
 
 func (e ResourcesConsumed) EventType() string {

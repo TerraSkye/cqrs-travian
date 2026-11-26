@@ -1,0 +1,159 @@
+package karte_detail
+
+import (
+	"cqrs-travian/engine/slices/village_overview"
+	villageui "cqrs-travian/engine/slices/village_overview/ui"
+	"cqrs-travian/engine/slices/world_map"
+	"cqrs-travian/screens/layout"
+	"strconv"
+)
+
+type pageData struct {
+	WorldID  string
+	Username string
+	Village  *village_overview.Village // the player's active village
+	Tile     *world_map.TileReadModel
+	Target   *village_overview.Village // the village on the tile, if any
+	Distance float64
+	Culture  villageui.Culture
+}
+
+templ page(d pageData) {
+	{{ worldPath := "/" + d.WorldID }}
+	<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+	<html>
+		<head>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<title>Travian - { title(d) }</title>
+			<link rel="shortcut icon" href="/assets/favicon.ico"/>
+			<meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+			<link href="/assets/gpack/travian_default/lang/en/compact.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/lang/en/lang.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/travian.css" rel="stylesheet" type="text/css"/>
+			<script src="/assets/mt-full.js" type="text/javascript"></script>
+			<script src="/assets/new.js" type="text/javascript"></script>
+			<script src="/assets/unx.js" type="text/javascript"></script>
+			<script type="text/javascript">
+				window.addEvent('domready', start);
+			</script>
+		</head>
+		<body class="v35 ie ie8">
+			<div class="wrapper">
+				<div id="dynamic_header"></div>
+				@layout.TopNav(worldPath)
+				<div id="mid">
+					@layout.SideNavi(d.Username)
+					<div id="content" class="map">
+						if d.Tile == nil {
+							<h1>Unknown tile</h1>
+						} else {
+							<h1>{ title(d) } ({ strconv.Itoa(d.Tile.Coordinate.X()) }|{ strconv.Itoa(d.Tile.Coordinate.Y()) })</h1>
+							if d.Tile.Occupied && d.Tile.IsCapital {
+								<div id="dmain">(capital)</div>
+							}
+							<img src="/assets/img/x.gif" id="detailed_map" class={ tileClass(d.Tile) } alt={ tileAlt(d.Tile) }/>
+							<div id="map_details">
+								if d.Tile.IsVillage {
+									if d.Tile.Occupied {
+										@villageInfo(d)
+									}
+									@distribution(d.Tile)
+								} else {
+									@oasisBonus(d.Tile)
+									<table cellpadding="1" cellspacing="1" id="troop_info" class="tableNone">
+										<thead><tr><th colspan="3">Troops:</th></tr></thead>
+										<tbody><tr><td>none</td></tr></tbody>
+									</table>
+								}
+							</div>
+							@options(worldPath, d)
+						}
+					</div>
+					<div id="side_info"></div>
+					<div class="clear"></div>
+				</div>
+				@layout.Footer()
+				if d.Village != nil {
+					@villageui.ResourceBar(d.Village)
+				}
+				@layout.ServerTime()
+			</div>
+		</body>
+	</html>
+}
+
+templ villageInfo(d pageData) {
+	<table cellpadding="1" cellspacing="1" id="village_info" class="tableNone">
+		<tbody>
+			<tr><th>Tribe</th><td>{ tribeName(d.Tile.OwnerTribe) }</td></tr>
+			<tr><th>Alliance</th><td>-</td></tr>
+			<tr><th>Owner</th><td>{ d.Tile.Owner }</td></tr>
+			if d.Target != nil {
+				<tr><th>Inhabitants</th><td>{ strconv.Itoa(d.Target.Population()) }</td></tr>
+			}
+			if d.Village != nil {
+				<tr><th>Distance</th><td>{ strconv.FormatFloat(d.Distance, 'f', 1, 64) } fields</td></tr>
+			}
+		</tbody>
+	</table>
+}
+
+templ distribution(tile *world_map.TileReadModel) {
+	{{ counts := layoutCounts(tile) }}
+	<table cellpadding="1" cellspacing="1" id="distribution" class="tableNone">
+		<thead><tr><th colspan="3">Land distribution</th></tr></thead>
+		<tbody>
+			<tr><td class="ico"><img class="r1" src="/assets/img/x.gif" alt="Lumber" title="Lumber"/></td><td class="val">{ counts[0] }</td><td class="desc">Woodcutter</td></tr>
+			<tr><td class="ico"><img class="r2" src="/assets/img/x.gif" alt="Clay" title="Clay"/></td><td class="val">{ counts[1] }</td><td class="desc">Clay Pit</td></tr>
+			<tr><td class="ico"><img class="r3" src="/assets/img/x.gif" alt="Iron" title="Iron"/></td><td class="val">{ counts[2] }</td><td class="desc">Iron Mine</td></tr>
+			<tr><td class="ico"><img class="r4" src="/assets/img/x.gif" alt="Crop" title="Crop"/></td><td class="val">{ counts[3] }</td><td class="desc">Cropland</td></tr>
+		</tbody>
+	</table>
+}
+
+templ oasisBonus(tile *world_map.TileReadModel) {
+	<table cellpadding="1" cellspacing="1" id="bonus" class="tableNone bonus">
+		<thead><tr><th>Bonus</th></tr></thead>
+		<tbody>
+			for _, b := range oasisBonuses(tile) {
+				<tr><td class="ico"><img class={ b.Icon } src="/assets/img/x.gif" title={ b.Resource }/> { b.Text }</td></tr>
+			}
+		</tbody>
+	</table>
+}
+
+templ options(worldPath string, d pageData) {
+	<table cellpadding="1" cellspacing="1" id="options" class="tableNone">
+		<thead><tr><th>Options</th></tr></thead>
+		<tbody>
+			<tr><td><a href={ templ.URL(worldPath + "/karte?z=" + strconv.Itoa(d.Tile.TileID) + "&c=a0") }>&raquo; Centre map.</a></td></tr>
+			if d.Village != nil {
+				if d.Tile.IsVillage && !d.Tile.Occupied {
+					{{ reason, ok := d.Village.CanFound(d.Culture.Total, d.Culture.Villages) }}
+					if ok && residenceSlot(d.Village) > 0 {
+						<tr><td><a href={ templ.URL(worldPath + "/build?id=" + strconv.Itoa(residenceSlot(d.Village))) }>&raquo; Found new village</a></td></tr>
+					} else {
+						<tr><td class="none">&raquo; Found new village ({ foundReason(d, reason) })</td></tr>
+					}
+				} else if d.Tile.Occupied && d.Tile.VillageID != d.Village.VillageID {
+					if slot := rallyPointSlot(d.Village); slot > 0 {
+						<tr><td><a href={ templ.URL(worldPath + "/build?id=" + strconv.Itoa(slot)) }>&raquo; Send troops</a></td></tr>
+					} else {
+						<tr><td class="none">&raquo; Send troops (build a Rally Point first)</td></tr>
+					}
+					if slot := marketplaceSlot(d.Village); slot > 0 {
+						<tr><td><a href={ templ.URL(worldPath + "/build?id=" + strconv.Itoa(slot)) }>&raquo; Send merchants</a></td></tr>
+					} else {
+						<tr><td class="none">&raquo; Send merchants (build a Marketplace first)</td></tr>
+					}
+				} else if !d.Tile.IsVillage {
+					if slot := rallyPointSlot(d.Village); slot > 0 {
+						<tr><td><a href={ templ.URL(worldPath + "/build?id=" + strconv.Itoa(slot)) }>&raquo; Raid unoccupied oasis</a></td></tr>
+					} else {
+						<tr><td class="none">&raquo; Raid unoccupied oasis (build a Rally Point first)</td></tr>
+					}
+				}
+			}
+		</tbody>
+	</table>
+}

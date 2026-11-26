@@ -1,0 +1,277 @@
+// Package economy is a village's balance sheet as the original kept it: a
+// stock of resources as of a tick, and the production rate its fields,
+// processing buildings, population and troops give. Nothing records
+// production; whoever needs the stock at a tick settles the production up
+// to that tick first. Village aggregates embed it in their state and let
+// it evolve the events that change the balance or the rate, and read
+// models use it the same way.
+package economy
+
+import (
+	"cqrs-travian/engine/events"
+	"cqrs-travian/engine/support"
+
+	cqrs "github.com/terraskye/eventsourcing"
+)
+
+// Slot is one building site.
+type Slot struct {
+	Type  support.BuildingType
+	Level int
+}
+
+// Village is the part of a village that produces, stores and spends.
+type Village struct {
+	Exists bool
+	Tribe  support.Tribe
+	Speed  int
+
+	Slots  [support.MaxSlot + 1]Slot
+	Troops support.Troops // at home, the village's own
+	Guests support.Troops // stationed reinforcements, who eat here too
+
+	Balance support.Resources // as of Tick
+	Tick    int64
+	carry   [4]int64 // resource-seconds earned since Tick, below one unit
+}
+
+// SecondsPerHour converts hourly rates.
+const SecondsPerHour = 3600
+
+// StartingResources is what every village starts with (addVillage).
+var StartingResources = support.Resources{750, 750, 750, 750}
+
+// TypeLevel is the highest level of buildingType in the village.
+func (v *Village) TypeLevel(t support.BuildingType) int {
+	level := 0
+	for slot := 1; slot <= support.MaxSlot; slot++ {
+		if v.Slots[slot].Type == t && v.Slots[slot].Level > level {
+			level = v.Slots[slot].Level
+		}
+	}
+	return level
+}
+
+// HasType reports whether buildingType stands in the village.
+func (v *Village) HasType(t support.BuildingType) bool {
+	for slot := 1; slot <= support.MaxSlot; slot++ {
+		if v.Slots[slot].Type == t {
+			return true
+		}
+	}
+	return false
+}
+
+// Population is how many people the buildings house.
+func (v *Village) Population() int {
+	pop := 0
+	for slot := 1; slot <= support.MaxSlot; slot++ {
+		if s := v.Slots[slot]; s.Type != 0 {
+			pop += support.Population(s.Type, s.Level)
+		}
+	}
+	return pop
+}
+
+// FieldProduction is the fields' hourly output raised by the processing
+// buildings, at the world's speed, before anyone eats.
+func (v *Village) FieldProduction() support.Resources {
+	var rate support.Resources
+	for slot := 1; slot <= support.ResourceFieldSlots; slot++ {
+		s := v.Slots[slot]
+		prod := support.ResourceFieldProduction(s.Level)
+		switch s.Type {
+		case support.Woodcutter:
+			rate[0] += prod
+		case support.ClayPit:
+			rate[1] += prod
+		case support.IronMine:
+			rate[2] += prod
+		case support.Cropland:
+			rate[3] += prod
+		}
+	}
+	rate = support.ApplyProductionBonuses(rate, func(t support.BuildingType) float64 {
+		return support.ProductionBonusPercent(t, v.TypeLevel(t))
+	})
+	for i := range rate {
+		rate[i] *= int64(max(v.Speed, 1))
+	}
+	return rate
+}
+
+// CropConsumption is what the population and the troops eat per hour.
+func (v *Village) CropConsumption() int64 {
+	return int64(v.Population()) + support.TroopUpkeep(v.Troops) + support.TroopUpkeep(v.Guests)
+}
+
+// Rate is the hourly production by resource, the crop net of what is
+// eaten; it can be negative.
+func (v *Village) Rate() support.Resources {
+	rate := v.FieldProduction()
+	rate[3] -= v.CropConsumption()
+	return rate
+}
+
+// Capacity is the storage by resource: 800 without a Warehouse or
+// Granary, else what they hold.
+func (v *Village) Capacity() support.Resources {
+	warehouse, granary := int64(0), int64(0)
+	for slot := support.ResourceFieldSlots + 1; slot <= support.MaxSlot; slot++ {
+		s := v.Slots[slot]
+		switch s.Type {
+		case support.Warehouse, support.GreatWarehouse:
+			warehouse += support.StorageCapacity(s.Type, s.Level)
+		case support.Granary, support.GreatGranary:
+			granary += support.StorageCapacity(s.Type, s.Level)
+		}
+	}
+	if warehouse == 0 {
+		warehouse = support.BaseStorageCapacity
+	}
+	if granary == 0 {
+		granary = support.BaseStorageCapacity
+	}
+	return support.Resources{warehouse, warehouse, warehouse, granary}
+}
+
+// Settle brings the balance up to tick: the rate over the elapsed ticks
+// is paid in whole units (the rest carried), capped at the capacity and
+// floored at zero, as Village::processProduction did.
+func (v *Village) Settle(tick int64) {
+	if tick <= v.Tick {
+		return
+	}
+	elapsed := tick - v.Tick
+	rate := v.Rate()
+	capacity := v.Capacity()
+	for i := range v.Balance {
+		total := v.carry[i] + rate[i]*elapsed*support.SecondsPerTick
+		units := floorDiv(total, SecondsPerHour)
+		v.carry[i] = total - units*SecondsPerHour
+		v.Balance[i] = min(max(v.Balance[i]+units, 0), capacity[i])
+	}
+	v.Tick = tick
+}
+
+// Stock is the balance at tick, without changing the village.
+func (v Village) Stock(tick int64) support.Resources {
+	v.Settle(tick)
+	return v.Balance
+}
+
+// CanAfford reports whether the stock at tick covers cost.
+func (v Village) CanAfford(cost support.Resources, tick int64) bool {
+	stock := v.Stock(tick)
+	for i := range cost {
+		if stock[i] < cost[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func floorDiv(a, b int64) int64 {
+	q := a / b
+	if a%b != 0 && (a < 0) != (b < 0) {
+		q--
+	}
+	return q
+}
+
+func (v *Village) setLevel(slot int, t support.BuildingType, level int) {
+	if slot < 1 || slot > support.MaxSlot {
+		return
+	}
+	if t != 0 {
+		v.Slots[slot].Type = t
+	}
+	v.Slots[slot].Level = level
+	if level == 0 && slot > support.ResourceFieldSlots {
+		v.Slots[slot].Type = 0
+	}
+}
+
+func (v *Village) clamp() {
+	capacity := v.Capacity()
+	for i := range v.Balance {
+		v.Balance[i] = min(max(v.Balance[i], 0), capacity[i])
+	}
+}
+
+// Apply evolves the village with an event that concerns it, settling
+// production up to the event's tick first. It reports whether the event
+// was one it handles.
+func (v *Village) Apply(envelope *cqrs.Envelope) bool {
+	switch e := envelope.Event.(type) {
+	case *events.VillageCreated:
+		v.Exists = true
+		v.Tribe = e.Tribe
+		v.Speed = max(e.SpeedMultiplier, 1)
+		v.Balance = StartingResources
+		v.Troops = make(support.Troops)
+		v.Guests = make(support.Troops)
+		for i, t := range e.ResourceFieldLayout {
+			v.Slots[i+1] = Slot{Type: t}
+		}
+	case *events.BuildingCompleted:
+		v.Settle(e.Tick)
+		v.setLevel(e.Slot, e.BuildingType, e.NewLevel)
+		v.clamp()
+	case *events.BuildingDemolished:
+		v.Settle(e.Tick)
+		v.setLevel(e.Slot, e.BuildingType, e.ToLevel)
+		v.clamp()
+	case *events.BuildingDestroyed:
+		v.Settle(e.Tick)
+		v.setLevel(e.Slot, e.BuildingType, e.ToLevel)
+		v.clamp()
+	case *events.WallDamaged:
+		v.Settle(e.Tick)
+		v.setLevel(support.WallSlot, 0, e.NewLevel)
+	case *events.ResourcesConsumed:
+		v.Settle(e.Tick)
+		for i := range v.Balance {
+			v.Balance[i] -= e.Amount[i]
+		}
+		v.clamp()
+	case *events.ResourcesReceived:
+		v.Settle(e.Tick)
+		for i := range v.Balance {
+			v.Balance[i] += e.Amount[i]
+		}
+		v.clamp()
+	case *events.ResourcesRaided:
+		v.Settle(e.Tick)
+		for i := range v.Balance {
+			v.Balance[i] -= e.Amount[i]
+		}
+		v.clamp()
+	case *events.TroopTrainingCompleted:
+		v.Settle(e.Tick)
+		v.Troops[e.TroopType] += int64(e.Amount)
+	case *events.TroopsSent:
+		v.Settle(e.DepartureTick)
+		for t, n := range e.Troops {
+			v.Troops[t] -= n
+		}
+	case *events.TroopsReturned:
+		v.Settle(e.Tick)
+		for t, n := range e.Troops {
+			v.Troops[t] += n
+		}
+	case *events.TroopsKilled:
+		v.Settle(e.Tick)
+		for t, n := range e.Troops {
+			v.Troops[t] -= n
+		}
+	case *events.ReinforcementArrived:
+		v.Settle(e.Tick)
+		for t, n := range e.Troops {
+			v.Guests[t] += n
+		}
+	default:
+		return false
+	}
+	return true
+}

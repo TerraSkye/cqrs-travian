@@ -21,6 +21,10 @@ type BuildingDemolished struct {
 	Slot         int
 	FromLevel    int
 	ToLevel      int
+
+	// Tick is the world tick this happened at, so a village can settle its
+	// production up to it before applying the change (economy.Village).
+	Tick int64
 }
 
 func (e BuildingDemolished) EventType() string {
