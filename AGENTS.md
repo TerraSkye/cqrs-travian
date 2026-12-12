@@ -167,7 +167,7 @@ Commands are registered in the application startup. HTTP handlers call command h
 Use past tense, describe what happened from the domain perspective:
 - `BuildingQueued` not `QueueBuilding`
 - `TroopTrainingStarted` not `StartTroopTraining`
-- `ResourcesProduced` not `ProduceResources`
+- `ResourcesConsumed` not `ConsumeResources`
 
 ### Aggregate boundaries
 | Aggregate | Stream key | Notes |
@@ -242,3 +242,6 @@ func TestCommand(t *testing.T) {
 - Building types defined in `engine/support/` as `BuildingType` constants (44 types)
 - Troop types defined in `engine/support/` as `TroopType` constants (40+ types)
 - Tribe is `support.Tribe` — values: Roman, Gaul, Teuton
+- Screen tests run the page against the in-process engine (memory event store, projection runners nudged by a command-bus middleware, session cookie): see `screens/a2b/http_test.go`; an automation's work is run by hand (`list.Claim` + `definition.Work`) after appending a `Tick`, no runner needed
+- `infra/htmltest` parses a rendered page (`golang.org/x/net/html`) for structure assertions: `ByID`, `All(tag, class)`, `Children`, `Inputs`, `TimerIDs`/`Contiguous`, `CheckLinks` (href="#" needs `return false`, no nested forms)
+- Randomness an aggregate needs before any event exists (an oasis's first animals) can be rolled deterministically from the world seed and the tile id (`support.InitialOasisAnimals`) so every reader agrees without an event per tile; the roll is still side-loaded into the command

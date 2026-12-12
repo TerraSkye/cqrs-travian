@@ -45,6 +45,7 @@ User Input → Commands → Command Bus → Command Handler → Events → Event
 - **Automations**: a todo-list slice under `engine/slices/` (e.g. `buildings_under_construction`: an in-memory `infra.TodoList`, its projection and its `Claim`) is worked off by a processor under `engine/processors/` (e.g. `building_completion`): a `processor` struct whose `execute` method sends the command through the command bus, like a projector's handlers. Wired in `engine.Setup.RegisterAutomations`
 - **Dashboard**: `/debug/dashboard/` shows every projection and the event log with correlation chains
 - **Command Handler**: Processes commands, generates events, updates aggregates
+- **Economy**: `engine/economy.Village` is the village's balance sheet (slots, troops, balance as of a tick): there are no production events; aggregates and the `village_overview` read model embed it, evolve it with `Apply`, and settle the production on access with `Stock(tick)` / `CanAfford(cost, tick)` from the commands' side-loaded `CurrentTick` (and `ProductionBonus` for Plus)
 
 ### Key Directories
 

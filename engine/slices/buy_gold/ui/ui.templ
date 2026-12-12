@@ -1,0 +1,65 @@
+// Package ui renders the gold shop of the Plus menu's Tariffs page
+// (Templates/Plus/1.tpl): the packages A-E with a "buy" link. The
+// payment is out of scope; the link credits the package at once through
+// buy_gold (debug style).
+package ui
+
+import (
+	"cqrs-travian/engine/support"
+	"strconv"
+)
+
+// Shop renders 1.tpl: the Gold Shop notice and one product table per
+// package, each with a form that posts the package to /plus/buy.
+templ Shop(worldPath string) {
+	<table class="rate_details lang_ltr lang_de" cellpadding="1" cellspacing="1">
+		<thead>
+			<tr>
+				<th colspan="2">Gold Shop</th>
+			</tr>
+		</thead>
+		<tbody>
+			<tr>
+				<td class="pic"><img src="/assets/img/x.gif" style="width: 99px; height:99px;" alt="Gold Shop"/>
+					<div>Gold Shop</div>
+				</td>
+				<td class="desc">
+					Basically, we reserve the ordered amount of gold immediately after the payment. On this server a package is credited at once when you click buy: there is no payment.<br/><br/><b>Username<br/>Payment Method<br/>Ordered Package<br/>
+					Date and time</b><br/><br/>We strive to ensure speedy processing!<br/>
+				</td>
+			</tr>
+		</tbody>
+	</table>
+	<div id="products">
+		for _, p := range support.GoldPackages {
+			<table class="product lang_ltr lang_de" cellpadding="1" cellspacing="1">
+				<thead>
+					<tr>
+						<th>{ p.Name }</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr>
+						<td class="pic"><img src="/assets/img/x.gif" style="width: 99px; height:99px;" alt={ p.Name }/></td>
+					</tr>
+					<tr>
+						<td>{ strconv.Itoa(p.Gold) }&nbsp;Gold</td>
+					</tr>
+					<tr>
+						<td>{ p.Price }</td>
+					</tr>
+					<tr>
+						<td>
+							<form method="post" action={ templ.URL(worldPath + "/plus/buy") } class="build_form">
+								<input type="hidden" name="package" value={ p.Name }/>
+								<a class="build" href="#" onclick="this.closest('form').submit(); return false;">&raquo; buy</a>
+							</form>
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		}
+		<div class="clear"></div>
+		<div style="padding: 10px 10px; font-style: italic; font-size: 10px; color: #F00;"><b>None of the packages are refundable!</b></div>
+	</div>
+}

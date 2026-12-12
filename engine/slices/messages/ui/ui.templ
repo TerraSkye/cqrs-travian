@@ -1,0 +1,227 @@
+package ui
+
+import "cqrs-travian/engine/slices/messages"
+
+// Menu renders Templates/Message/menu.tpl: Inbox | Write | Sent, the
+// selected one marked (tab is "", "1" or "2").
+templ Menu(worldPath string, tab string) {
+	<div id="textmenu">
+		if tab == "" {
+			<a href={ templ.URL(worldPath + "/nachrichten") } class="selected">Inbox</a>
+		} else {
+			<a href={ templ.URL(worldPath + "/nachrichten") }>Inbox</a>
+		}
+		|
+		if tab == "1" {
+			<a href={ templ.URL(worldPath + "/nachrichten?t=1") } class="selected">Write</a>
+		} else {
+			<a href={ templ.URL(worldPath + "/nachrichten?t=1") }>Write</a>
+		}
+		|
+		if tab == "2" {
+			<a href={ templ.URL(worldPath + "/nachrichten?t=2") } class="selected">Sent</a>
+		} else {
+			<a href={ templ.URL(worldPath + "/nachrichten?t=2") }>Sent</a>
+		}
+	</div>
+}
+
+// Inbox renders Templates/Message/inbox.tpl: the received messages, ten a
+// page, "(new)" while unread, with the delete form (ft=m3, n1..n10).
+templ Inbox(worldPath string, l Listing) {
+	<form method="post" action={ templ.URL(worldPath + "/nachrichten") } name="msg">
+		<table cellpadding="1" cellspacing="1" id="overview">
+			<thead>
+				<tr>
+					<th colspan="2">Subject</th>
+					<th>Sender</th>
+					<th class="sent"><a href={ templ.URL(l.orderHref(worldPath, "")) }>Sent</a></th>
+				</tr>
+			</thead>
+			<tfoot>
+				<tr>
+					<th></th>
+					<th colspan="2" class="buttons">
+						<button name="delmsg" value="delete" id="btn_delete" class="trav_buttons">Delete</button>
+						<input name="ft" value="m3" type="hidden"/>
+					</th>
+					<th class="navi">
+						@navi(worldPath, "", l)
+					</th>
+				</tr>
+			</tfoot>
+			<tbody>
+				for i, m := range l.page() {
+					if m.System {
+						<tr class="sup">
+							@inboxRow(worldPath, i, m)
+						</tr>
+					} else {
+						<tr>
+							@inboxRow(worldPath, i, m)
+						</tr>
+					}
+				}
+				if len(l.Messages) == 0 {
+					<tr><td colspan="4" class="none">There are no messages available.</td></tr>
+				}
+			</tbody>
+		</table>
+	</form>
+}
+
+templ inboxRow(worldPath string, i int, m messages.Message) {
+	<td class="sel"><input class="check" type="checkbox" name={ name(i) } value={ m.MessageID.String() }/></td>
+	<td class="top">
+		<a href={ templ.URL(worldPath + "/nachrichten?id=" + m.MessageID.String()) }>{ m.Subject }</a>
+		if !m.Read {
+			(new)
+		}
+	</td>
+	<td class="send">
+		if m.System {
+			<u>{ m.SenderName }</u>
+		} else {
+			{ m.SenderName }
+		}
+	</td>
+	<td class="dat">{ tick(m.SentAtTick) }</td>
+}
+
+// Sent renders Templates/Message/sent.tpl: the sent messages, "(unread)"
+// until the recipient opened them, with the delete form (ft=m4).
+templ Sent(worldPath string, l Listing) {
+	<form method="post" action={ templ.URL(worldPath + "/nachrichten") } name="msg">
+		<input type="hidden" name="ft" value="m4"/>
+		<table cellpadding="1" cellspacing="1" id="overview">
+			<thead>
+				<tr>
+					<th></th>
+					<th>Subject</th>
+					<th>Recipient</th>
+					<th class="sent"><a href={ templ.URL(l.orderHref(worldPath, "2")) }>Sent</a></th>
+				</tr>
+			</thead>
+			<tfoot>
+				<tr>
+					<th></th>
+					<th colspan="2" class="buttons"><button value="delete" name="delmsg" id="btn_delete" class="trav_buttons">Delete</button></th>
+					<th class="navi">
+						@navi(worldPath, "2", l)
+					</th>
+				</tr>
+			</tfoot>
+			<tbody>
+				for i, m := range l.page() {
+					<tr>
+						<td class="sel"><input class="check" type="checkbox" name={ name(i) } value={ m.MessageID.String() }/></td>
+						<td class="top">
+							<a href={ templ.URL(worldPath + "/nachrichten?t=2a&id=" + m.MessageID.String()) }>{ m.Subject }</a>
+							if !m.Read {
+								(unread)
+							}
+						</td>
+						<td class="send">{ m.RecipientName }</td>
+						<td class="dat">{ tick(m.SentAtTick) }</td>
+					</tr>
+				}
+				if len(l.Messages) == 0 {
+					<tr><td colspan="4" class="none">There are no sent messages available.</td></tr>
+				}
+			</tbody>
+		</table>
+	</form>
+}
+
+// navi is the pager in the table foot: « and » as links when there is a
+// page that way.
+templ navi(worldPath string, tab string, l Listing) {
+	if l.prev() >= 0 {
+		<a href={ templ.URL(l.listHref(worldPath, tab, l.prev())) }>&laquo;</a>
+	} else {
+		&laquo;
+	}
+	if l.next() >= 0 {
+		<a href={ templ.URL(l.listHref(worldPath, tab, l.next())) }>&raquo;</a>
+	} else {
+		&raquo;
+	}
+}
+
+// Read renders Templates/Message/read.tpl: one message with its sender,
+// subject and time, and the Answer button (ft=m1) for a received one.
+templ Read(worldPath string, m messages.Message, received bool) {
+	<form method="post" action={ templ.URL(worldPath + "/nachrichten") }>
+		<div id="read_head" class="msg_head"></div>
+		<div id="read_content" class="msg_content">
+			<img src="/assets/img/x.gif" id="label" class="read" alt=""/>
+			<div id="heading">
+				if received {
+					<div>{ m.SenderName }</div>
+				} else {
+					<div>{ m.RecipientName }</div>
+				}
+				<div>{ m.Subject }</div>
+			</div>
+			<div id="time">
+				<div>{ tick(m.SentAtTick) }</div>
+				<div></div>
+			</div>
+			<div class="clear"></div>
+			<div class="line"></div>
+			<div class="message">
+				for i, line := range lines(m.Body) {
+					if i > 0 {
+						<br/>
+					}
+					if m.System {
+						// The server wrote the IGM's HTML (welcome.go); read.tpl:41
+						// showed every body through nl2br.
+						@templ.Raw(line)
+					} else {
+						{ line }
+					}
+				}
+			</div>
+			<input type="hidden" name="id" value={ m.MessageID.String() }/>
+			<input type="hidden" name="ft" value="m1"/>
+			<input type="hidden" name="t" value="1"/>
+			if received && !m.System {
+				<p class="btn">
+					<button value="" name="s1" id="btn_reply" class="trav_buttons">Answer</button>
+				</p>
+			}
+		</div>
+		<div id="read_foot" class="msg_foot"></div>
+	</form>
+}
+
+// Write renders Templates/Message/write.tpl: recipient, subject and body
+// with the Send button (ft=m2); without the BBCode toolbar and the address
+// book.
+templ Write(worldPath string, f WriteForm) {
+	<div id="write_head" class="msg_head"></div>
+	<div id="write_content" class="msg_content">
+		<form method="post" action={ templ.URL(worldPath + "/nachrichten") } accept-charset="UTF-8" name="msg">
+			<img src="/assets/img/x.gif" id="label" class="send" alt=""/>
+			<div id="heading">
+				<input class="text" type="text" name="an" id="receiver" value={ f.Recipient } maxlength="20" tabindex="1"/>
+				<br/>
+				<input class="text" type="text" name="be" id="subject" value={ f.Subject } maxlength="35" tabindex="2"/>
+			</div>
+			<div class="clear"></div>
+			<div class="line"></div>
+			if f.Error != "" {
+				<p class="error"><span class="none">{ f.Error }</span></p>
+			}
+			if f.Circular {
+				<p class="none">Recipient { CircularRecipient }: a circular to every member of your alliance.</p>
+			}
+			<textarea id="message" name="message" tabindex="3" class="textarea write message">{ f.Body }</textarea>
+			<p class="btn">
+				<input type="hidden" name="ft" value="m2"/>
+				<button name="delmsg" value="" id="btn_save" class="trav_buttons" onclick="this.disabled=true;this.form.submit();" tabindex="4">Send</button>
+			</p>
+		</form>
+	</div>
+}

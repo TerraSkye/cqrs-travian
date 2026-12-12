@@ -1,0 +1,89 @@
+package messages
+
+import (
+	"cqrs-travian/engine/slices/messages"
+	"cqrs-travian/engine/slices/messages/ui"
+	"cqrs-travian/engine/slices/village_overview"
+	villageui "cqrs-travian/engine/slices/village_overview/ui"
+	"cqrs-travian/screens/layout"
+
+	"github.com/google/uuid"
+)
+
+type pageData struct {
+	WorldID  string
+	Username string
+	Village  *village_overview.Village
+	PlayerID uuid.UUID
+
+	Tab     string // "" inbox, "1" write, "2" sent, "2a" a sent message
+	Offset  int
+	Asc     bool
+	Box     *messages.ReadModel
+	Message *messages.Message // the one being read
+	Write   ui.WriteForm
+}
+
+func (d pageData) listing(list []messages.Message) ui.Listing {
+	return ui.Listing{Messages: list, Offset: d.Offset, Asc: d.Asc}
+}
+
+func (d pageData) menuTab() string {
+	if d.Tab == "2a" {
+		return "2"
+	}
+	return d.Tab
+}
+
+templ page(d pageData) {
+	{{ worldPath := "/" + d.WorldID }}
+	<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+	<html>
+		<head>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<title>Travian - Messages</title>
+			<link rel="shortcut icon" href="/assets/favicon.ico"/>
+			<meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+			<link href="/assets/gpack/travian_default/lang/en/compact.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/lang/en/lang.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/travian.css" rel="stylesheet" type="text/css"/>
+			<script src="/assets/mt-full.js" type="text/javascript"></script>
+			<script src="/assets/new.js" type="text/javascript"></script>
+			<script src="/assets/unx.js" type="text/javascript"></script>
+			<script type="text/javascript">
+				window.addEvent('domready', start);
+			</script>
+		</head>
+		<body class="v35 ie ie8">
+			<div class="wrapper">
+				<div id="dynamic_header"></div>
+				@layout.TopNav(worldPath)
+				<div id="mid">
+					@layout.SideNavi(d.Username)
+					<div id="content" class="messages">
+						<h1>Messages</h1>
+						@ui.Menu(worldPath, d.menuTab())
+						switch {
+							case d.Message != nil:
+								@ui.Read(worldPath, *d.Message, d.Message.RecipientID == d.PlayerID && d.Tab != "2a")
+							case d.Tab == "1":
+								@ui.Write(worldPath, d.Write)
+							case d.Tab == "2" && d.Box != nil:
+								@ui.Sent(worldPath, d.listing(d.Box.Sent))
+							case d.Box != nil:
+								@ui.Inbox(worldPath, d.listing(d.Box.Inbox))
+							default:
+								<p><span class="none">There are no messages available.</span></p>
+						}
+					</div>
+					<div class="clear"></div>
+				</div>
+				@layout.Footer()
+				if d.Village != nil {
+					@villageui.ResourceBar(d.Village)
+				}
+				@layout.ServerTime()
+			</div>
+		</body>
+	</html>
+}

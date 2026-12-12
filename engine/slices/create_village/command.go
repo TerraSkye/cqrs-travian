@@ -17,14 +17,15 @@ var _ cqrs.Command = (*Command)(nil)
 // Command creates a village in its own stream: a player's capital, once
 // join_world has reserved its tile.
 type Command struct {
-	WorldID    uuid.UUID
-	PlayerID   uuid.UUID
-	VillageID  uuid.UUID
-	Name       string
-	Coordinate world.Coordinate
-	Tribe      support.Tribe
-	IsCapital  bool
-	Speed      int // the world's speed multiplier; 0 means 1x
+	WorldID     uuid.UUID
+	PlayerID    uuid.UUID
+	VillageID   uuid.UUID
+	Name        string
+	Coordinate  world.Coordinate
+	Tribe       support.Tribe
+	IsCapital   bool
+	Speed       int   // the world's speed multiplier; 0 means 1x
+	CurrentTick int64 // the world's tick: the village produces from here
 }
 
 func (c Command) CommandType() string { return "create_village.Command" }
@@ -63,6 +64,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 			IsCapital:           cmd.IsCapital,
 			ResourceFieldLayout: support.ResourceFieldLayout(3), // default 4-4-4-6
 			SpeedMultiplier:     max(cmd.Speed, 1),
+			Tick:                cmd.CurrentTick,
 		},
 		// Every village starts with a level 1 Main Building on slot 26, as
 		// addVillage gave it (f26t=15, f26=1).

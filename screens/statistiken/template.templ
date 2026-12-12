@@ -1,0 +1,121 @@
+package statistiken
+
+import (
+	"cqrs-travian/engine/slices/alliances"
+	"cqrs-travian/engine/slices/statistics"
+	statsui "cqrs-travian/engine/slices/statistics/ui"
+	"cqrs-travian/engine/slices/village_overview"
+	villageui "cqrs-travian/engine/slices/village_overview/ui"
+	"cqrs-travian/screens/layout"
+	"cqrs-travian/world"
+)
+
+type pageData struct {
+	WorldID  string
+	Username string
+	Village  *village_overview.Village
+	Tab      string
+	Page     *statistics.PageReadModel
+	Top10    *statistics.Top10ReadModel
+	Villages *statistics.VillagePageReadModel
+	General  *statistics.GeneralReadModel
+	Alliances []alliances.Summary
+	TileID   func(world.Coordinate) int
+}
+
+// titleTab is the bracketed part of the page title (statistiken.php:34-63).
+func titleTab(tab string) string {
+	switch tab {
+	case statsui.TabAlliances, statsui.TabAllyAtt, statsui.TabAllyDef, statsui.TabAllyTop10:
+		return "Alliances"
+	case statsui.TabVillages:
+		return "Villages"
+	case statsui.TabHeroes:
+		return "Heroes"
+	case statsui.TabGeneral:
+		return "General"
+	case statsui.TabWW:
+		return "WW"
+	}
+	return "Players"
+}
+
+func isPlayerTab(tab string) bool {
+	switch tab {
+	case statsui.TabPlayers, statsui.TabRomans, statsui.TabTeutons, statsui.TabGauls, statsui.TabAttackers, statsui.TabDefenders, statsui.TabTop10:
+		return true
+	}
+	return false
+}
+
+func isAllianceTab(tab string) bool {
+	switch tab {
+	case statsui.TabAlliances, statsui.TabAllyAtt, statsui.TabAllyDef, statsui.TabAllyTop10:
+		return true
+	}
+	return false
+}
+
+templ page(d pageData) {
+	{{ worldPath := "/" + d.WorldID }}
+	<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+	<html>
+		<head>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<title>Travian &raquo; &raquo; &raquo; Statistics ({ titleTab(d.Tab) })</title>
+			<link rel="shortcut icon" href="/assets/favicon.ico"/>
+			<meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+			<link href="/assets/gpack/travian_default/lang/en/compact.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/lang/en/lang.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/travian.css" rel="stylesheet" type="text/css"/>
+			<script src="/assets/mt-full.js" type="text/javascript"></script>
+			<script src="/assets/new.js" type="text/javascript"></script>
+			<script src="/assets/unx.js" type="text/javascript"></script>
+			<script type="text/javascript">
+				window.addEvent('domready', start);
+			</script>
+		</head>
+		<body class="v35 ie ie8">
+			<div class="wrapper">
+				<div id="dynamic_header"></div>
+				@layout.TopNav(worldPath)
+				<div id="mid">
+					@layout.SideNavi(d.Username)
+					<div id="content" class="statistics">
+						<h1>Statistics</h1>
+						<div id="textmenu">
+							<a href={ templ.URL(worldPath + "/statistiken") } class={ templ.KV("selected ", isPlayerTab(d.Tab)) }>Player</a>
+							| <a href={ templ.URL(worldPath + "/statistiken?id=4") } class={ templ.KV("selected ", isAllianceTab(d.Tab)) }>Alliances</a>
+							| <a href={ templ.URL(worldPath + "/statistiken?id=2") } class={ templ.KV("selected ", d.Tab == statsui.TabVillages) }>Villages</a>
+							| <a href={ templ.URL(worldPath + "/statistiken?id=8") } class={ templ.KV("selected ", d.Tab == statsui.TabHeroes) }>Heroes</a>
+							| <a href={ templ.URL(worldPath + "/statistiken?id=0") } class={ templ.KV("selected ", d.Tab == statsui.TabGeneral) }>General</a>
+							| <a href={ templ.URL(worldPath + "/statistiken?id=99") } class={ templ.KV("selected ", d.Tab == statsui.TabWW) }>WW</a>
+						</div>
+						switch {
+							case d.Page != nil:
+								@statsui.PlayerRanking(worldPath, d.Tab, d.Page)
+							case d.Top10 != nil:
+								@statsui.Top10(worldPath, d.Top10)
+							case d.Villages != nil:
+								@statsui.Villages(worldPath, d.Villages, d.TileID)
+							case d.General != nil:
+								@statsui.General(d.General)
+							case isAllianceTab(d.Tab):
+								@statsui.Alliances(worldPath, d.Tab, d.Alliances)
+							case d.Tab == statsui.TabHeroes:
+								@statsui.Heroes(worldPath)
+							case d.Tab == statsui.TabWW:
+								@statsui.WonderOfTheWorld()
+						}
+					</div>
+					<div class="clear"></div>
+				</div>
+				@layout.Footer()
+				if d.Village != nil {
+					@villageui.ResourceBar(d.Village)
+				}
+				@layout.ServerTime()
+			</div>
+		</body>
+	</html>
+}

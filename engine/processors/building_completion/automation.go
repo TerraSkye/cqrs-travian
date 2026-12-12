@@ -34,6 +34,7 @@ func (p *processor) execute(ctx context.Context, t infra.Todo[buildings_under_co
 		BuildingType: t.Item.BuildingType,
 		Slot:         t.Item.Slot,
 		NewLevel:     t.Item.NewLevel,
+		CurrentTick:  t.Item.CurrentTick,
 	})
 	return err
 }

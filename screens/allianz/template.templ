@@ -1,0 +1,89 @@
+package allianz
+
+import (
+	"cqrs-travian/engine/slices/alliances/ui"
+	villageui "cqrs-travian/engine/slices/village_overview/ui"
+	"cqrs-travian/screens/layout"
+)
+
+// page composes the alliance page as allianz.php did: the layout around
+// the slice's ui component for the tab or option asked for.
+templ page(d *pageData) {
+	{{ worldPath := "/" + d.WorldID }}
+	<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+	<html>
+		<head>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<title>Travian - { title(d) }</title>
+			<link rel="shortcut icon" href="/assets/favicon.ico"/>
+			<meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+			<link href="/assets/gpack/travian_default/lang/en/compact.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/lang/en/lang.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/travian.css" rel="stylesheet" type="text/css"/>
+			<script src="/assets/mt-full.js" type="text/javascript"></script>
+			<script src="/assets/new.js" type="text/javascript"></script>
+			<script src="/assets/unx.js" type="text/javascript"></script>
+			<script type="text/javascript">
+				window.addEvent('domready', start);
+			</script>
+		</head>
+		<body class="v35 ie ie8">
+			<div class="wrapper">
+				<div id="dynamic_header"></div>
+				@layout.TopNav(worldPath)
+				<div id="mid">
+					@layout.SideNavi(d.Username)
+					<div id="content" class="alliance">
+						@body(worldPath, d)
+					</div>
+					<div class="clear"></div>
+				</div>
+				@layout.Footer()
+				if d.Village != nil {
+					@villageui.ResourceBar(d.Village)
+				}
+				@layout.ServerTime()
+			</div>
+		</body>
+	</html>
+}
+
+templ body(worldPath string, d *pageData) {
+	switch {
+		case d.Village == nil:
+			<h1>Alliance</h1>
+			<p><span class="none">No village.</span></p>
+		case d.Alliance == nil:
+			<div id="build" class="gid18">
+				<h1>Embassy <span class="level">Level { itoa(d.EmbassyLevel) }</span></h1>
+				<p class="build_desc">The embassy is a place for diplomats. The higher its level the more options the king gains.</p>
+				@ui.Embassy(worldPath, d.EmbassyLevel, nil, d.Invitations, d.Values, d.Errs)
+			</div>
+		case d.Foreign:
+			@ui.Overview(worldPath, d.Alliance, false)
+		case d.Option == ui.OptionAssign && d.Member != nil:
+			@ui.ChangePosition(worldPath, d.Alliance, *d.Member, d.Msg)
+		case d.Option == ui.OptionAssign:
+			@ui.AssignPosition(worldPath, d.Alliance, d.PlayerID)
+		case d.Option == ui.OptionKick:
+			@ui.Kick(worldPath, d.Alliance, d.PlayerID, d.Msg)
+		case d.Option == ui.OptionDescription:
+			@ui.Description(worldPath, d.Alliance, d.Msg)
+		case d.Option == ui.OptionInvite:
+			@ui.Invite(worldPath, d.Alliance, d.Msg)
+		case d.Option == ui.OptionDiplomacy:
+			@ui.Diplomacy(worldPath, d.Alliance, d.Msg)
+		case d.Option == ui.OptionQuit:
+			@ui.Quit(worldPath, d.Alliance, d.PlayerID, d.Msg)
+		case d.Option == ui.OptionChangeName:
+			@ui.ChangeName(worldPath, d.Alliance, d.Msg)
+		case d.Tab == ui.TabOptions:
+			@ui.Options(worldPath, d.Alliance, d.Me.Permissions, d.Msg)
+		case d.Tab == ui.TabAttacks:
+			@ui.Attacks(worldPath, d.Alliance, d.Attacks, d.Filter)
+		case d.Tab == ui.TabNews:
+			@ui.News(worldPath, d.Alliance)
+		default:
+			@ui.Overview(worldPath, d.Alliance, true)
+	}
+}

@@ -56,6 +56,12 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 	switch event := envelope.Event.(type) {
 	case *events.VillageCreated:
 		s.villageExists = true
+	case *events.VillageConquered:
+		// Conquest resets the smithies and cancels their work.
+		s.activeWeapon = activeUpgrade{}
+		s.activeArmor = activeUpgrade{}
+		s.weaponLevel = make(map[support.TroopType]int)
+		s.armorLevel = make(map[support.TroopType]int)
 	case *events.TroopUpgradeStarted:
 		if event.UpgradeType == support.WeaponUpgrade {
 			s.activeWeapon = activeUpgrade{troopType: event.TroopType, present: true}

@@ -1,0 +1,647 @@
+package ui
+
+import (
+	"cqrs-travian/engine/slices/alliances"
+	"cqrs-travian/engine/support"
+
+	"github.com/google/uuid"
+)
+
+// Title is the h1 every alliance page starts with ("TAG - Name",
+// overview.tpl:26).
+templ Title(a *alliances.Alliance) {
+	<h1>{ a.Tag } - { a.Name }</h1>
+}
+
+// Menu is the alli_menu.tpl text menu of the own alliance: Overview,
+// Attacks, News and Options (Forum and Chat are not ported).
+templ Menu(worldPath string, tab string) {
+	<div id="textmenu">
+		<a href={ templ.URL(worldPath + "/allianz") } class={ templ.KV("selected", tab == TabOverview || tab == "") }>Overview</a>
+		| <a href={ templ.URL(worldPath + "/allianz?s=3") } class={ templ.KV("selected", tab == TabAttacks) }>Attacks</a>
+		| <a href={ templ.URL(worldPath + "/allianz?s=4") } class={ templ.KV("selected", tab == TabNews) }>News</a>
+		| <a href={ templ.URL(worldPath + "/allianz?s=5") } class={ templ.KV("selected", tab == TabOptions) }>Options</a>
+	</div>
+}
+
+// Overview is overview.tpl: the profile table (details, positions,
+// notice, description) and the member table. own says the viewer belongs
+// to the alliance, which adds the menu and the online column.
+templ Overview(worldPath string, a *alliances.Alliance, own bool) {
+	@Title(a)
+	if own {
+		@Menu(worldPath, TabOverview)
+	}
+	<table cellpadding="1" cellspacing="1" id="profile">
+		<thead>
+			<tr><th colspan="2">Alliance</th></tr>
+			<tr><td>Details</td><td>Description</td></tr>
+		</thead>
+		<tbody>
+			<tr><td class="empty"></td><td class="empty"></td></tr>
+			<tr>
+				<td class="details">
+					<table cellpadding="0" cellspacing="0">
+						<tr><th>Tag</th><td>{ a.Tag }</td></tr>
+						<tr><th>Name</th><td>{ a.Name }</td></tr>
+						<tr><td colspan="2" class="empty"></td></tr>
+						<tr><th>Rank</th><td>{ itoa(a.Rank) }.</td></tr>
+						<tr><th>Points</th><td>{ itoa(a.Points) }</td></tr>
+						<tr><th>Members</th><td>{ itoa(len(a.Members)) }</td></tr>
+						<tr><td colspan="2" class="empty"></td></tr>
+						for _, m := range titled(a) {
+							<tr><th>{ m.Title }</th><td>{ playerLabel(m) }</td></tr>
+						}
+						<tr><td colspan="2" class="emmty"></td></tr>
+						<tr>
+							<td class="desc2" colspan="2">
+								<div class="desc2div">
+									for i, line := range lines(a.Notice) {
+										if i > 0 {
+											<br/>
+										}
+										{ line }
+									}
+								</div>
+							</td>
+						</tr>
+					</table>
+				</td>
+				<td class="desc1">
+					<div class="desc1div">
+						for i, line := range lines(a.Description) {
+							if i > 0 {
+								<br/>
+							}
+							{ line }
+						}
+					</div>
+				</td>
+			</tr>
+		</tbody>
+	</table>
+	<table cellpadding="1" cellspacing="1" id="member">
+		<thead>
+			<tr>
+				<th>&nbsp;</th>
+				<th>Player</th>
+				<th>Population</th>
+				<th>Villages</th>
+				if own {
+					<th>&nbsp;</th>
+				}
+			</tr>
+		</thead>
+		<tbody>
+			for i, m := range a.Members {
+				<tr>
+					<td class="ra">{ itoa(i + 1) }.</td>
+					<td class="pla">{ playerLabel(m) }</td>
+					<td class="hab">{ itoa(m.Population) }</td>
+					<td class="vil">{ itoa(m.Villages) }</td>
+					if own {
+						<td class="on"><img class="online5" src="/assets/img/x.gif" title="inactive" alt="inactive"/></td>
+					}
+				</tr>
+			}
+		</tbody>
+	</table>
+}
+
+// Options is option.tpl: the radio list of what the player's
+// permissions allow, posted with s=5 and o=<option>.
+templ Options(worldPath string, a *alliances.Alliance, perms support.AlliancePermissions, msg string) {
+	@Title(a)
+	@Menu(worldPath, TabOptions)
+	<p class="error">{ msg }</p>
+	<form method="post" action={ templ.URL(worldPath + "/allianz") }>
+		<input type="hidden" name="s" value="5"/>
+		<table cellpadding="1" cellspacing="1" id="options" class="small_option">
+			<thead>
+				<tr><th colspan="2">Options</th></tr>
+			</thead>
+			<tbody>
+				for _, row := range optionRows(perms) {
+					<tr>
+						<td class="sel"><input class="radio" type="radio" name="o" value={ row.Value }/></td>
+						<td class="val">{ row.Label }</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+		<p><button value="ok" name="s1" id="btn_ok" class="trav_buttons" onclick="this.disabled=true;this.form.submit();">Ok</button></p>
+	</form>
+}
+
+// AssignPosition is assignpos.tpl: pick the member whose position to
+// change (everyone but the player and the leader).
+templ AssignPosition(worldPath string, a *alliances.Alliance, me uuid.UUID) {
+	@Title(a)
+	@Menu(worldPath, TabOptions)
+	<form method="post" action={ templ.URL(worldPath + "/allianz") }>
+		<table cellpadding="1" cellspacing="1" id="position" class="small_option">
+			<thead>
+				<tr><th colspan="2">Assign to position</th></tr>
+			</thead>
+			<tbody>
+				<tr><th colspan="2">Here you can grant the players from your alliance rights &amp; positions.</th></tr>
+				<tr>
+					<th>Name</th>
+					<td>
+						<select name="a_user" class="name dropdown">
+							for _, m := range a.Members {
+								if m.PlayerID != me && !m.IsLeader {
+									<option value={ m.PlayerID.String() }>{ m.Username }</option>
+								}
+							}
+						</select>
+					</td>
+				</tr>
+			</tbody>
+		</table>
+		<p>
+			<input type="hidden" name="o" value="1"/>
+			<input type="hidden" name="s" value="5"/>
+			<button value="ok" name="s1" id="btn_ok" class="trav_buttons">OK</button>
+		</p>
+	</form>
+}
+
+// ChangePosition is changepos.tpl: the member's title and the rights
+// checkboxes e1..e7.
+templ ChangePosition(worldPath string, a *alliances.Alliance, m alliances.Member, msg string) {
+	@Title(a)
+	@Menu(worldPath, TabOptions)
+	<form method="post" action={ templ.URL(worldPath + "/allianz") }>
+		<table cellpadding="1" cellspacing="1" id="position" class="small_option">
+			<thead>
+				<tr><th colspan="2">Assign to position</th></tr>
+			</thead>
+			<tbody>
+				<tr><th>Name:</th><td>{ m.Username }</td></tr>
+				<tr><th>Position:</th><td><input class="name text" type="text" name="a_titel" value={ m.Title } maxlength="50"/></td></tr>
+			</tbody>
+		</table>
+		<table cellpadding="1" cellspacing="1" id="rights" class="small_option">
+			<thead>
+				<tr><th colspan="2">Assign rights</th></tr>
+			</thead>
+			<tbody>
+				for _, row := range permissionRows() {
+					<tr>
+						<td class="sel"><input class="check" type="checkbox" name={ row.Name } value="1" checked?={ m.Permissions.Has(row.Bit) }/></td>
+						<td>{ row.Label }</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+		<p>
+			<input type="hidden" name="a" value="1"/>
+			<input type="hidden" name="o" value="1"/>
+			<input type="hidden" name="s" value="5"/>
+			<input type="hidden" name="a_user" value={ m.PlayerID.String() }/>
+			<input type="image" value="ok" name="s1" id="btn_ok" class="dynamic_img" src="/assets/img/x.gif" alt="OK"/>
+		</p>
+	</form>
+	<p class="error">{ msg }</p>
+}
+
+// Kick is kick.tpl: pick the member to expel.
+templ Kick(worldPath string, a *alliances.Alliance, me uuid.UUID, msg string) {
+	@Title(a)
+	@Menu(worldPath, TabOptions)
+	<form method="post" action={ templ.URL(worldPath + "/allianz") }>
+		<table cellpadding="1" cellspacing="1" id="position" class="small_option">
+			<thead>
+				<tr><th colspan="2">Kick Player:</th></tr>
+			</thead>
+			<tbody>
+				<tr><th colspan="2">Here you can kick the players from your alliance.</th></tr>
+				<tr>
+					<th>Name</th>
+					<td>
+						<select name="a_user" class="name dropdown">
+							for _, m := range a.Members {
+								if m.PlayerID != me {
+									<option value={ m.PlayerID.String() }>{ m.Username }</option>
+								}
+							}
+						</select>
+					</td>
+				</tr>
+			</tbody>
+		</table>
+		<p>
+			<input type="hidden" name="o" value="2"/>
+			<input type="hidden" name="s" value="5"/>
+			<input type="hidden" name="a" value="2"/>
+			<button value="ok" name="s1" id="btn_ok" class="trav_buttons">Ok</button>
+		</p>
+	</form>
+	<p class="error">{ msg }</p>
+}
+
+// Description is allidesc.tpl: the details beside the editable
+// description (be1) and notice (be2).
+templ Description(worldPath string, a *alliances.Alliance, msg string) {
+	@Title(a)
+	@Menu(worldPath, TabOptions)
+	<form method="post" action={ templ.URL(worldPath + "/allianz") }>
+		<input type="hidden" name="a" value="3"/>
+		<input type="hidden" name="o" value="3"/>
+		<input type="hidden" name="s" value="5"/>
+		<table cellpadding="1" cellspacing="1" id="edit">
+			<thead>
+				<tr><th colspan="3">Alliance</th></tr>
+				<tr><td colspan="2">Details</td><td>Description</td></tr>
+			</thead>
+			<tbody>
+				<tr><td colspan="2"></td><td class="empty"></td></tr>
+				<tr>
+					<th>Tag</th>
+					<td class="s7">{ a.Tag }</td>
+					<td rowspan="8" class="desc1"><textarea tabindex="1" name="be1">{ a.Description }</textarea></td>
+				</tr>
+				<tr><th>Name</th><td>{ a.Name }</td></tr>
+				<tr><td colspan="2" class="empty"></td></tr>
+				<tr><th>Rank</th><td>{ itoa(a.Rank) }.</td></tr>
+				<tr><th>Points</th><td>{ itoa(a.Points) }</td></tr>
+				<tr><th>Members</th><td>{ itoa(len(a.Members)) }</td></tr>
+				<tr><td colspan="2" class="empty"></td></tr>
+				<tr><td colspan="2" class="desc2"><textarea tabindex="2" name="be2">{ a.Notice }</textarea></td></tr>
+			</tbody>
+		</table>
+		<p class="btn"><input tabindex="3" type="image" value="" name="s1" id="btn_save" class="dynamic_img" src="/assets/img/x.gif" alt="save"/></p>
+	</form>
+	<p class="error">{ msg }</p>
+}
+
+// Invite is invite.tpl: the name form and the pending invitations with
+// their delete links (GET ?o=4&s=5&d=<invitation>).
+templ Invite(worldPath string, a *alliances.Alliance, msg string) {
+	@Title(a)
+	@Menu(worldPath, TabOptions)
+	<form method="post" action={ templ.URL(worldPath + "/allianz") }>
+		<input type="hidden" name="s" value="5"/>
+		<input type="hidden" name="o" value="4"/>
+		<input type="hidden" name="a" value="4"/>
+		<table cellpadding="1" cellspacing="1" id="invite" class="small_option">
+			<thead>
+				<tr><th colspan="2">Invite a player into the alliance</th></tr>
+			</thead>
+			<tbody>
+				<tr>
+					<th>Name</th>
+					<td><input class="name text" type="text" name="a_name" maxlength="30"/><span class="error"></span></td>
+				</tr>
+			</tbody>
+		</table>
+		<p><button value="ok" name="s1" id="btn_ok" class="trav_buttons" onclick="this.disabled=true;this.form.submit();">Ok</button></p>
+	</form>
+	<p class="error">{ msg }</p>
+	<br/>
+	<table cellpadding="1" cellspacing="1" id="invitations" class="small_option">
+		<thead>
+			<tr><th colspan="2">Invitations:</th></tr>
+		</thead>
+		<tbody>
+			if len(a.Invitations) == 0 {
+				<tr><td class="none" colspan="2">none</td></tr>
+			} else {
+				for _, inv := range a.Invitations {
+					<tr>
+						<td class="abo"><a href={ templ.URL(worldPath + "/allianz?o=4&s=5&d=" + inv.InvitationID.String()) }><img src="/assets/gpack/travian_default/img/a/del.gif" width="12" height="12" alt="Del"/></a></td>
+						<td>{ inv.InviteeName }</td>
+					</tr>
+				}
+			}
+		</tbody>
+	</table>
+}
+
+// Diplomacy is chgdiplo.tpl: the offer form, the hint, and the own,
+// foreign and existing relationship tables with their cancel / accept
+// forms (o=101..104).
+templ Diplomacy(worldPath string, a *alliances.Alliance, msg string) {
+	@Title(a)
+	@Menu(worldPath, TabOptions)
+	<form method="post" action={ templ.URL(worldPath + "/allianz") }>
+		<input type="hidden" name="a" value="6"/> <input type="hidden" name="o" value="6"/> <input type="hidden" name="s" value="5"/>
+		<table cellpadding="1" cellspacing="1" id="diplomacy" class="dipl">
+			<thead>
+				<tr><th colspan="2">Alliance diplomacy</th></tr>
+			</thead>
+			<tbody>
+				<tr><th>Alliance</th><td><input class="ally text" type="text" name="a_name" maxlength="15"/></td></tr>
+				<tr><td colspan="2" class="empty"></td></tr>
+				<tr><td colspan="2"><label><input class="radio" type="radio" name="dipl" value="1"/> offer a confederation</label></td></tr>
+				<tr><td colspan="2"><label><input class="radio" type="radio" name="dipl" value="2"/> offer non-aggression pact</label></td></tr>
+				<tr><td colspan="2"><label><input class="radio" type="radio" name="dipl" value="3"/> declare war</label></td></tr>
+			</tbody>
+		</table>
+		<table cellpadding="1" cellspacing="1" id="hint" class="infos">
+			<thead>
+				<tr><th colspan="2">Hint</th></tr>
+			</thead>
+			<tbody>
+				<tr><td colspan="2">It's part of diplomatic etiquette to talk to another alliance and negotiate before sending an offer for a non-aggression pact or a confederation.</td></tr>
+			</tbody>
+		</table>
+		<div id="box">
+			<p><input type="image" value="ok" name="s1" id="btn_ok" class="dynamic_img" src="/assets/img/x.gif" alt="OK"/></p>
+			<p class="error">{ msg }</p>
+		</div>
+	</form>
+	<div class="clear"></div>
+	<table cellpadding="1" cellspacing="1" id="own" class="dipl">
+		<thead>
+			<tr><th colspan="3">Own offers</th></tr>
+		</thead>
+		<tbody>
+			if own := a.OwnOffers(); len(own) == 0 {
+				<tr><td colspan="3" class="none">none</td></tr>
+			} else {
+				for _, r := range own {
+					<tr>
+						<td width="18">
+							<form method="post" action={ templ.URL(worldPath + "/allianz") }>
+								<input type="hidden" name="o" value="101"/>
+								<input type="hidden" name="id" value={ r.DiplomacyID.String() }/>
+								<input type="image" class="cancel" src="/assets/img/x.gif" title="Cancel"/>
+							</form>
+						</td>
+						<td><a href={ templ.URL(allianceURL(worldPath, r.TargetID)) }><center>{ r.TargetTag }</center></a></td>
+						<td width="80"><center>{ support.DiplomacyLabel(r.Type) }</center></td>
+					</tr>
+				}
+			}
+		</tbody>
+	</table>
+	<table cellpadding="1" cellspacing="1" id="tip" class="infos">
+		<thead>
+			<tr><th colspan="2">Tip</th></tr>
+		</thead>
+		<tbody>
+			<tr><td colspan="2">If you want to see connections in the alliance description automatically, type <span class="e">[diplomatie]</span> into the description, <span class="e">[ally]</span>, <span class="e">[nap]</span> and <span class="e">[war]</span> are also possible.</td></tr>
+		</tbody>
+	</table>
+	<table cellpadding="1" cellspacing="1" id="foreign" class="dipl">
+		<thead>
+			<tr><th colspan="4">Foreign offers</th></tr>
+		</thead>
+		<tbody>
+			if foreign := a.ForeignOffers(); len(foreign) == 0 {
+				<tr><td colspan="3" class="none">none</td></tr>
+			} else {
+				for _, r := range foreign {
+					<tr>
+						<td width="18">
+							<form method="post" action={ templ.URL(worldPath + "/allianz") }>
+								<input type="hidden" name="o" value="102"/>
+								<input type="hidden" name="id" value={ r.DiplomacyID.String() }/>
+								<input type="image" class="cancel" src="/assets/img/x.gif" title="Cancel"/>
+							</form>
+						</td>
+						<td width="18">
+							<form method="post" action={ templ.URL(worldPath + "/allianz") }>
+								<input type="hidden" name="o" value="103"/>
+								<input type="hidden" name="id" value={ r.DiplomacyID.String() }/>
+								<input type="image" class="accept" src="/assets/img/x.gif" title="Accept"/>
+							</form>
+						</td>
+						<td><a href={ templ.URL(allianceURL(worldPath, r.ProposerID)) }><center>{ r.ProposerTag }</center></a></td>
+						<td width="80"><center>{ support.DiplomacyLabel(r.Type) }</center></td>
+					</tr>
+				}
+			}
+		</tbody>
+	</table>
+	<table cellpadding="1" cellspacing="1" id="existing" class="dipl">
+		<thead>
+			<tr><th colspan="3">Existing relationships</th></tr>
+		</thead>
+		<tbody>
+			if existing := a.Existing(); len(existing) == 0 {
+				<tr><td colspan="3" class="none">none</td></tr>
+			} else {
+				for _, r := range existing {
+					<tr>
+						<td width="18">
+							<form method="post" action={ templ.URL(worldPath + "/allianz") }>
+								<input type="hidden" name="o" value="104"/>
+								<input type="hidden" name="id" value={ r.DiplomacyID.String() }/>
+								<input type="image" class="cancel" src="/assets/img/x.gif" title="Cancel"/>
+							</form>
+						</td>
+						<td><a href={ templ.URL(allianceURL(worldPath, r.OtherID(a.AllianceID))) }><center>{ r.OtherTag(a.AllianceID) }</center></a></td>
+						<td width="80"><center>{ support.DiplomacyLabel(r.Type) }</center></td>
+					</tr>
+				}
+			}
+		</tbody>
+	</table>
+}
+
+// Quit is quitalli.tpl: a founder with other members picks a
+// replacement among the members whose Embassy allows it; everyone
+// re-enters the password (kept on the form, not checked).
+templ Quit(worldPath string, a *alliances.Alliance, me uuid.UUID, msg string) {
+	{{ founder := a.LeaderID == me && len(a.Members) > 1 }}
+	{{ candidates := a.LeaderCandidates(me) }}
+	@Title(a)
+	@Menu(worldPath, TabOptions)
+	<form method="post" action={ templ.URL(worldPath + "/allianz") }>
+		<input type="hidden" name="a" value="11"/>
+		<input type="hidden" name="o" value="11"/>
+		<input type="hidden" name="s" value="5"/>
+		<table cellpadding="1" cellspacing="1" id="quit" class="small_option">
+			<thead>
+				<tr><th colspan="2">Quit alliance</th></tr>
+			</thead>
+			<tbody>
+				if founder {
+					<tr><td colspan="2" class="info">Because you are the alliance founder, you need to select a replacement founder before you leave.</td></tr>
+					<tr>
+						<th>new&nbsp;founder:</th>
+						<td>
+							<select name="new_founder" class="name dropdown">
+								if len(candidates) == 0 {
+									<option value="-1">no candidates!</option>
+								}
+								for _, m := range candidates {
+									<option value={ m.PlayerID.String() }>{ m.Username }</option>
+								}
+							</select>
+						</td>
+					</tr>
+				}
+				<tr><td colspan="2" class="info"><br/>In order to quit the alliance you have to enter your password again for safety reasons.</td></tr>
+				<tr>
+					<th>password:</th>
+					<td><input class="pass text" type="password" name="pw" maxlength="20"/><span class="error3"></span></td>
+				</tr>
+			</tbody>
+		</table>
+		if founder && len(candidates) == 0 {
+			<span style="color: red">
+				<br/>
+				Unfortunately, there are no members of the alliance with Embassy at level { itoa(support.MinEmbassyLevelForLeader(len(a.Members))) } or more. In this case, you will not be able to reassign the founder role. You can still <a href={ templ.URL(worldPath + "/allianz?s=5") }>kick all members</a> and quit the alliance afterwards, if you wish.
+			</span>
+		}
+		<p><input type="image" value="ok" name="s1" id="btn_ok" class="dynamic_img" src="/assets/img/x.gif" alt="OK"/></p>
+	</form>
+	<p class="error">{ msg }</p>
+}
+
+// ChangeName is changename.tpl.
+templ ChangeName(worldPath string, a *alliances.Alliance, msg string) {
+	@Title(a)
+	@Menu(worldPath, TabOptions)
+	<form method="post" action={ templ.URL(worldPath + "/allianz") }>
+		<input type="hidden" name="a" value="100"/>
+		<input type="hidden" name="o" value="100"/>
+		<input type="hidden" name="s" value="5"/>
+		<table cellpadding="1" cellspacing="1" id="name" class="small_option">
+			<thead>
+				<tr><th colspan="2">Change name</th></tr>
+			</thead>
+			<tbody>
+				<tr><th>Tag</th><td><input class="tag text" name="ally1" value={ a.Tag } maxlength="15"/><span class="error2"></span></td></tr>
+				<tr><th>Name</th><td><input class="name text" name="ally2" value={ a.Name } maxlength="50"/><span class="error2"></span></td></tr>
+			</tbody>
+		</table>
+		<p><button value="ok" name="s1" id="btn_ok" class="trav_buttons">Ok</button></p>
+	</form>
+	<p class="error">{ msg }</p>
+}
+
+// News is news.tpl: the alliance's events, newest first.
+templ News(worldPath string, a *alliances.Alliance) {
+	@Title(a)
+	@Menu(worldPath, TabNews)
+	<table cellpadding="1" cellspacing="1" id="events">
+		<thead>
+			<tr><th colspan="2">Alliance events</th></tr>
+			<tr><td>Event</td><td>Date</td></tr>
+		</thead>
+		<tbody>
+			for _, n := range a.News {
+				<tr>
+					<td class="event">{ n.Text }</td>
+					<td class="dat">tick { i64toa(n.Tick) }</td>
+				</tr>
+			}
+		</tbody>
+	</table>
+}
+
+// Attacks is attacks.tpl: the members' battles, attacks and defences
+// (the Defender / Attacker filter buttons keep their markup).
+templ Attacks(worldPath string, a *alliances.Alliance, rows []AttackRow, filter string) {
+	@Title(a)
+	@Menu(worldPath, TabAttacks)
+	<div class="clear"></div>
+	<h4 class="chartHeadline">Military events</h4>
+	<div id="submenu">
+		<a href={ templ.URL(worldPath + "/allianz?s=3&f=32") }><img src="/assets/img/x.gif" class={ templ.KV("active", filter == "32"), "btn_def" } alt="Defender" title="Defender"/></a>
+		<a href={ templ.URL(worldPath + "/allianz?s=3&f=31") }><img src="/assets/img/x.gif" class={ templ.KV("active", filter == "31"), "btn_off" } alt="Attacker" title="Attacker"/></a>
+	</div>
+	<table cellpadding="1" cellspacing="1" id="offs">
+		<thead>
+			<tr><td>Player</td><td>Alliance</td><td>Date</td></tr>
+		</thead>
+		<tbody>
+			if len(rows) == 0 {
+				<tr><td colspan="4" class="none">There are no reports available.</td></tr>
+			}
+			for _, r := range rows {
+				<tr>
+					<td class="sub">
+						if r.Defending {
+							<img src="/assets/img/x.gif" class="iReport iReport4" title={ r.Title }/>
+						} else {
+							<img src="/assets/img/x.gif" class="iReport iReport1" title={ r.Title }/>
+						}
+						<div><a href={ templ.URL(worldPath + "/berichte?id=" + r.ReportID.String()) }>{ r.Title }</a></div>
+					</td>
+					<td class="al">{ r.OtherAlliance }</td>
+					<td class="dat">tick { i64toa(r.Tick) }</td>
+				</tr>
+			}
+		</tbody>
+	</table>
+}
+
+// Embassy is the Embassy build page's body (Templates/Build/18.tpl,
+// 18_create.tpl): the found-alliance form from level 3 without an
+// alliance, the own alliance's info, or the join table with the
+// player's invitations from level 1. level is the village's Embassy
+// level; a is nil without an alliance. The build page composes it under
+// the building's heading.
+templ Embassy(worldPath string, level int, a *alliances.Alliance, invitations []alliances.PlayerInvitation, values Values, errs map[string]string) {
+	if level >= support.EmbassyLevelToFound && a == nil {
+		<table cellpadding="1" cellspacing="1" id="found">
+			<form method="post" action={ templ.URL(worldPath + "/allianz/found") }>
+				<input type="hidden" name="ft" value="ali1"/>
+				<thead>
+					<tr><th colspan="2">found alliance</th></tr>
+				</thead>
+				<tbody>
+					<tr>
+						<th>Tag</th>
+						<td class="tag">
+							<input class="text" name="ally1" value={ values.Get("ally1") } maxlength="15"/>
+							<span class="error">{ errs["ally1"] }</span>
+						</td>
+					</tr>
+					<tr>
+						<th>Name</th>
+						<td class="nam">
+							<input class="text" name="ally2" value={ values.Get("ally2") } maxlength="50"/>
+							<span class="error">{ errs["ally2"] }</span>
+						</td>
+					</tr>
+				</tbody>
+				<p><button value="ok" name="s1" id="btn_ok" class="trav_buttons">Ok</button></p>
+			</form>
+		</table>
+	}
+	if a != nil {
+		<table cellpadding="1" cellspacing="1" id="ally_info">
+			<thead>
+				<tr><th colspan="2">Alliance</th></tr>
+			</thead>
+			<tbody>
+				<tr><th>Tag</th><td>{ a.Tag }</td></tr>
+				<tr><th>Name</th><td>{ a.Name }</td></tr>
+				<tr><td class="empty" colspan="2"></td></tr>
+				<tr><td colspan="2"><a href={ templ.URL(worldPath + "/allianz") }>&nbsp;&raquo; to the alliance</a></td></tr>
+			</tbody>
+		</table>
+	} else if level >= support.EmbassyLevelToJoin {
+		<table cellpadding="1" cellspacing="1" id="join">
+			<thead>
+				<tr><th colspan="3">join alliance</th></tr>
+			</thead>
+			<tbody>
+				if len(invitations) == 0 {
+					<tr><td colspan="3" class="none">There are no invitations available.</td></tr>
+				}
+				for _, inv := range invitations {
+					<tr>
+						<td class="abo"><a href={ templ.URL(worldPath + "/allianz?a=2&d=" + inv.InvitationID.String()) }><img class="del" src="/assets/img/x.gif" alt="refuse" title="refuse"/></a></td>
+						<td class="nam"><a href={ templ.URL(allianceURL(worldPath, inv.AllianceID)) }>&nbsp;{ inv.Name }</a></td>
+						<td class="acc"><a href={ templ.URL(worldPath + "/allianz?a=3&d=" + inv.InvitationID.String()) }>&nbsp;accept</a></td>
+					</tr>
+				}
+			</tbody>
+		</table>
+		<p class="error">{ errs["ally4"] }</p>
+		if errs["ally_accept"] != "" {
+			<p class="error2" style="color: #DD0000">{ errs["ally_accept"] }</p>
+		}
+	}
+	if errs["ally3"] != "" {
+		<p class="error">{ errs["ally3"] }</p>
+	}
+}

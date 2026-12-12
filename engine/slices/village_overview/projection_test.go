@@ -3,13 +3,14 @@ package village_overview
 import (
 	"cqrs-travian/engine/events"
 	"cqrs-travian/engine/support"
+	"cqrs-travian/world"
 	"testing"
 
 	"github.com/google/uuid"
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-func apply(t *testing.T, evs ...cqrs.Event) {
+func project(t *testing.T, evs ...cqrs.Event) {
 	t.Helper()
 	if err := Reset(t.Context()); err != nil {
 		t.Fatal(err)
@@ -24,7 +25,7 @@ func apply(t *testing.T, evs ...cqrs.Event) {
 
 func TestVillageStartsWithLayoutAndStartingResources(t *testing.T) {
 	world, village := uuid.New(), uuid.New()
-	apply(t, &events.VillageCreated{
+	project(t, &events.VillageCreated{
 		WorldID: world, VillageID: village, Name: "Rome", IsCapital: true,
 		ResourceFieldLayout: support.ResourceFieldLayout(3),
 	})
@@ -47,7 +48,7 @@ func TestVillageStartsWithLayoutAndStartingResources(t *testing.T) {
 	if v.Production() != (support.Resources{8, 8, 8, 12}) {
 		t.Errorf("Production = %v, want 8/8/8/12", v.Production())
 	}
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: world, VillageID: village, ResourceFieldLayout: support.ResourceFieldLayout(3)},
 		&events.BuildingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), BuildingType: support.Brickyard, Slot: 20, NewLevel: 4},
 	)
@@ -58,25 +59,25 @@ func TestVillageStartsWithLayoutAndStartingResources(t *testing.T) {
 
 func TestBuildingQueueAndCompletion(t *testing.T) {
 	world, village, queue := uuid.New(), uuid.New(), uuid.New()
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: world, VillageID: village, ResourceFieldLayout: support.ResourceFieldLayout(3)},
 		&events.Tick{WorldID: world, TickCount: 10},
 		&events.BuildingQueued{WorldID: world, VillageID: village, QueueID: queue, BuildingType: support.Warehouse, Slot: 20, ToLevel: 1, DurationTicks: 1},
 		&events.ResourcesConsumed{WorldID: world, VillageID: village, Amount: support.Resources{130, 160, 90, 40}},
 	)
 	v := villages[village]
-	if !v.Slots[20].Upgrading || v.Slots[20].Type != support.Warehouse || len(v.Queue) != 1 || v.Queue[0].EndTick != 11 {
+	if !v.Upgrading(20) || v.Slots[20].Type != support.Warehouse || len(v.Queue) != 1 || v.Queue[0].EndTick != 11 {
 		t.Fatalf("after queueing: slot = %+v, queue = %+v", v.Slots[20], v.Queue)
 	}
-	if v.Resources != (support.Resources{620, 590, 660, 710}) {
-		t.Errorf("Resources = %v after paying", v.Resources)
+	if got := v.Stock(v.CurrentTick); got != (support.Resources{620, 590, 660, 710}) {
+		t.Errorf("stock = %v after paying", got)
 	}
 
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: world, VillageID: village, ResourceFieldLayout: support.ResourceFieldLayout(3)},
 		&events.BuildingQueued{WorldID: world, VillageID: village, QueueID: queue, BuildingType: support.Warehouse, Slot: 20, ToLevel: 1, DurationTicks: 2000},
 		&events.BuildingCompleted{WorldID: world, VillageID: village, QueueID: queue, BuildingType: support.Warehouse, Slot: 20, NewLevel: 1},
-		&events.ResourcesProduced{WorldID: world, VillageID: village, Amount: support.Resources{1000, 1000, 1000, 1000}, TickCount: 1},
+		&events.ResourcesReceived{WorldID: world, VillageID: village, Amount: support.Resources{1000, 1000, 1000, 1000}},
 	)
 	v = villages[village]
 	if v.Slots[20] != (Slot{Type: support.Warehouse, Level: 1}) || len(v.Queue) != 0 {
@@ -85,8 +86,8 @@ func TestBuildingQueueAndCompletion(t *testing.T) {
 	if got, want := v.Capacity(), (support.Resources{1200, 1200, 1200, 800}); got != want {
 		t.Errorf("Capacity = %v, want %v", got, want)
 	}
-	// Production is capped at capacity: 1750 wood does not fit in 1200, 1750 crop not in 800.
-	if got, want := v.Resources, (support.Resources{1200, 1200, 1200, 800}); got != want {
+	// The stock is capped at capacity: 1750 wood does not fit in 1200, 1750 crop not in 800.
+	if got, want := v.Stock(v.CurrentTick), (support.Resources{1200, 1200, 1200, 800}); got != want {
 		t.Errorf("Resources = %v, want %v (capped)", got, want)
 	}
 	if v.Population() != 1 {
@@ -100,7 +101,7 @@ func TestBuildingQueueAndCompletion(t *testing.T) {
 
 func TestCancelledNewBuildingClearsSlotAndDemolitionLowersLevel(t *testing.T) {
 	world, village, queue := uuid.New(), uuid.New(), uuid.New()
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: world, VillageID: village, ResourceFieldLayout: support.ResourceFieldLayout(3)},
 		&events.BuildingQueued{WorldID: world, VillageID: village, QueueID: queue, BuildingType: support.Cranny, Slot: 21, ToLevel: 1},
 		&events.BuildingCancelled{WorldID: world, VillageID: village, QueueID: queue, BuildingType: support.Cranny, Slot: 21, ToLevel: 1, WasNewBuilding: true},
@@ -123,7 +124,7 @@ func TestCancelledNewBuildingClearsSlotAndDemolitionLowersLevel(t *testing.T) {
 func TestWorldEndedForgetsItsVillages(t *testing.T) {
 	ended, running := uuid.New(), uuid.New()
 	a, b := uuid.New(), uuid.New()
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: ended, VillageID: a},
 		&events.VillageCreated{WorldID: running, VillageID: b},
 		&events.WorldEnded{WorldID: ended},
@@ -138,7 +139,7 @@ func TestWorldEndedForgetsItsVillages(t *testing.T) {
 
 func TestBuildOptionsOnAnEmptySite(t *testing.T) {
 	world, village := uuid.New(), uuid.New()
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: world, VillageID: village, Tribe: support.Roman, IsCapital: true, ResourceFieldLayout: support.ResourceFieldLayout(3)},
 		&events.BuildingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), BuildingType: support.MainBuilding, Slot: 26, NewLevel: 3},
 	)
@@ -169,7 +170,7 @@ func TestBuildOptionsOnAnEmptySite(t *testing.T) {
 
 func TestDemolitionInProgress(t *testing.T) {
 	world, village, demolition := uuid.New(), uuid.New(), uuid.New()
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: world, VillageID: village, ResourceFieldLayout: support.ResourceFieldLayout(3)},
 		&events.BuildingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), BuildingType: support.MainBuilding, Slot: 26, NewLevel: 10},
 		&events.BuildingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), BuildingType: support.Cranny, Slot: 20, NewLevel: 2},
@@ -183,7 +184,7 @@ func TestDemolitionInProgress(t *testing.T) {
 	if got := v.Demolishable(); len(got) != 2 || got[0] != 20 || got[1] != 26 {
 		t.Errorf("Demolishable = %v, want [20 26]", got)
 	}
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: world, VillageID: village, ResourceFieldLayout: support.ResourceFieldLayout(3)},
 		&events.BuildingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), BuildingType: support.Cranny, Slot: 20, NewLevel: 2},
 		&events.BuildingDemolitionQueued{WorldID: world, VillageID: village, DemolitionID: demolition, Slot: 20, BuildingType: support.Cranny, FromLevel: 2, ToLevel: 1, DurationTicks: 30},
@@ -197,7 +198,7 @@ func TestDemolitionInProgress(t *testing.T) {
 
 func TestTrainingAtTheBarracks(t *testing.T) {
 	world, village, batch := uuid.New(), uuid.New(), uuid.New()
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: world, VillageID: village, Tribe: support.Roman, ResourceFieldLayout: support.ResourceFieldLayout(3)},
 		&events.BuildingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), BuildingType: support.Barracks, Slot: 20, NewLevel: 1},
 		&events.ResearchCompleted{WorldID: world, VillageID: village, TroopType: support.Praetorian},
@@ -220,7 +221,7 @@ func TestTrainingAtTheBarracks(t *testing.T) {
 		t.Errorf("the Main Building trains nothing, got %+v", v.TrainOptions(26))
 	}
 
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: world, VillageID: village, Tribe: support.Roman},
 		&events.TroopTrainingQueued{WorldID: world, VillageID: village, QueueID: batch, TroopType: support.Legionnaire, Amount: 2, DurationTicks: 1600, BuildingSlot: 20},
 		&events.TroopTrainingCompleted{WorldID: world, VillageID: village, QueueID: batch, TroopType: support.Legionnaire, Amount: 2},
@@ -231,7 +232,7 @@ func TestTrainingAtTheBarracks(t *testing.T) {
 	}
 
 	// Units finish one by one: a partial completion leaves the rest.
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: world, VillageID: village, Tribe: support.Roman},
 		&events.TroopTrainingQueued{WorldID: world, VillageID: village, QueueID: batch, TroopType: support.Legionnaire, Amount: 2, DurationTicks: 1600, BuildingSlot: 20},
 		&events.TroopTrainingQueued{WorldID: world, VillageID: village, QueueID: uuid.New(), TroopType: support.Praetorian, Amount: 1, DurationTicks: 1700, BuildingSlot: 20},
@@ -249,7 +250,7 @@ func TestTrainingAtTheBarracks(t *testing.T) {
 
 func TestResearchAndSmithyOptions(t *testing.T) {
 	world, village := uuid.New(), uuid.New()
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: world, VillageID: village, Tribe: support.Roman, ResourceFieldLayout: support.ResourceFieldLayout(3)},
 		&events.BuildingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), BuildingType: support.Academy, Slot: 20, NewLevel: 1},
 		&events.BuildingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), BuildingType: support.Blacksmith, Slot: 21, NewLevel: 2},
@@ -293,7 +294,7 @@ func TestResearchAndSmithyOptions(t *testing.T) {
 
 func TestExpansionFromTheResidence(t *testing.T) {
 	world, village, target := uuid.New(), uuid.New(), uuid.New()
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: world, VillageID: village, Tribe: support.Roman, ResourceFieldLayout: support.ResourceFieldLayout(3)},
 		&events.BuildingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), BuildingType: support.Residence, Slot: 25, NewLevel: 10},
 		&events.TroopTrainingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), TroopType: support.RomanSettler, Amount: 3},
@@ -305,7 +306,7 @@ func TestExpansionFromTheResidence(t *testing.T) {
 	if reason, ok := v.CanFound(499, 1); ok || reason != "Not enough culture points." {
 		t.Errorf("CanFound with 499 points = %q, %v", reason, ok)
 	}
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: world, VillageID: village, Tribe: support.Roman},
 		&events.BuildingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), BuildingType: support.Residence, Slot: 25, NewLevel: 10},
 		&events.TroopTrainingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), TroopType: support.RomanSettler, Amount: 3},
@@ -315,7 +316,7 @@ func TestExpansionFromTheResidence(t *testing.T) {
 	if _, ok := v.CanFound(500, 1); ok || v.SettlersAtHome() != 0 || v.ExpansionsUsed != 1 || len(v.Settlers) != 1 {
 		t.Errorf("after sending: settlers %d, used %d, parties %+v", v.SettlersAtHome(), v.ExpansionsUsed, v.Settlers)
 	}
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: world, VillageID: village, Tribe: support.Roman},
 		&events.TroopsSent{WorldID: world, FromVillageID: village, ToVillageID: target, Troops: support.Troops{support.RomanSettler: 3}, MovementType: support.MovementSettle},
 		&events.VillageFounded{WorldID: world, VillageID: target, SourceVillage: village},
@@ -327,7 +328,7 @@ func TestExpansionFromTheResidence(t *testing.T) {
 
 func TestMerchantsFromAndToTheVillage(t *testing.T) {
 	world, a, b, trade := uuid.New(), uuid.New(), uuid.New(), uuid.New()
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: world, VillageID: a, Tribe: support.Teutons},
 		&events.VillageCreated{WorldID: world, VillageID: b, Tribe: support.Roman},
 		&events.BuildingCompleted{WorldID: world, VillageID: a, QueueID: uuid.New(), BuildingType: support.Marketplace, Slot: 20, NewLevel: 3},
@@ -340,7 +341,7 @@ func TestMerchantsFromAndToTheVillage(t *testing.T) {
 	if len(vb.Incoming) != 1 {
 		t.Errorf("receiver incoming = %+v", vb.Incoming)
 	}
-	apply(t,
+	project(t,
 		&events.VillageCreated{WorldID: world, VillageID: a, Tribe: support.Teutons},
 		&events.VillageCreated{WorldID: world, VillageID: b, Tribe: support.Roman},
 		&events.BuildingCompleted{WorldID: world, VillageID: a, QueueID: uuid.New(), BuildingType: support.Marketplace, Slot: 20, NewLevel: 3},
@@ -350,7 +351,109 @@ func TestMerchantsFromAndToTheVillage(t *testing.T) {
 		&events.MerchantsReturned{WorldID: world, TradeID: trade, VillageID: a, MerchantCount: 2},
 	)
 	va, vb = villages[a], villages[b]
-	if va.MerchantsAvailable() != 3 || len(va.Outgoing) != 0 || len(vb.Incoming) != 0 || vb.Resources[0] != 800 {
-		t.Errorf("after the trip: sender %d merchants, outgoing %+v; receiver incoming %+v, wood %d (capped at 800)", va.MerchantsAvailable(), va.Outgoing, vb.Incoming, vb.Resources[0])
+	if va.MerchantsAvailable() != 3 || len(va.Outgoing) != 0 || len(vb.Incoming) != 0 || vb.Stock(vb.CurrentTick)[0] != 800 {
+		t.Errorf("after the trip: sender %d merchants, outgoing %+v; receiver incoming %+v, wood %d (capped at 800)", va.MerchantsAvailable(), va.Outgoing, vb.Incoming, vb.Stock(vb.CurrentTick)[0])
+	}
+}
+
+// The stock moves with the ticks without any event: the query settles the
+// production since the last event, with the player's Plus bonus.
+func TestTheStockIsSettledAtQueryTime(t *testing.T) {
+	world, village, player := uuid.New(), uuid.New(), uuid.New()
+	project(t,
+		&events.VillageCreated{WorldID: world, VillageID: village, PlayerID: player, ResourceFieldLayout: support.ResourceFieldLayout(3), Tick: 100},
+		&events.Tick{WorldID: world, TickCount: 3700},
+	)
+	rm, err := HandleQuery(t.Context(), Query{VillageID: village})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An hour at 8/8/8/12.
+	if rm.Data.Resources != (support.Resources{758, 758, 758, 762}) || rm.Data.CurrentTick != 3700 {
+		t.Errorf("stock after an hour = %v at tick %d", rm.Data.Resources, rm.Data.CurrentTick)
+	}
+	if villages[village].Balance != (support.Resources{750, 750, 750, 750}) {
+		t.Errorf("the query settled the projection's village: %v", villages[village].Balance)
+	}
+	// A wood bonus raises it to 10 an hour, until it expires.
+	project(t,
+		&events.VillageCreated{WorldID: world, VillageID: village, PlayerID: player, ResourceFieldLayout: support.ResourceFieldLayout(3), Tick: 100},
+		&events.PlusAccountActivated{WorldID: world, PlayerID: player, Feature: support.WoodBonus, ActivatedTick: 100, ExpiresTick: 5000},
+		&events.Tick{WorldID: world, TickCount: 3700},
+	)
+	rm, _ = HandleQuery(t.Context(), Query{VillageID: village})
+	if rm.Data.Resources[0] != 760 || rm.Data.Bonus != [4]int{25, 0, 0, 0} || rm.Data.Production()[0] != 10 {
+		t.Errorf("with the wood bonus: stock %v, bonus %v, production %v", rm.Data.Resources, rm.Data.Bonus, rm.Data.Production())
+	}
+	project(t,
+		&events.VillageCreated{WorldID: world, VillageID: village, PlayerID: player, ResourceFieldLayout: support.ResourceFieldLayout(3), Tick: 100},
+		&events.PlusAccountActivated{WorldID: world, PlayerID: player, Feature: support.WoodBonus, ActivatedTick: 100, ExpiresTick: 3000},
+		&events.Tick{WorldID: world, TickCount: 3700},
+	)
+	rm, _ = HandleQuery(t.Context(), Query{VillageID: village})
+	if rm.Data.Resources[0] != 758 || rm.Data.Bonus != [4]int{} {
+		t.Errorf("with the bonus expired: stock %v, bonus %v", rm.Data.Resources, rm.Data.Bonus)
+	}
+}
+
+// The Rally Point names the villages at both ends of a movement, knows
+// their map tiles, keeps the bounty of a returning party and follows the
+// village's own troops stationed elsewhere.
+func TestMovementsForTheRallyPoint(t *testing.T) {
+	wid, a, b, raider, raid, reinf := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	oasis := support.OasisID(wid, 7)
+	project(t,
+		&events.WorldCreated{WorldID: wid, MapSize: 10},
+		&events.VillageCreated{WorldID: wid, VillageID: a, PlayerID: raider, Name: "Alpha", Tribe: support.Teutons, Coordinate: world.NewCoordinate(1, 1)},
+		&events.VillageCreated{WorldID: wid, VillageID: b, PlayerID: uuid.New(), Name: "Beta", Tribe: support.Roman, Coordinate: world.NewCoordinate(-2, 3)},
+		&events.TroopsSent{WorldID: wid, MovementID: raid, FromVillageID: a, ToVillageID: oasis, TargetIsOasis: true, ToX: 4, ToY: 4, Troops: support.Troops{support.Clubswinger: 20}, MovementType: support.MovementRaid, DepartureTick: 0, ArrivalTick: 50},
+		&events.TroopsSent{WorldID: wid, MovementID: reinf, FromVillageID: a, ToVillageID: b, ToX: -2, ToY: 3, Troops: support.Troops{support.Spearman: 5}, MovementType: support.MovementReinforce, DepartureTick: 0, ArrivalTick: 60},
+	)
+	va, _ := HandleQuery(t.Context(), Query{VillageID: a})
+	if len(va.Data.TroopsOut) != 2 {
+		t.Fatalf("out = %+v", va.Data.TroopsOut)
+	}
+	out := va.Data.TroopsOut[0]
+	if out.FromName != "Alpha" || out.FromTribe != support.Teutons || out.ToName != support.OasisName || !out.TargetIsOasis || out.ToCoordinate != world.NewCoordinate(4, 4) || out.FromTileID == 0 || out.ToTileID == 0 || out.FromTileID == out.ToTileID {
+		t.Errorf("raid = %+v", out)
+	}
+	if to := va.Data.TroopsOut[1]; to.ToName != "Beta" || to.ToTileID == 0 {
+		t.Errorf("reinforcement = %+v", to)
+	}
+	vb, _ := HandleQuery(t.Context(), Query{VillageID: b})
+	if in := vb.Data.TroopsIncoming; len(in) != 1 || in[0].FromName != "Alpha" || in[0].FromPlayerID != raider || in[0].FromTribe != support.Teutons {
+		t.Errorf("incoming = %+v", in)
+	}
+
+	// The raid comes back with its bounty; the reinforcement arrives and
+	// stands abroad, loses half in a battle there, then the rest.
+	project(t,
+		&events.WorldCreated{WorldID: wid, MapSize: 10},
+		&events.VillageCreated{WorldID: wid, VillageID: a, PlayerID: raider, Name: "Alpha", Tribe: support.Teutons, Coordinate: world.NewCoordinate(1, 1)},
+		&events.VillageCreated{WorldID: wid, VillageID: b, PlayerID: uuid.New(), Name: "Beta", Tribe: support.Roman, Coordinate: world.NewCoordinate(-2, 3)},
+		&events.TroopsSent{WorldID: wid, MovementID: raid, FromVillageID: a, ToVillageID: oasis, TargetIsOasis: true, ToX: 4, ToY: 4, Troops: support.Troops{support.Clubswinger: 20}, MovementType: support.MovementRaid, DepartureTick: 0, ArrivalTick: 50},
+		&events.TroopsSent{WorldID: wid, MovementID: reinf, FromVillageID: a, ToVillageID: b, ToX: -2, ToY: 3, Troops: support.Troops{support.Spearman: 4}, MovementType: support.MovementReinforce, DepartureTick: 0, ArrivalTick: 60},
+		&events.BattleResolved{WorldID: wid, BattleID: uuid.New(), MovementID: raid, AttackerVillage: a, DefenderVillage: oasis, AttackerTroopsBefore: support.Troops{support.Clubswinger: 20}, AttackerTroopsAfter: support.Troops{support.Clubswinger: 18}, Raid: true, ResourcesLooted: support.Resources{100, 200, 300, 400}, ResolvedTick: 50},
+		&events.ReinforcementArrived{WorldID: wid, MovementID: reinf, FromVillageID: a, FromPlayerID: raider, ToVillageID: b, Troops: support.Troops{support.Spearman: 4}, Tick: 60},
+	)
+	va, _ = HandleQuery(t.Context(), Query{VillageID: a})
+	if out := va.Data.TroopsOut; len(out) != 1 || !out[0].Returning || out[0].Resources != (support.Resources{100, 200, 300, 400}) || out[0].ArrivalTick != 100 || out[0].Troops[support.Clubswinger] != 18 {
+		t.Errorf("returning = %+v", out)
+	}
+	if abroad := va.Data.Abroad; len(abroad) != 1 || abroad[0].ToName != "Beta" || abroad[0].ToTileID == 0 || abroad[0].Troops[support.Spearman] != 4 {
+		t.Errorf("abroad = %+v", abroad)
+	}
+	handler := NewProjector()
+	if err := handler.Handle(t.Context(), &events.BattleResolved{WorldID: wid, BattleID: uuid.New(), MovementID: uuid.New(), AttackerVillage: uuid.New(), DefenderVillage: b, ReinforcementLosses: map[uuid.UUID]support.Troops{reinf: {support.Spearman: 2}}, ResolvedTick: 70}); err != nil {
+		t.Fatal(err)
+	}
+	if abroad := villages[a].Abroad; len(abroad) != 1 || abroad[0].Troops[support.Spearman] != 2 {
+		t.Errorf("after losses abroad = %+v", abroad)
+	}
+	if err := handler.Handle(t.Context(), &events.BattleResolved{WorldID: wid, BattleID: uuid.New(), MovementID: uuid.New(), AttackerVillage: uuid.New(), DefenderVillage: b, ReinforcementLosses: map[uuid.UUID]support.Troops{reinf: {support.Spearman: 2}}, ResolvedTick: 80}); err != nil {
+		t.Fatal(err)
+	}
+	if len(villages[a].Abroad) != 0 || len(villages[b].Reinforcements) != 0 {
+		t.Errorf("wiped out: abroad %+v, stationed %+v", villages[a].Abroad, villages[b].Reinforcements)
 	}
 }

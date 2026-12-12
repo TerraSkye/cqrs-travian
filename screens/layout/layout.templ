@@ -6,7 +6,9 @@ package layout
 
 // TopNav renders the #header bar with the main navigation: village
 // overview, village centre, map, statistics, reports and messages, and the
-// Plus menu. worldPath is the world's URL prefix ("/<worldId>").
+// Plus menu. worldPath is the world's URL prefix ("/<worldId>"). The
+// reports/messages icon takes its class from the unread flags the
+// UnreadMiddleware put in the context (header.tpl's i1..i4).
 templ TopNav(worldPath string) {
 	<div id="header">
 		<div id="mtop">
@@ -14,7 +16,7 @@ templ TopNav(worldPath string) {
 			<a href={ templ.URL(worldPath + "/dorf2") } id="n2" accesskey="2"><img src="/assets/img/x.gif" title="Village centre" alt="Village centre"/></a>
 			<a href={ templ.URL(worldPath + "/karte") } id="n3" accesskey="3"><img src="/assets/img/x.gif" title="Map" alt="Map"/></a>
 			<a href={ templ.URL(worldPath + "/statistiken") } id="n4" accesskey="4"><img src="/assets/img/x.gif" title="Statistics" alt="Statistics"/></a>
-			<div id="n5" class="i1">
+			<div id="n5" class={ unread(ctx).Class() }>
 				<a href={ templ.URL(worldPath + "/berichte") } accesskey="5"><img src="/assets/img/x.gif" class="l" title="Reports" alt="Reports"/></a>
 				<a href={ templ.URL(worldPath + "/nachrichten") } accesskey="6"><img src="/assets/img/x.gif" class="r" title="Messages" alt="Messages"/></a>
 			</div>

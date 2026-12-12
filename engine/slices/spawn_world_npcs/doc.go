@@ -22,46 +22,48 @@ So that the world is immediately playable and NPC threats are present from day o
 # Business Rules
 
 1. Trigger
+
   - SpawnWorldNPCs is dispatched once, immediately after WorldCreated
+
   - If already spawned (NatarVillageSpawned is present in the stream), the command
     is a no-op
 
-2. Oasis Animal Population
-  Animals are chosen by oasis resource type. Each count is an independent random
-  roll in the stated range (inclusive). "Rand(a,b)" means uniform integer in [a,b].
+    2. Oasis Animal Population
+    Animals are chosen by oasis resource type. Each count is an independent random
+    roll in the stated range (inclusive). "Rand(a,b)" means uniform integer in [a,b].
 
-	Oasis 1 & 2  (+25% wood):
-	  WildBoar = rand(5,10),  Wolf = rand(0,5),   Bear = rand(0,5)
+    Oasis 1 & 2  (+25% wood):
+    WildBoar = rand(5,10),  Wolf = rand(0,5),   Bear = rand(0,5)
 
-	Oasis 3      (+25% wood, +25% crop):
-	  WildBoar = rand(5,15),  Wolf = rand(0,5),   Bear = rand(0,5)
+    Oasis 3      (+25% wood, +25% crop):
+    WildBoar = rand(5,15),  Wolf = rand(0,5),   Bear = rand(0,5)
 
-	Oasis 4 & 5  (+25% clay):
-	  Rat      = rand(10,15), Spider = rand(5,15), WildBoar = rand(0,10)
+    Oasis 4 & 5  (+25% clay):
+    Rat      = rand(10,15), Spider = rand(5,15), WildBoar = rand(0,10)
 
-	Oasis 6      (+25% clay, +25% crop):
-	  Rat      = rand(15,20), Spider = rand(10,15), WildBoar = rand(0,10)
+    Oasis 6      (+25% clay, +25% crop):
+    Rat      = rand(15,20), Spider = rand(10,15), WildBoar = rand(0,10)
 
-	Oasis 7 & 8  (+25% iron):
-	  Rat      = rand(10,15), Spider = rand(5,15), Bat = rand(0,10)
+    Oasis 7 & 8  (+25% iron):
+    Rat      = rand(10,15), Spider = rand(5,15), Bat = rand(0,10)
 
-	Oasis 9      (+25% iron, +25% crop):
-	  Rat      = rand(15,20), Spider = rand(10,15), Bat = rand(0,10)
+    Oasis 9      (+25% iron, +25% crop):
+    Rat      = rand(15,20), Spider = rand(10,15), Bat = rand(0,10)
 
-	Oasis 10 & 11 (+25% crop):
-	  Rat      = rand(5,15),  Snake = rand(5,10), Bear = rand(0,10), Tiger = rand(0,5)
+    Oasis 10 & 11 (+25% crop):
+    Rat      = rand(5,15),  Snake = rand(5,10), Bear = rand(0,10), Tiger = rand(0,5)
 
-	Oasis 12     (+50% crop):
-	  Rat      = rand(10,15), Snake = rand(5,10), Crocodile = rand(0,5), Tiger = rand(0,5)
+    Oasis 12     (+50% crop):
+    Rat      = rand(10,15), Snake = rand(5,10), Crocodile = rand(0,5), Tiger = rand(0,5)
 
-  These ranges are sourced from the Travian 3.5 reference implementation
-  (populateOasisUnits2 in db_MYSQLi.php). Dual-bonus oases (e.g. wood+crop) carry
-  a richer animal mix than single-bonus oases of equivalent strength.
+    These ranges are sourced from the Travian 3.5 reference implementation
+    (populateOasisUnits2 in db_MYSQLi.php). Dual-bonus oases (e.g. wood+crop) carry
+    a richer animal mix than single-bonus oases of equivalent strength.
 
-3. Oasis Tile Identification
-  The map is regenerated in memory from the world seed (deterministic). Every tile
-  with TileType == Oasis is a spawn target. The coordinate is used to derive a
-  stable OasisID via UUID v5 (namespace = WorldID, name = coordinate string).
+    3. Oasis Tile Identification
+    The map is regenerated in memory from the world seed (deterministic). Every tile
+    with TileType == Oasis is a spawn target. The coordinate is used to derive a
+    stable OasisID via UUID v5 (namespace = WorldID, name = coordinate string).
 
 4. Natar Capital Village
   - Placed at coordinate (+MapSize, +MapSize), which is always a Layout 3 tile

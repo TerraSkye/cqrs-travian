@@ -82,10 +82,12 @@ var troopNames = map[TroopType]string{
 	TeutonicKnight: "Teutonic Knight", TeutonRam: "Ram", TeutonCatapult: "Catapult", Chief: "Chief", TeutonSettler: "Settler",
 	Phalanx: "Phalanx", Swordsman: "Swordsman", Pathfinder: "Pathfinder", TheutatesThunder: "Theutates Thunder",
 	Druidrider: "Druidrider", Haeduan: "Haeduan", GaulRam: "Ram", GaulCatapult: "Trebuchet", Chieftain: "Chieftain", GaulSettler: "Settler",
+	Rat: "Rat", Spider: "Spider", Snake: "Snake", Bat: "Bat", WildBoar: "Wild Boar", Wolf: "Wolf", Bear: "Bear",
+	Crocodile: "Crocodile", Tiger: "Tiger", Elephant: "Elephant",
 }
 
 // Name is the unit's display name, as the original client showed it (U1 …
-// U30). Units without a name yet have an empty one.
+// U40). Units without a name yet have an empty one.
 func (t TroopType) Name() string { return troopNames[t] }
 
 // troopUpkeep is the crop a unit eats per hour, ported from unitdata.php 'pop'.
@@ -114,6 +116,10 @@ func TribeOf(t TroopType) Tribe {
 	}
 	return ""
 }
+
+// IsNature reports whether t is one of the animals that hold the oases
+// (unitdata.php u31-u40, the "nature" tribe 4).
+func IsNature(t TroopType) bool { return t >= Rat && t <= Elephant }
 
 // IsBasicUnit reports whether t is its tribe's first unit, which needs no
 // research (Legionnaire, Clubswinger, Phalanx).

@@ -49,6 +49,7 @@ func NewProjection(list *TodoList) projection.Definition {
 	processor := cqrs.NewEventGroupProcessor(
 		cqrs.OnEvent(list.onTroopUpgradeStarted),
 		cqrs.OnEvent(list.onTroopUpgradeCompleted),
+		cqrs.OnEvent(list.onVillageConquered),
 		cqrs.OnEvent(list.onTick),
 		cqrs.OnEvent(list.onWorldEnded),
 	)
@@ -88,6 +89,13 @@ func (l *TodoList) onTroopUpgradeStarted(ctx context.Context, event *events.Troo
 
 func (l *TodoList) onTroopUpgradeCompleted(_ context.Context, event *events.TroopUpgradeCompleted) error {
 	l.todo.Delete(upgradeQueue{villageID: event.VillageID, upgradeType: event.UpgradeType})
+	return nil
+}
+
+// onVillageConquered drops the upgrades of a conquered village: conquest
+// resets the smithies (legacy abdata).
+func (l *TodoList) onVillageConquered(_ context.Context, event *events.VillageConquered) error {
+	l.todo.DeleteWhere(func(u Upgrade) bool { return u.VillageID == event.VillageID })
 	return nil
 }
 

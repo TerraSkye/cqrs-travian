@@ -28,11 +28,12 @@ func NewAutomation(list *troops_in_training.TodoList, todoList automation.Depend
 // execute completes one batch whose training has finished.
 func (p *processor) execute(ctx context.Context, t infra.Todo[troops_in_training.Batch]) error {
 	_, err := p.bus.Dispatch(ctx, complete_troop_training.Command{
-		WorldID:   t.Item.WorldID,
-		VillageID: t.Item.VillageID,
-		QueueID:   t.Item.QueueID,
-		TroopType: t.Item.TroopType,
-		Amount:    t.Item.Due(t.Item.CurrentTick),
+		WorldID:     t.Item.WorldID,
+		VillageID:   t.Item.VillageID,
+		QueueID:     t.Item.QueueID,
+		TroopType:   t.Item.TroopType,
+		Amount:      t.Item.Due(t.Item.CurrentTick),
+		CurrentTick: t.Item.CurrentTick,
 	})
 	return err
 }

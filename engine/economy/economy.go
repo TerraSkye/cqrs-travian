@@ -33,6 +33,16 @@ type Village struct {
 	Balance support.Resources // as of Tick
 	Tick    int64
 	carry   [4]int64 // resource-seconds earned since Tick, below one unit
+
+	// Bonus is the Plus production bonus per resource, in percent (25
+	// while one runs), side-loaded by the caller from plus_features: it
+	// lives on the player's stream, which the village does not see. The
+	// original added it to the sum of the production (Templates/Plus/2.tpl).
+	// Since the stream replays with Bonus 0 and the caller sets it before
+	// reading the stock, the bonus counts for the production since the
+	// last balance-changing event; the village_overview read model does
+	// the same at query time, so both sides agree.
+	Bonus [4]int
 }
 
 // SecondsPerHour converts hourly rates.
@@ -105,10 +115,13 @@ func (v *Village) CropConsumption() int64 {
 	return int64(v.Population()) + support.TroopUpkeep(v.Troops) + support.TroopUpkeep(v.Guests)
 }
 
-// Rate is the hourly production by resource, the crop net of what is
-// eaten; it can be negative.
+// Rate is the hourly production by resource, raised by the Plus bonus,
+// the crop net of what is eaten; it can be negative.
 func (v *Village) Rate() support.Resources {
 	rate := v.FieldProduction()
+	for i := range rate {
+		rate[i] = rate[i] * int64(100+v.Bonus[i]) / 100
+	}
 	rate[3] -= v.CropConsumption()
 	return rate
 }
@@ -209,10 +222,26 @@ func (v *Village) Apply(envelope *cqrs.Envelope) bool {
 		v.Tribe = e.Tribe
 		v.Speed = max(e.SpeedMultiplier, 1)
 		v.Balance = StartingResources
+		v.Tick = e.Tick
 		v.Troops = make(support.Troops)
 		v.Guests = make(support.Troops)
 		for i, t := range e.ResourceFieldLayout {
 			v.Slots[i+1] = Slot{Type: t}
+		}
+	case *events.VillageConquered:
+		// The village changes hands with its stock but without its own
+		// troops (Automation::sendunitsComplete wiped the units); the
+		// reinforcements stay, the building losses follow as events.
+		v.Settle(e.Tick)
+		v.Tribe = e.Tribe
+		v.Troops = make(support.Troops)
+	case *events.BattleResolved:
+		// On the defender's stream: the stationed reinforcements that fell.
+		v.Settle(e.ResolvedTick)
+		for _, losses := range e.ReinforcementLosses {
+			for t, n := range losses {
+				v.Guests[t] -= n
+			}
 		}
 	case *events.BuildingCompleted:
 		v.Settle(e.Tick)

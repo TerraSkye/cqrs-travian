@@ -40,7 +40,7 @@ templ ResourceFields(worldPath string, v *village_overview.Village) {
 	<map name="rx" id="rx">
 		for _, h := range fieldHotspots {
 			{{ s := v.Slots[h.Slot] }}
-			<area href={ templ.URL(worldPath + "/build?id=" + itoa(h.Slot)) } coords={ h.Coords } shape={ h.Shape } title={ slotTitle(s.Type, s.Level, s.Upgrading) }/>
+			<area href={ templ.URL(worldPath + "/build?id=" + itoa(h.Slot)) } coords={ h.Coords } shape={ h.Shape } title={ slotTitle(s.Type, s.Level, v.Upgrading(h.Slot)) }/>
 		}
 		<area href={ templ.URL(worldPath + "/dorf2") } coords="144,131,36" shape="circle" title="Village centre" alt=""/>
 	</map>
@@ -48,7 +48,7 @@ templ ResourceFields(worldPath string, v *village_overview.Village) {
 		for slot := 1; slot <= village_overview.ResourceFieldSlots; slot++ {
 			{{ s := v.Slots[slot] }}
 			if s.Type != 0 {
-				<img src="/assets/img/x.gif" class={ "reslevel", "rf" + itoa(slot), levelClass(s.Level, s.Upgrading) } alt={ slotTitle(s.Type, s.Level, s.Upgrading) }/>
+				<img src="/assets/img/x.gif" class={ "reslevel", "rf" + itoa(slot), levelClass(s.Level, v.Upgrading(slot)) } alt={ slotTitle(s.Type, s.Level, v.Upgrading(slot)) }/>
 			}
 		}
 		<img id="resfeld" usemap="#rx" src="/assets/img/x.gif" alt=""/>
@@ -127,23 +127,23 @@ templ VillageCentre(worldPath string, v *village_overview.Village) {
 	<map name="map2" id="map2">
 		for _, h := range buildingHotspots {
 			{{ s := v.Slots[h.Slot] }}
-			<area href={ templ.URL(worldPath + "/build?id=" + itoa(h.Slot)) } coords={ h.Coords } shape={ h.Shape } title={ slotTitle(s.Type, s.Level, s.Upgrading) } alt=""/>
+			<area href={ templ.URL(worldPath + "/build?id=" + itoa(h.Slot)) } coords={ h.Coords } shape={ h.Shape } title={ slotTitle(s.Type, s.Level, v.Upgrading(h.Slot)) } alt=""/>
 		}
 	</map>
 	<div id="village_map" class={ centreClass(v) }>
 		for i := 1; i <= 20; i++ {
 			{{ s := v.Slots[i+18] }}
-			<img src="/assets/img/x.gif" class={ "building", "d" + itoa(i), spriteClass(s.Type, s.Upgrading) } alt={ slotTitle(s.Type, s.Level, s.Upgrading) }/>
+			<img src="/assets/img/x.gif" class={ "building", "d" + itoa(i), spriteClass(s.Type, v.Upgrading(i+18)) } alt={ slotTitle(s.Type, s.Level, v.Upgrading(i+18)) }/>
 		}
 		{{ rally := v.Slots[39] }}
 		if rally.Type == 0 {
-			if rally.Upgrading {
+			if v.Upgrading(39) {
 				<img src="/assets/img/x.gif" class="dx1 g16b" alt="Rally Point (upgrade in progress)"/>
 			} else {
 				<img src="/assets/img/x.gif" class="dx1 g16e" alt="Rally Point building site"/>
 			}
 		} else {
-			<img src="/assets/img/x.gif" class="dx1 g16" alt={ slotTitle(rally.Type, rally.Level, rally.Upgrading) }/>
+			<img src="/assets/img/x.gif" class="dx1 g16" alt={ slotTitle(rally.Type, rally.Level, v.Upgrading(39)) }/>
 		}
 		<div id="levels" class="on">
 			for i := 1; i <= 20; i++ {
@@ -170,14 +170,22 @@ templ VillageCentre(worldPath string, v *village_overview.Village) {
 // at the next level, and the costs of the next level with the upgrade
 // action, or the reason it is not available. errMsg is shown when a
 // previous attempt to queue the upgrade was refused.
-templ BuildingDetails(worldPath string, v *village_overview.Village, slot int, errMsg string, t *Timers, culture Culture) {
+// Extras are components a screen composes into a building's page from
+// other slices: the Marketplace's trade tabs in place of the send form,
+// and the Embassy's alliance body.
+type Extras struct {
+	Market  templ.Component
+	Embassy templ.Component
+}
+
+templ BuildingDetails(worldPath string, v *village_overview.Village, slot int, errMsg string, t *Timers, culture Culture, extras Extras) {
 	{{ s := v.Slots[slot] }}
 	if s.Type == 0 {
 		@NewBuildingList(worldPath, v, slot, errMsg)
 	} else {
 		{{ u, _ := upgradeOf(v, slot) }}
 		<div id="build" class={ "gid" + itoa(legacyID[s.Type]) }>
-			<a href="#" class="build_logo">
+			<a href="#" class="build_logo" onclick="return false;">
 				<img class={ "building", spriteClass(s.Type, false) } src="/assets/img/x.gif" alt={ s.Type.Name() } title={ s.Type.Name() }/>
 			</a>
 			<h1>{ s.Type.Name() } <span class="level">Level { itoa(s.Level) }</span></h1>
@@ -253,7 +261,14 @@ templ BuildingDetails(worldPath string, v *village_overview.Village, slot int, e
 				@Celebrations(worldPath, v, slot, t)
 			}
 			if s.Type == support.Marketplace && s.Level >= 1 {
-				@Market(worldPath, v, slot, t)
+				if extras.Market != nil {
+					@extras.Market
+				} else {
+					@Market(worldPath, v, slot, t)
+				}
+			}
+			if s.Type == support.Embassy && s.Level >= 1 && extras.Embassy != nil {
+				@extras.Embassy
 			}
 			if s.Type == support.RallyPoint && s.Level >= 1 {
 				@RallyPoint(worldPath, v, slot, t)
@@ -330,7 +345,7 @@ templ buildOption(worldPath string, v *village_overview.Village, slot int, o vil
 			<tr>
 				<td class="desc">{ description(o.Type) }</td>
 				<td rowspan="3" class="bimg">
-					<a href="#"><img class={ "building", spriteClass(o.Type, false) } src="/assets/img/x.gif" alt={ o.Type.Name() } title={ o.Type.Name() }/></a>
+					<a href="#" onclick="return false;"><img class={ "building", spriteClass(o.Type, false) } src="/assets/img/x.gif" alt={ o.Type.Name() } title={ o.Type.Name() }/></a>
 				</td>
 			</tr>
 			<tr>
@@ -410,7 +425,7 @@ templ Training(worldPath string, v *village_overview.Village, slot int, t *Timer
 							<td class="desc">
 								<div class="tit">
 									<img class={ "unit", "u" + itoa(int(o.Type)) } src="/assets/img/x.gif" alt={ o.Type.Name() } title={ o.Type.Name() }/>
-									<a href="#">{ o.Type.Name() }</a> <span class="info">(available: { itoa(v.Troops[o.Type]) })</span>
+									<a href="#" onclick="return false;">{ o.Type.Name() }</a> <span class="info">(available: { i64toa(v.Troops[o.Type]) })</span>
 								</div>
 								<div class="details">
 									<img class="r1" src="/assets/img/x.gif" alt="Wood" title="Lumber"/>{ i64toa(o.Cost[0]) }|<img class="r2" src="/assets/img/x.gif" alt="Clay" title="Clay"/>{ i64toa(o.Cost[1]) }|<img class="r3" src="/assets/img/x.gif" alt="Iron" title="Iron"/>{ i64toa(o.Cost[2]) }|<img class="r4" src="/assets/img/x.gif" alt="Crop" title="Crop"/>{ i64toa(o.Cost[3]) }|<img class="r5" src="/assets/img/x.gif" alt="Crop consumption" title="Crop consumption"/>{ itoa(o.Upkeep) }|<img class="clock" src="/assets/img/x.gif" alt="Duration" title="Duration"/>{ formatDuration(o.SecondsPerUnit) }
@@ -469,7 +484,7 @@ templ Research(worldPath string, v *village_overview.Village, slot int, t *Timer
 						<td class="desc">
 							<div class="tit">
 								<img class={ "unit", "u" + itoa(int(o.Type)) } src="/assets/img/x.gif" alt={ o.Type.Name() } title={ o.Type.Name() }/>
-								<a href="#">{ o.Type.Name() }</a>
+								<a href="#" onclick="return false;">{ o.Type.Name() }</a>
 							</div>
 							<div class="details">
 								<img class="r1" src="/assets/img/x.gif" alt="Lumber" title="Lumber"/>{ i64toa(o.Cost[0]) }|<img class="r2" src="/assets/img/x.gif" alt="Clay" title="Clay"/>{ i64toa(o.Cost[1]) }|<img class="r3" src="/assets/img/x.gif" alt="Iron" title="Iron"/>{ i64toa(o.Cost[2]) }|<img class="r4" src="/assets/img/x.gif" alt="Crop" title="Crop"/>{ i64toa(o.Cost[3]) }|<img class="clock" src="/assets/img/x.gif" alt="duration" title="duration"/>{ formatDuration(o.Seconds) }
@@ -531,7 +546,7 @@ templ Smithy(worldPath string, v *village_overview.Village, slot int, upgradeTyp
 						<td class="desc">
 							<div class="tit">
 								<img class={ "unit", "u" + itoa(int(o.Type)) } src="/assets/img/x.gif" alt={ o.Type.Name() } title={ o.Type.Name() }/>
-								<a href="#">{ o.Type.Name() }</a> (Level { itoa(o.Level) })
+								<a href="#" onclick="return false;">{ o.Type.Name() }</a> (Level { itoa(o.Level) })
 							</div>
 							if o.Level < support.MaxTroopUpgradeLevel {
 								<div class="details">
@@ -627,7 +642,11 @@ templ Expansion(worldPath string, v *village_overview.Village, t *Timers, cultur
 			<tbody>
 				for _, party := range v.Settlers {
 					<tr>
-						<td class="desc">to ({ itoa(party.Target.X()) }|{ itoa(party.Target.Y()) })</td>
+						if party.Returning {
+							<td class="desc">returning from ({ itoa(party.Target.X()) }|{ itoa(party.Target.Y()) })</td>
+						} else {
+							<td class="desc">to ({ itoa(party.Target.X()) }|{ itoa(party.Target.Y()) })</td>
+						}
 						<td class="dur">in <span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, party.ArrivalTick))) }</span></td>
 					</tr>
 				}
@@ -649,8 +668,8 @@ templ Troops(v *village_overview.Village) {
 				if n := v.Troops[t]; n > 0 {
 					{{ present = true }}
 					<tr>
-						<td class="ico"><a href="#"><img class={ "unit", "u" + itoa(int(t)) } src="/assets/img/x.gif" alt={ t.Name() } title={ t.Name() }/></a></td>
-						<td class="num">{ itoa(n) }</td>
+						<td class="ico"><a href="#" onclick="return false;"><img class={ "unit", "u" + itoa(int(t)) } src="/assets/img/x.gif" alt={ t.Name() } title={ t.Name() }/></a></td>
+						<td class="num">{ i64toa(n) }</td>
 						<td class="un">{ t.Name() }</td>
 					</tr>
 				}
@@ -719,6 +738,7 @@ templ Celebrations(worldPath string, v *village_overview.Village, slot int, t *T
 // their way, as Templates/Build/17.tpl did.
 templ Market(worldPath string, v *village_overview.Village, slot int, t *Timers) {
 	<h2>Send resources</h2>
+	<p><a href={ templ.URL(worldPath + "/plus?id=npc") }>NPC merchant</a> (exchange resources for gold)</p>
 	<p>Merchants: <b>{ itoa(v.MerchantsAvailable()) }</b> of { itoa(v.Merchants()) } available. Each merchant can carry <b>{ i64toa(v.MerchantCapacity()) }</b> units of resource.</p>
 	<form method="post" name="snd" action={ templ.URL(worldPath + "/build/send-resources") }>
 		<input type="hidden" name="id" value={ itoa(slot) }/>
@@ -769,13 +789,21 @@ templ Market(worldPath string, v *village_overview.Village, slot int, t *Timers)
 }
 
 // Movements renders dorf1's movements box, as Templates/movement.tpl did,
-// for what this port moves: merchants to and from the village and
-// settlers on their way, each with the time to the next arrival.
-templ Movements(v *village_overview.Village, t *Timers) {
-	if len(v.Incoming) > 0 || len(v.Outgoing) > 0 || len(v.Settlers) > 0 {
+// for what this port moves: troops arriving and on their way (linked to
+// the Rally Point), merchants to and from the village and settlers on
+// their way, each with the time to the next arrival.
+templ Movements(worldPath string, v *village_overview.Village, t *Timers) {
+	{{ troopRows := troopMovementRows(v) }}
+	if len(troopRows) > 0 || len(v.Incoming) > 0 || len(v.Outgoing) > 0 || len(v.Settlers) > 0 {
 		<table id="movements" cellpadding="1" cellspacing="1">
 			<thead><tr><th colspan="3">Troop movements:</th></tr></thead>
 			<tbody>
+				for _, r := range troopRows {
+					<tr>
+						<td class="typ"><a href={ templ.URL(worldPath + "/build?id=" + itoa(support.RallyPointSlot)) }><img src="/assets/img/x.gif" class={ r.Icon } alt={ r.Title } title={ r.Title }/></a><span class={ r.Class }>&raquo;</span></td>
+						<td><div class="mov"><span class={ r.Class }>{ itoa(r.Count) }&nbsp;{ r.Label }</span></div><div class="dur_r">in&nbsp;<span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, r.Next))) }</span>&nbsp;hrs.</div></td>
+					</tr>
+				}
 				if n, next := nextArrival(v, v.Incoming, false); n > 0 {
 					<tr>
 						<td class="typ"><img src="/assets/img/x.gif" class="tra1" alt="Merchants arriving" title="Merchants arriving"/><span class="d1">&raquo;</span></td>
@@ -788,10 +816,16 @@ templ Movements(v *village_overview.Village, t *Timers) {
 						<td><div class="mov"><span class="a1">{ itoa(n) }&nbsp;merchants on their way</span></div><div class="dur_r">in&nbsp;<span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, next))) }</span>&nbsp;hrs.</div></td>
 					</tr>
 				}
-				if len(v.Settlers) > 0 {
+				if n, next := settlerParties(v, false); n > 0 {
 					<tr>
 						<td class="typ"><img src="/assets/img/x.gif" class="def2" alt="Settlers on their way" title="Settlers on their way"/><span class="a1">&raquo;</span></td>
-						<td><div class="mov"><span class="a1">{ itoa(len(v.Settlers)) }&nbsp;settler parties</span></div><div class="dur_r">in&nbsp;<span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, v.Settlers[0].ArrivalTick))) }</span>&nbsp;hrs.</div></td>
+						<td><div class="mov"><span class="a1">{ itoa(n) }&nbsp;settler parties</span></div><div class="dur_r">in&nbsp;<span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, next))) }</span>&nbsp;hrs.</div></td>
+					</tr>
+				}
+				if n, next := settlerParties(v, true); n > 0 {
+					<tr>
+						<td class="typ"><img src="/assets/img/x.gif" class="def1" alt="Settlers returning" title="Settlers returning"/><span class="d1">&raquo;</span></td>
+						<td><div class="mov"><span class="d1">{ itoa(n) }&nbsp;settlers returning</span></div><div class="dur_r">in&nbsp;<span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, next))) }</span>&nbsp;hrs.</div></td>
 					</tr>
 				}
 			</tbody>
@@ -799,114 +833,190 @@ templ Movements(v *village_overview.Village, t *Timers) {
 	}
 }
 
-// RallyPoint renders the Rally Point page, as Templates/Build/16.tpl and
-// its parts did: the troops in the village (own and stationed), the troop
-// movements, and the form that sends troops.
-templ RallyPoint(worldPath string, v *village_overview.Village, slot int, t *Timers) {
-	<h2>Troops</h2>
-	<table cellpadding="1" cellspacing="1" class="troop_details">
-		<thead>
-			<tr><th colspan="11">{ v.Name }</th></tr>
-			<tr>
-				for _, tt := range tribeUnits(v.Tribe) {
-					<td><img class={ "unit", "u" + itoa(int(tt)) } src="/assets/img/x.gif" alt={ tt.Name() } title={ tt.Name() }/></td>
+// CatapultSelect renders a catapult target list (Templates/a2b/attack.tpl
+// ctar1/ctar2): random plus what the Rally Point level allows, grouped
+// as resources and buildings; the second row offers "-" for one row only.
+templ CatapultSelect(name string, v *village_overview.Village, second bool) {
+	{{ fields, buildings := splitTargets(v.CatapultTargets()) }}
+	<select name={ name } class="dropdown">
+		if second {
+			<option value="-">-</option>
+		}
+		<option value="0">random</option>
+		if len(fields) > 0 {
+			<optgroup label="Resources">
+				for _, bt := range fields {
+					<option value={ itoa(int(bt)) }>{ bt.Name() }</option>
 				}
+			</optgroup>
+		}
+		if len(buildings) > 0 {
+			<optgroup label="Buildings">
+				for _, bt := range buildings {
+					<option value={ itoa(int(bt)) }>{ bt.Name() }</option>
+				}
+			</optgroup>
+		}
+	</select>
+}
+
+// RallyPoint renders the Rally Point page as Templates/Build/16.tpl and
+// its parts did: the text menu (16_menu.tpl), the incoming troops with
+// one troop_details table per party (16_incomming.tpl, the returning
+// parties with their bounty), the troops in the village (own and each
+// stationed reinforcement, 16_troops.tpl), the own troops stationed in
+// other villages, and the troops on their way (16_walking.tpl). Sending
+// is the a2b page's.
+templ RallyPoint(worldPath string, v *village_overview.Village, slot int, t *Timers) {
+	<div id="textmenu">
+		<a href={ templ.URL(worldPath + "/build?id=" + itoa(slot)) } class="selected">Overview</a> |
+		<a href={ templ.URL(worldPath + "/a2b") }>Send troops</a> |
+		<a href="#" onclick="return false;" title="The combat simulator is not available">Combat simulator</a>
+	</div>
+	{{ incoming := incomingParties(v) }}
+	if len(incoming) > 0 {
+		<h4>Incoming troops ({ itoa(len(incoming)) })</h4>
+		for _, m := range incoming {
+			@movementTable(worldPath, v, m, true, t)
+		}
+	}
+	<h4>Troops in the village</h4>
+	<table class="troop_details" cellpadding="1" cellspacing="1">
+		<thead>
+			<tr>
+				<td class="role"><a href={ templ.URL(karteLink(worldPath, v.TileID)) }>{ v.Name }</a></td>
+				<td colspan="10"><a href="#" onclick="return false;">Own troops</a></td>
 			</tr>
 		</thead>
-		<tbody class="units">
-			<tr>
-				for _, tt := range tribeUnits(v.Tribe) {
-					if v.Troops[tt] == 0 {
-						<td class="none">0</td>
-					} else {
-						<td>{ itoa(v.Troops[tt]) }</td>
-					}
-				}
-			</tr>
-		</tbody>
+		@unitRows(v.Tribe, v.Troops, true)
 		<tbody class="infos">
-			<tr><th>Upkeep</th><td colspan="10">{ i64toa(v.TroopUpkeep()) }<img class="r4" src="/assets/img/x.gif" title="Crop" alt="Crop"/> per hour</td></tr>
+			<tr><th>Upkeep</th><td colspan="10">{ i64toa(support.TroopUpkeep(v.Troops)) }<img class="r4" src="/assets/img/x.gif" title="Crop" alt="Crop"/> per hour</td></tr>
 		</tbody>
 	</table>
 	for _, r := range v.Reinforcements {
-		<table cellpadding="1" cellspacing="1" class="troop_details">
-			<thead>
-				<tr><th colspan="11">Reinforcement from { r.FromVillageID.String()[:8] }</th></tr>
-			</thead>
-			<tbody class="units">
-				<tr>
-					for _, tt := range sortedTroops(r.Troops) {
-						<td><img class={ "unit", "u" + itoa(int(tt)) } src="/assets/img/x.gif" alt={ tt.Name() } title={ tt.Name() }/> { i64toa(r.Troops[tt]) }</td>
-					}
-				</tr>
-			</tbody>
-		</table>
-	}
-	if len(v.TroopsIncoming) > 0 || len(v.TroopsOut) > 0 {
-		<h2>Movements</h2>
-		<table cellpadding="1" cellspacing="1" class="under_progress">
+		<table class="troop_details" cellpadding="1" cellspacing="1">
 			<thead>
 				<tr>
-					<td>Movement</td>
-					<td>Troops</td>
-					<td>Arrival</td>
+					<td class="role"><a href={ templ.URL(karteLink(worldPath, r.FromTileID)) }>{ r.FromName }</a></td>
+					<td colspan="10"><a href="#" onclick="return false;">Troops from { r.FromName }</a></td>
 				</tr>
 			</thead>
-			<tbody>
-				for _, m := range v.TroopsIncoming {
-					<tr>
-						<td class="desc">{ movementName(m.MovementType) } arriving</td>
-						<td class="num">{ troopList(m.Troops) }</td>
-						<td class="dur">in <span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, m.ArrivalTick))) }</span></td>
-					</tr>
-				}
-				for _, m := range v.TroopsOut {
-					<tr>
-						if m.Returning {
-							<td class="desc">Troops returning</td>
-						} else {
-							<td class="desc">{ movementName(m.MovementType) } on the way</td>
-						}
-						<td class="num">{ troopList(m.Troops) }</td>
-						<td class="dur">in <span id={ t.Next() }>{ formatDuration(support.SecondsOf(ticksUntil(v, m.ArrivalTick))) }</span></td>
-					</tr>
-				}
-			</tbody>
-		</table>
-	}
-	<h2>Send troops</h2>
-	<form method="post" name="snd" action={ templ.URL(worldPath + "/build/send-troops") }>
-		<input type="hidden" name="id" value={ itoa(slot) }/>
-		<table cellpadding="1" cellspacing="1" id="troop_send">
-			<tbody>
-				for _, tt := range tribeUnits(v.Tribe) {
-					<tr>
-						<td><img class={ "unit", "u" + itoa(int(tt)) } src="/assets/img/x.gif" alt={ tt.Name() } title={ tt.Name() }/> { tt.Name() }</td>
-						<td><input class="text" type="text" name={ "t" + itoa(int(tt)) } value="0" maxlength="6" size="5"/> / <a href="#" onclick={ templ.ComponentScript{Call: "document.snd.t" + itoa(int(tt)) + ".value=" + itoa(v.Troops[tt]) + "; return false;"} }>{ itoa(v.Troops[tt]) }</a></td>
-					</tr>
-				}
-				<tr><th>Coordinates:</th><td>(<input class="text" type="text" name="x" value="" maxlength="4" size="3"/> | <input class="text" type="text" name="y" value="" maxlength="4" size="3"/>)</td></tr>
+			@unitRows(tribeOr(r.FromTribe, v.Tribe), r.Troops, true)
+			<tbody class="infos">
 				<tr>
-					<th>Mission:</th>
-					<td>
-						<label><input type="radio" name="c" value="reinforce" checked="checked"/> Reinforcement</label><br/>
-						<label><input type="radio" name="c" value="attack"/> Attack: normal</label><br/>
-						<label><input type="radio" name="c" value="raid"/> Attack: raid</label>
-					</td>
-				</tr>
-				<tr>
-					<th>Catapult target:</th>
-					<td>
-						<select name="catapult_target" class="dropdown">
-							<option value="0">random</option>
-							for _, bt := range support.TownBuildings() {
-								<option value={ itoa(int(bt)) }>{ bt.Name() }</option>
-							}
-						</select>
+					<th>Upkeep</th>
+					<td colspan="10">
+						<div class="sup">{ i64toa(support.TroopUpkeep(r.Troops)) }<img class="r4" src="/assets/img/x.gif" title="Crop" alt="Crop"/> per hour</div>
+						<div class="sback"><span class="none" title="Sending reinforcements back is not available yet"><b>Send back</b></span></div>
 					</td>
 				</tr>
 			</tbody>
 		</table>
-		<p><a class="build" href="#" onclick="this.closest('form').submit(); return false;">ok</a></p>
-	</form>
+	}
+	if len(v.Abroad) > 0 {
+		<h4>Troops in other villages</h4>
+		for _, p := range v.Abroad {
+			<table class="troop_details" cellpadding="1" cellspacing="1">
+				<thead>
+					<tr>
+						<td class="role"><a href={ templ.URL(karteLink(worldPath, v.TileID)) }>{ v.Name }</a></td>
+						<td colspan="10"><a href={ templ.URL(karteLink(worldPath, p.ToTileID)) }>Reinforcement for { p.ToName }</a></td>
+					</tr>
+				</thead>
+				@unitRows(v.Tribe, p.Troops, true)
+				<tbody class="infos">
+					<tr>
+						<th>Upkeep</th>
+						<td colspan="10">
+							<div class="sup">{ i64toa(support.TroopUpkeep(p.Troops)) }<img class="r4" src="/assets/img/x.gif" title="Crop" alt="Crop"/> per hour</div>
+							<div class="sback"><span class="none" title="Sending reinforcements back is not available yet"><b>Send back</b></span></div>
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		}
+	}
+	{{ walking := walkingParties(v) }}
+	if len(walking) > 0 {
+		<h4>Troops on their way</h4>
+		for _, m := range walking {
+			@movementTable(worldPath, v, m, false, t)
+		}
+	}
+}
+
+// unitRows renders the units row (sprites of the tribe's ten units) and
+// the counts row of a troop_details table; without counts every cell
+// shows "?" (a foreign party under way, 16_incomming.tpl:40-57).
+templ unitRows(tribe support.Tribe, troops support.Troops, counts bool) {
+	<tbody class="units">
+		<tr>
+			<th>&nbsp;</th>
+			for _, tt := range tribeUnits(tribe) {
+				<td><img src="/assets/img/x.gif" class={ "unit", "u" + itoa(int(tt)) } title={ tt.Name() } alt={ tt.Name() }/></td>
+			}
+		</tr>
+		<tr>
+			<th>Troops</th>
+			for _, tt := range tribeUnits(tribe) {
+				if !counts {
+					<td class="none">?</td>
+				} else if troops[tt] == 0 {
+					<td class="none">0</td>
+				} else {
+					<td>{ i64toa(troops[tt]) }</td>
+				}
+			}
+		</tr>
+	</tbody>
+}
+
+// movementTable is one party under way (16_incomming.tpl, 16_walking.tpl):
+// where it comes from and what it does to whom, its units, the bounty a
+// returning party carries, the catapult target of an attack, and the
+// arrival with its countdown.
+templ movementTable(worldPath string, v *village_overview.Village, m village_overview.TroopMovement, incoming bool, t *Timers) {
+	{{ seconds := support.SecondsOf(ticksUntil(v, m.ArrivalTick)) }}
+	<table class="troop_details" cellpadding="1" cellspacing="1">
+		<thead>
+			<tr>
+				if m.Returning || !incoming {
+					<td class="role"><a href={ templ.URL(karteLink(worldPath, v.TileID)) }>{ v.Name }</a></td>
+				} else {
+					<td class="role"><a href={ templ.URL(karteLink(worldPath, m.FromTileID)) }>{ m.FromName }</a></td>
+				}
+				<td colspan="10"><a href={ templ.URL(karteLink(worldPath, m.ToTileID)) }>{ movementLabel(m) }</a></td>
+			</tr>
+		</thead>
+		@unitRows(tribeOr(m.FromTribe, v.Tribe), m.Troops, showCounts(v, m))
+		if m.Returning && m.Resources != (support.Resources{}) {
+			<tbody class="goods">
+				<tr>
+					<th>Bounty</th>
+					<td colspan="10">
+						<div class="res"><img class="r1" src="/assets/img/x.gif" alt="Lumber" title="Lumber"/>{ i64toa(m.Resources[0]) } | <img class="r2" src="/assets/img/x.gif" alt="Clay" title="Clay"/>{ i64toa(m.Resources[1]) } | <img class="r3" src="/assets/img/x.gif" alt="Iron" title="Iron"/>{ i64toa(m.Resources[2]) } | <img class="r4" src="/assets/img/x.gif" alt="Crop" title="Crop"/>{ i64toa(m.Resources[3]) }</div>
+						<div class="carry"><img class="car" src="/assets/img/x.gif" alt="carry" title="carry"/>{ i64toa(m.Resources[0] + m.Resources[1] + m.Resources[2] + m.Resources[3]) }/{ i64toa(carryCapacity(m.Troops)) }</div>
+					</td>
+				</tr>
+			</tbody>
+		}
+		if !incoming && m.MovementType == support.MovementAttack && hasCatapults(m.Troops) && !m.TargetIsOasis {
+			<tbody>
+				<tr>
+					<th>Catapult target</th>
+					<td style="text-align: center" colspan="5">{ targetName(m.CatapultTarget) }</td>
+					<td style="text-align: center" colspan="5">{ secondTargetName(m) }</td>
+				</tr>
+			</tbody>
+		}
+		<tbody class="infos">
+			<tr>
+				<th>Arrival</th>
+				<td colspan="10">
+					<div class="in small"><span id={ t.Next() }>{ formatDuration(seconds) }</span> h</div>
+					<div class="at small">at { clockAt(seconds) }</div>
+				</td>
+			</tr>
+		</tbody>
+	</table>
 }

@@ -16,7 +16,7 @@ var _ cqrs.Command = (*SettleCommand)(nil)
 // with VillageCreated and the Main Building every village has. The
 // village_founding processor sends it, after AnnounceCommand, once the
 // party has arrived and the tile is still a free village tile, with the
-// tile's layout.
+// tile's layout and the world's tick, from which the village produces.
 type SettleCommand struct {
 	WorldID         uuid.UUID
 	VillageID       uuid.UUID
@@ -27,6 +27,7 @@ type SettleCommand struct {
 	Tribe           support.Tribe
 	Speed           int
 	Layout          [18]support.BuildingType
+	CurrentTick     int64
 }
 
 func (c SettleCommand) CommandType() string { return "found_village.SettleCommand" }
@@ -60,6 +61,7 @@ func settleDecide(s settleState, cmd SettleCommand) ([]cqrs.Event, error) {
 			IsCapital:           false,
 			ResourceFieldLayout: cmd.Layout,
 			SpeedMultiplier:     max(cmd.Speed, 1),
+			Tick:                cmd.CurrentTick,
 		},
 		// As create_village: every village starts with a Main Building.
 		&events.BuildingCompleted{
@@ -69,6 +71,7 @@ func settleDecide(s settleState, cmd SettleCommand) ([]cqrs.Event, error) {
 			BuildingType: support.MainBuilding,
 			Slot:         support.MainBuildingSlot,
 			NewLevel:     1,
+			Tick:         cmd.CurrentTick,
 		},
 	}, nil
 }

@@ -21,13 +21,15 @@ var _ cqrs.Command = (*Command)(nil)
 // are done: Amount is how many finished since the last command (one per
 // training time, as the original trained them one by one), never more
 // than remain. TroopType is supplied by the processor from the
-// TroopTrainingQueued data it tracked.
+// TroopTrainingQueued data it tracked, CurrentTick is the world's tick the
+// units are done at: they eat from then on.
 type Command struct {
-	WorldID   uuid.UUID
-	VillageID uuid.UUID
-	QueueID   uuid.UUID
-	TroopType support.TroopType
-	Amount    int
+	WorldID     uuid.UUID
+	VillageID   uuid.UUID
+	QueueID     uuid.UUID
+	TroopType   support.TroopType
+	Amount      int
+	CurrentTick int64
 }
 
 func (c Command) CommandType() string { return "complete_troop_training.Command" }
@@ -56,6 +58,13 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 	switch event := envelope.Event.(type) {
 	case *events.VillageCreated:
 		s.villageExists = true
+	case *events.VillageConquered:
+		// Conquest cancels the training queue (EVENTMODELING_CORRECTIONS
+		// #4): nothing queued before it completes.
+		for queueID := range s.pending {
+			s.completed[queueID] = struct{}{}
+		}
+		s.pending = make(map[uuid.UUID]pendingTraining)
 	case *events.TroopTrainingQueued:
 		s.pending[event.QueueID] = pendingTraining{TroopType: event.TroopType, Amount: event.Amount}
 	case *events.TroopTrainingCompleted:
@@ -94,6 +103,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 			QueueID:   cmd.QueueID,
 			TroopType: cmd.TroopType,
 			Amount:    amount,
+			Tick:      cmd.CurrentTick,
 		},
 	}, nil
 }

@@ -50,7 +50,8 @@ func (c DemolishBuildingCommand) AggregateID() string { return c.VillageID.Strin
 var _ cqrs.Command = (*CompleteDemolitionCommand)(nil)
 
 // CompleteDemolitionCommand is dispatched by automation when a demolition's
-// timer expires.
+// timer expires, with the world's tick (CurrentTick) the building loses
+// its level at.
 type CompleteDemolitionCommand struct {
 	WorldID      uuid.UUID
 	VillageID    uuid.UUID
@@ -58,6 +59,7 @@ type CompleteDemolitionCommand struct {
 	Slot         int
 	BuildingType support.BuildingType
 	NewLevel     int
+	CurrentTick  int64
 }
 
 func (c CompleteDemolitionCommand) CommandType() string {
@@ -109,6 +111,9 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 		s.speed = max(event.SpeedMultiplier, 1)
 		s.villageExists = true
 		s.playerID = event.PlayerID
+
+	case *events.VillageConquered:
+		s.playerID = event.NewOwnerID
 
 	case *events.BuildingQueued:
 		s.slotBusy[event.Slot] = true
@@ -259,6 +264,7 @@ func decideCompleteDemolition(s state, cmd CompleteDemolitionCommand) ([]cqrs.Ev
 			Slot:         cmd.Slot,
 			FromLevel:    cmd.NewLevel + 1,
 			ToLevel:      cmd.NewLevel,
+			Tick:         cmd.CurrentTick,
 		},
 	}, nil
 }

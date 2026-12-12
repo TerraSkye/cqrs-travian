@@ -61,6 +61,11 @@ func evolveWrite(s writeState, envelope *cqrs.Envelope) writeState {
 
 	case *events.VillageFounded:
 		s.villageOwner[event.VillageID] = event.PlayerID
+
+	case *events.VillageConquered:
+		// The village changes hands: the previous owner may no longer
+		// switch to it, the new one may.
+		s.villageOwner[event.VillageID] = event.NewOwnerID
 	}
 	return s
 }

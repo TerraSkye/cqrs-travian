@@ -13,13 +13,20 @@ func init() {
 	cqrs.RegisterEvent(&AllianceRoleChanged{})
 }
 
+// AllianceRoleChanged records a member's new position (title) and
+// permission bits (Alliance::changeUserPermissions, changepos.tpl).
 type AllianceRoleChanged struct {
-	WorldID    uuid.UUID
-	AllianceID uuid.UUID
-	PlayerID   uuid.UUID
-	OldRole    support.AllianceRole
-	NewRole    support.AllianceRole
-	ChangedBy  uuid.UUID
+	WorldID        uuid.UUID
+	AllianceID     uuid.UUID
+	PlayerID       uuid.UUID
+	OldRole        support.AllianceRole
+	NewRole        support.AllianceRole
+	ChangedBy      uuid.UUID
+	OldPermissions support.AlliancePermissions
+	NewPermissions support.AlliancePermissions
+	OldTitle       string
+	NewTitle       string
+	Tick           int64
 }
 
 func (e AllianceRoleChanged) EventType() string {

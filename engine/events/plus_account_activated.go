@@ -1,6 +1,8 @@
 package events
 
 import (
+	"cqrs-travian/engine/support"
+
 	"github.com/google/uuid"
 	cqrs "github.com/terraskye/eventsourcing"
 )
@@ -11,11 +13,14 @@ func init() {
 	cqrs.RegisterEvent(&PlusAccountActivated{})
 }
 
+// PlusAccountActivated records one activation (or extension) of a Plus
+// menu feature: the Plus account or one of the +25% production bonuses.
 type PlusAccountActivated struct {
 	WorldID       uuid.UUID
 	PlayerID      uuid.UUID
-	ActivatedTick int64 // Tick when Plus was activated
-	ExpiresTick   int64 // Tick when Plus expires
+	Feature       support.PlusFeature // which feature; empty means the Plus account (older events)
+	ActivatedTick int64               // Tick when it was activated
+	ExpiresTick   int64               // Tick when it expires
 	GoldSpent     int
 }
 

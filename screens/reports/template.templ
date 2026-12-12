@@ -88,7 +88,11 @@ templ page(d pageData) {
 templ detail(worldPath string, r battle_reports.Report) {
 	<h1>{ r.Title() }</h1>
 	@side("Attacker", r.Attacker)
-	@side("Defender", r.Defender)
+	if r.Scout {
+		@scoutedSide("Defender", r)
+	} else {
+		@side("Defender", r.Defender)
+	}
 	<table cellpadding="1" cellspacing="1" class="report_info">
 		<tbody>
 			if r.Loot != (support.Resources{}) {
@@ -97,8 +101,51 @@ templ detail(worldPath string, r battle_reports.Report) {
 			if r.WallDamage > 0 {
 				<tr><th>Wall</th><td>damaged by { strconv.Itoa(r.WallDamage) } levels</td></tr>
 			}
-			for slot, lv := range r.BuildingDamage {
-				<tr><th>Building</th><td>slot { strconv.Itoa(slot) } damaged by { strconv.Itoa(lv) } levels</td></tr>
+			if len(r.CatapultTargets) > 0 {
+				<tr>
+					<th>Catapults</th>
+					<td>
+						if len(r.BuildingHits) == 0 {
+							The target was not damaged.
+						}
+						for _, hit := range r.BuildingHits {
+							if hit.To == 0 {
+								{ buildingName(hit.Type, hit.Slot) } destroyed.
+							} else {
+								{ buildingName(hit.Type, hit.Slot) } damaged from level { strconv.Itoa(hit.From) } to level { strconv.Itoa(hit.To) }.
+							}
+							<br/>
+						}
+					</td>
+				</tr>
+			}
+			if r.ChiefMessage() != "" {
+				<tr><th>Information</th><td>{ r.ChiefMessage() }</td></tr>
+			}
+			if r.Scout {
+				<tr>
+					<th>Information</th>
+					<td>
+						switch {
+							case !r.ScoutsSurvived:
+								<span class="none">No information: none of the scouts came back.</span>
+							case r.ScoutOption == support.ScoutResources:
+								<img class="r1" src="/assets/img/x.gif" alt="Lumber"/>{ strconv.FormatInt(r.ResourcesFound[0], 10) } | <img class="r2" src="/assets/img/x.gif" alt="Clay"/>{ strconv.FormatInt(r.ResourcesFound[1], 10) } | <img class="r3" src="/assets/img/x.gif" alt="Iron"/>{ strconv.FormatInt(r.ResourcesFound[2], 10) } | <img class="r4" src="/assets/img/x.gif" alt="Crop"/>{ strconv.FormatInt(r.ResourcesFound[3], 10) }
+								<br/>
+								Total Resources: { strconv.FormatInt(r.ResourcesFound[0]+r.ResourcesFound[1]+r.ResourcesFound[2]+r.ResourcesFound[3], 10) }
+							case r.Defences != nil:
+								if r.Defences.PalaceLevel > 0 {
+									Palace level: { strconv.Itoa(r.Defences.PalaceLevel) }
+								} else {
+									Residence level: { strconv.Itoa(r.Defences.ResidenceLevel) }
+								}
+								<br/>
+								Wall level: { strconv.Itoa(r.Defences.WallLevel) }
+								<br/>
+								Total crannies capacity: { strconv.FormatInt(r.Defences.CrannyCapacity, 10) }
+						}
+					</td>
+				</tr>
 			}
 		</tbody>
 	</table>
@@ -126,6 +173,35 @@ templ side(label string, s battle_reports.Side) {
 				<th>Casualties</th>
 				for _, tt := range unitTypes(s.Troops) {
 					<td>{ strconv.FormatInt(s.Losses[tt], 10) }</td>
+				}
+			</tr>
+		</tbody>
+	</table>
+}
+
+// scoutedSide is the defender's table of a scout report: the troops the
+// scouts found, or "?" when none survived to tell (the legacy $data_fail).
+templ scoutedSide(label string, r battle_reports.Report) {
+	<table cellpadding="1" cellspacing="1" class="troop_details">
+		<thead>
+			<tr><th colspan="11">{ label }: { r.Defender.VillageName }</th></tr>
+			<tr>
+				for _, tt := range unitTypes(r.TroopsFound) {
+					<td><img class={ "unit", "u" + strconv.Itoa(int(tt)) } src="/assets/img/x.gif" alt={ tt.Name() } title={ tt.Name() }/></td>
+				}
+			</tr>
+		</thead>
+		<tbody class="units">
+			<tr>
+				<th>Troops</th>
+				if !r.ScoutsSurvived {
+					<td>?</td>
+				} else if len(r.TroopsFound) == 0 {
+					<td class="none">none</td>
+				} else {
+					for _, tt := range unitTypes(r.TroopsFound) {
+						<td>{ strconv.FormatInt(r.TroopsFound[tt], 10) }</td>
+					}
 				}
 			</tr>
 		</tbody>

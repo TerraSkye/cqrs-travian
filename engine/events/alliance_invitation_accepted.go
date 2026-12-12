@@ -11,11 +11,14 @@ func init() {
 	cqrs.RegisterEvent(&AllianceInvitationAccepted{})
 }
 
+// AllianceInvitationAccepted closes an invitation; AllianceMemberJoined
+// follows it on the same stream.
 type AllianceInvitationAccepted struct {
 	WorldID      uuid.UUID
 	AllianceID   uuid.UUID
 	InvitationID uuid.UUID
 	PlayerID     uuid.UUID
+	Tick         int64
 }
 
 func (e AllianceInvitationAccepted) EventType() string {

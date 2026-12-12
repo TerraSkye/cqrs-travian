@@ -1,0 +1,253 @@
+package a2b
+
+import (
+	villageui "cqrs-travian/engine/slices/village_overview/ui"
+	"cqrs-travian/engine/support"
+	"cqrs-travian/screens/layout"
+)
+
+templ page(d pageData) {
+	{{ worldPath := "/" + d.WorldID }}
+	<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+	<html>
+		<head>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<title>Travian - Send Troops</title>
+			<link rel="shortcut icon" href="/assets/favicon.ico"/>
+			<meta http-equiv="cache-control" content="max-age=0"/>
+			<meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+			<link href="/assets/gpack/travian_default/lang/en/compact.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/lang/en/lang.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/travian.css" rel="stylesheet" type="text/css"/>
+			<script src="/assets/mt-full.js" type="text/javascript"></script>
+			<script src="/assets/new.js" type="text/javascript"></script>
+			<script src="/assets/unx.js" type="text/javascript"></script>
+			<script type="text/javascript">
+				window.addEvent('domready', start);
+			</script>
+		</head>
+		<body class="v35 ie ie8">
+			<div class="wrapper">
+				<div id="dynamic_header"></div>
+				@layout.TopNav(worldPath)
+				<div id="mid">
+					@layout.SideNavi(d.Username)
+					<div id="content" class="a2b">
+						if d.Village == nil {
+							<h1>Send Troops</h1>
+							<p><em>No village.</em></p>
+						} else if d.Confirm != nil {
+							@confirm(worldPath, d)
+						} else {
+							@form(worldPath, d)
+						}
+					</div>
+					<div id="side_info"></div>
+					<div class="clear"></div>
+				</div>
+				@layout.Footer()
+				if d.Village != nil {
+					@villageui.ResourceBar(d.Village)
+				}
+				@layout.ServerTime()
+			</div>
+		</body>
+	</html>
+}
+
+// form is the first step (units_<tribe>.tpl and search.tpl): the troop
+// grid with a link per unit that fills its box, and the target with the
+// mission radios.
+templ form(worldPath string, d pageData) {
+	{{ v := d.Village }}
+	<h1>Send Troops</h1>
+	if d.Note != "" {
+		<p class="error">{ d.Note }</p>
+	}
+	<form method="post" name="snd" action={ templ.URL(worldPath + "/a2b") }>
+		<input name="b" value="1" type="hidden"/>
+		<table id="troops" cellpadding="1" cellspacing="1">
+			<tbody>
+				for _, row := range troopGrid() {
+					<tr>
+						for _, cell := range row {
+							{{ tt := unitAt(v.Tribe, cell.Index) }}
+							if tt == 0 {
+								<td class={ cell.Class }></td>
+							} else {
+								<td class={ cell.Class }>
+									<img class={ "unit", "u" + itoa(int(tt)) } src="/assets/img/x.gif" title={ tt.Name() } alt={ tt.Name() }/>
+									if v.Troops[tt] <= 0 {
+										<input class="text" disabled="disabled" name={ "t" + itoa(cell.Index) } value="" maxlength="6" type="text"/>
+										<span class="none">(0)</span>
+									} else {
+										<input class="text" name={ "t" + itoa(cell.Index) } value="" maxlength="6" type="text"/>
+										<a href="#" onclick={ templ.ComponentScript{Call: "document.snd.t" + itoa(cell.Index) + ".value=" + i64toa(v.Troops[tt]) + "; return false;"} }>({ i64toa(v.Troops[tt]) })</a>
+									}
+								</td>
+							}
+						}
+					</tr>
+				}
+			</tbody>
+		</table>
+		<table id="coords" cellpadding="1" cellspacing="1">
+			<tbody>
+				<tr>
+					<td class="sel">
+						<label>
+							if d.OasisOnly {
+								<input class="radio" name="c" value="2" type="radio" disabled="disabled"/>
+							} else if d.Mission == missionReinforce {
+								<input class="radio" name="c" value="2" type="radio" checked="checked"/>
+							} else {
+								<input class="radio" name="c" value="2" type="radio"/>
+							}
+							Reinforcement
+						</label>
+					</td>
+					<td class="vil">
+						<span>Village:</span>
+						<input class="text" name="dname" value={ d.DName } maxlength="20" type="text"/>
+					</td>
+				</tr>
+				<tr>
+					<td class="sel">
+						<label>
+							if d.OasisOnly {
+								<input class="radio" name="c" value="3" type="radio" disabled="disabled"/>
+							} else if d.Mission == missionAttack {
+								<input class="radio" name="c" value="3" type="radio" checked="checked"/>
+							} else {
+								<input class="radio" name="c" value="3" type="radio"/>
+							}
+							Normal attack
+						</label>
+					</td>
+					<td class="or">or</td>
+				</tr>
+				<tr>
+					<td class="sel">
+						<label>
+							if d.Mission == missionRaid {
+								<input class="radio" name="c" value="4" type="radio" checked="checked"/>
+							} else {
+								<input class="radio" name="c" value="4" type="radio"/>
+							}
+							Raid
+						</label>
+					</td>
+					<td class="target">
+						<span>x:</span>
+						<input class="text" name="x" value={ d.X } maxlength="4" type="text"/>
+						<span>y:</span>
+						<input class="text" name="y" value={ d.Y } maxlength="4" type="text"/>
+					</td>
+				</tr>
+			</tbody>
+		</table>
+		<button value="ok" name="s1" id="btn_ok" class="trav_buttons" onclick="this.disabled=true;this.form.submit();">Ok</button>
+	</form>
+	<p class="error">{ d.Error }</p>
+}
+
+// confirm is the second step (attack.tpl): the destination, the party,
+// the scouting or catapult options, the arrival and the ok button that
+// sends.
+templ confirm(worldPath string, d pageData) {
+	{{ v := d.Village }}
+	{{ c := d.Confirm }}
+	{{ units := tribeUnits(v.Tribe) }}
+	<h1>{ missionName(c.Mission) } to { c.TargetName }</h1>
+	<form method="post" name="snd" action={ templ.URL(worldPath + "/a2b") }>
+		<table id="short_info" cellpadding="1" cellspacing="1">
+			<tbody>
+				<tr>
+					<th>Destination:</th>
+					<td><a href={ templ.URL(karteLink(worldPath, c.Tile.TileID)) }>{ c.TargetName } ({ itoa(c.Tile.Coordinate.X()) }|{ itoa(c.Tile.Coordinate.Y()) })</a></td>
+				</tr>
+				<tr>
+					<th>Owner:</th>
+					<td>{ c.Owner }</td>
+				</tr>
+			</tbody>
+		</table>
+		<table class="troop_details" cellpadding="1" cellspacing="1">
+			<thead>
+				<tr>
+					<td>{ c.TargetName }</td>
+					<td colspan="10">{ missionName(c.Mission) } to { c.TargetName }</td>
+				</tr>
+			</thead>
+			<tbody class="units">
+				<tr>
+					<td></td>
+					for _, tt := range units {
+						<td><img src="/assets/img/x.gif" class={ "unit", "u" + itoa(int(tt)) } title={ tt.Name() } alt={ tt.Name() }/></td>
+					}
+				</tr>
+				<tr>
+					<th>Troops</th>
+					for i := range units {
+						if c.Counts[i+1] == 0 {
+							<td class="none">0</td>
+						} else {
+							<td>{ i64toa(c.Counts[i+1]) }</td>
+						}
+					}
+				</tr>
+			</tbody>
+			if c.Mission == missionScout {
+				<tbody class="options">
+					<tr>
+						<th>Options</th>
+						<td colspan="10">
+							<input class="radio" name="spy" value="1" checked="checked" type="radio"/>Scout resources and troops<br/>
+							<input class="radio" name="spy" value="2" type="radio"/>Scout defences and troops
+						</td>
+					</tr>
+				</tbody>
+			}
+			if c.Catapults > 0 && c.Mission == missionAttack {
+				<tbody class="cata">
+					<tr>
+						<th>Destination:</th>
+						<td colspan="10">
+							@villageui.CatapultSelect("ctar1", v, false)
+							if v.CanAimTwoRows() && c.Catapults >= support.CatapultsForTwoTargets {
+								@villageui.CatapultSelect("ctar2", v, true)
+							}
+							<span class="info">(will be attacked by catapult(s))</span>
+						</td>
+					</tr>
+				</tbody>
+			} else if c.Catapults > 0 && c.Mission == missionRaid {
+				<tbody class="infos">
+					<tr>
+						<th>Destination:</th>
+						<td colspan="10">Warning: Catapult will <b>ONLY</b> shoot with a normal attack (they dont shoot with raids!)</td>
+					</tr>
+				</tbody>
+			}
+			<tbody class="infos">
+				<tr>
+					<th>Arrived:</th>
+					<td colspan="10">
+						<div class="in">in { formatDuration(c.Seconds) }</div>
+						<div class="at">at <span id="tp2">{ clockAt(c.Seconds) }</span><span> hours</span></div>
+					</td>
+				</tr>
+			</tbody>
+		</table>
+		for i := 1; i <= 10; i++ {
+			<input name={ "t" + itoa(i) } value={ i64toa(c.Counts[i]) } type="hidden"/>
+		}
+		<input name="x" value={ itoa(c.Tile.Coordinate.X()) } type="hidden"/>
+		<input name="y" value={ itoa(c.Tile.Coordinate.Y()) } type="hidden"/>
+		<input name="ckey" value={ c.Tile.OasisID.String() } type="hidden"/>
+		<input name="id" value="39" type="hidden"/>
+		<input name="a" value="533374" type="hidden"/>
+		<input name="c" value={ itoa(c.Mission) } type="hidden"/>
+		<p class="btn"><a class="build" href="#" id="btn_ok" onclick="this.closest('form').submit(); return false;">ok</a></p>
+	</form>
+}

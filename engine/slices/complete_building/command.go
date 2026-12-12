@@ -17,6 +17,9 @@ var (
 
 var _ cqrs.Command = (*Command)(nil)
 
+// Command completes the queued job; the building_completion processor
+// sends it with the world's tick (CurrentTick), from which the new level
+// produces, stores or eats.
 type Command struct {
 	WorldID      uuid.UUID
 	VillageID    uuid.UUID
@@ -24,6 +27,7 @@ type Command struct {
 	BuildingType support.BuildingType
 	Slot         int
 	NewLevel     int
+	CurrentTick  int64
 }
 
 func (c Command) CommandType() string { return "complete_building.Command" }
@@ -77,6 +81,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 			BuildingType: cmd.BuildingType,
 			Slot:         cmd.Slot,
 			NewLevel:     cmd.NewLevel,
+			Tick:         cmd.CurrentTick,
 		},
 	}, nil
 }

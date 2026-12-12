@@ -22,15 +22,15 @@ type BattleInput struct {
 	AttackerPop   int
 	BreweryLevel  int // the attacker's Brewery (Teutons)
 
-	Defenders        []Army // the village's own troops first, then each reinforcement
-	DefenderTribe    Tribe
-	DefenderPop      int
-	WallLevel        int
-	ResidenceLevel   int // Residence or Palace, the higher
-	StonemasonLevel  int
-	CatapultTarget   BuildingType // 0: none chosen
-	CatapultTargetLv int          // the target's level
+	Defenders       []Army // the village's own troops first, then each reinforcement
+	DefenderTribe   Tribe
+	DefenderPop     int
+	WallLevel       int
+	ResidenceLevel  int // Residence or Palace, the higher
+	StonemasonLevel int
 
+	// Raid fights with raid losses and leaves the rams and catapults idle
+	// (Automation::sendunitsComplete only resolves siege for type 3).
 	Raid bool
 }
 
@@ -49,7 +49,11 @@ type BattleOutcome struct {
 
 	Bounty         int64 // what the survivors can carry
 	WallLevelAfter int
-	TargetLvAfter  int // the catapult target's level after the battle
+	// CatapultDamage is what the surviving catapults do to the buildings
+	// they are aimed at (Battle::calculateCatapultsDamage); the caller
+	// applies it to each target with NewBuildingLevel, split over two
+	// targets when there are two rows.
+	CatapultDamage float64
 }
 
 // sigma is the siege efficiency curve (Battle.php $sigma).
@@ -83,7 +87,8 @@ func wallFactor(tribe Tribe) float64 {
 }
 
 // Battle resolves an attack or raid as Battle::calculateBattle did (type 3
-// normal, type 4 raid), without heroes, artifacts or scouting.
+// normal, type 4 raid), without heroes or artifacts; Scouting resolves a
+// scouting mission (type 1).
 func Battle(in BattleInput) BattleOutcome {
 	var out BattleOutcome
 	var ap, cap, dp, cdp float64
@@ -244,15 +249,14 @@ func Battle(in BattleInput) BattleOutcome {
 		durability = d / 100
 	}
 	out.WallLevelAfter = in.WallLevel
-	if rams > 0 && in.WallLevel > 0 {
+	if rams > 0 && in.WallLevel > 0 && !in.Raid {
 		rams -= int(math.Round(float64(rams) * out.AttackerLossRatio))
 		ramLevel := in.Attacker.WeaponLevels[ramOf(in.AttackerTribe)]
 		upgrade := math.Round(200*math.Pow(1.0205, float64(ramLevel))) / 200
 		damage := siegeDamage(rams, upgrade, durability, ratio, 1)
-		out.WallLevelAfter = newLevel(in.WallLevel, damage)
+		out.WallLevelAfter = NewBuildingLevel(in.WallLevel, damage)
 	}
-	out.TargetLvAfter = in.CatapultTargetLv
-	if catapults > 0 && in.CatapultTarget != 0 && in.CatapultTargetLv > 0 {
+	if catapults > 0 && !in.Raid {
 		catapults -= int(math.Round(float64(catapults) * out.AttackerLossRatio))
 		cataLevel := in.Attacker.WeaponLevels[catapultOf(in.AttackerTribe)]
 		upgrade := math.Round(200*math.Pow(1.0205, float64(cataLevel))) / 200
@@ -261,8 +265,7 @@ func Battle(in BattleInput) BattleOutcome {
 			defPop = 1
 		}
 		cataMorale := math.Min(math.Max(math.Pow(float64(in.AttackerPop)/defPop, 0.3), 1), 3)
-		damage := siegeDamage(catapults, upgrade, durability, ratio, cataMorale)
-		out.TargetLvAfter = newLevel(in.CatapultTargetLv, damage)
+		out.CatapultDamage = siegeDamage(catapults, upgrade, durability, ratio, cataMorale)
 	}
 
 	// Bounty: what the survivors carry.
@@ -298,8 +301,9 @@ func siegeDamage(engines int, upgrade, durability, ratio, morale float64) float6
 	return 4 * sigma(ratio) * efficiency * upgrade / morale
 }
 
-// newLevel is Battle::calculateNewBuildingLevel.
-func newLevel(level int, damage float64) int {
+// NewBuildingLevel is Battle::calculateNewBuildingLevel: the level a
+// building at level is left at after damage.
+func NewBuildingLevel(level int, damage float64) int {
 	damage -= 0.5
 	if damage < 0 {
 		return level

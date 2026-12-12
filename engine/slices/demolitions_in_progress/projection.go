@@ -26,6 +26,7 @@ type Demolition struct {
 	BuildingType support.BuildingType
 	NewLevel     int
 	EndTick      int64
+	CurrentTick  int64 // the world's tick when the item was claimed
 }
 
 // TodoList lists the demolitions in progress, at most one per village, until
@@ -63,11 +64,16 @@ func (l *TodoList) Reset(context.Context) error {
 	return nil
 }
 
-// Claim leases the demolitions whose timer has expired.
+// Claim leases the demolitions whose timer has expired, each with the
+// tick it was claimed at.
 func (l *TodoList) Claim(ctx context.Context, req automation.ClaimRequest) ([]infra.Todo[Demolition], error) {
-	return l.todo.Claim(ctx, req, func(d Demolition) bool {
+	claimed, err := l.todo.Claim(ctx, req, func(d Demolition) bool {
 		return d.EndTick <= l.ticks.Get(d.WorldID)
 	})
+	for i := range claimed {
+		claimed[i].Item.CurrentTick = l.ticks.Get(claimed[i].Item.WorldID)
+	}
+	return claimed, err
 }
 
 func (l *TodoList) onBuildingDemolitionQueued(ctx context.Context, event *events.BuildingDemolitionQueued) error {

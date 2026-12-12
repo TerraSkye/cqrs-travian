@@ -31,6 +31,14 @@ type TileReadModel struct {
 	IsCapital  bool
 	TileID     int // the tile's id on the map, for map links
 	Size       int // the world's size, for distances
+
+	// IsOasis is an oasis tile; OasisID is its aggregate's id
+	// (support.OasisID) and Seed the world's seed its first animals are
+	// rolled from (support.InitialOasisAnimals); Speed is the world's.
+	IsOasis bool
+	OasisID uuid.UUID
+	Seed    int64
+	Speed   int
 }
 
 func HandleTileQuery(ctx context.Context, query TileQuery) (*TileReadModel, error) {
@@ -52,7 +60,8 @@ func HandleTileQuery(ctx context.Context, query TileQuery) (*TileReadModel, erro
 		return nil, err
 	}
 	info, occupied := villages[query.WorldID][coord]
-	return &TileReadModel{
+	settings := worldSettings[query.WorldID]
+	rm := &TileReadModel{
 		Coordinate: coord,
 		Tile:       tile,
 		IsVillage:  tile.Type() == world.Village,
@@ -64,5 +73,12 @@ func HandleTileQuery(ctx context.Context, query TileQuery) (*TileReadModel, erro
 		IsCapital:  info.IsCapital,
 		TileID:     w.Id(coord),
 		Size:       w.Size(),
-	}, nil
+		IsOasis:    tile.Type() == world.Oasis,
+		Seed:       settings.seed,
+		Speed:      settings.speed,
+	}
+	if rm.IsOasis {
+		rm.OasisID = support.OasisID(query.WorldID, rm.TileID)
+	}
+	return rm, nil
 }

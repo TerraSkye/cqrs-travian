@@ -34,6 +34,7 @@ type Trade struct {
 	MerchantCount int
 	Phase         Phase
 	DueTick       int64 // arrival, then return
+	CurrentTick   int64 // the world's tick when the item was claimed
 	travel        int64
 }
 
@@ -61,8 +62,14 @@ func (l *TodoList) Reset(context.Context) error {
 	return nil
 }
 
+// Claim leases the trades that are due, each with the tick it was
+// claimed at.
 func (l *TodoList) Claim(ctx context.Context, req automation.ClaimRequest) ([]infra.Todo[Trade], error) {
-	return l.todo.Claim(ctx, req, func(t Trade) bool { return t.DueTick <= l.ticks.Get(t.WorldID) })
+	claimed, err := l.todo.Claim(ctx, req, func(t Trade) bool { return t.DueTick <= l.ticks.Get(t.WorldID) })
+	for i := range claimed {
+		claimed[i].Item.CurrentTick = l.ticks.Get(claimed[i].Item.WorldID)
+	}
+	return claimed, err
 }
 
 func (l *TodoList) onMerchantsSent(ctx context.Context, event *events.MerchantsSent) error {

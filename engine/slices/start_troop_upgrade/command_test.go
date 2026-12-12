@@ -30,7 +30,9 @@ func villageReadyForTroop1() state {
 		&events.VillageCreated{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, Tribe: support.Roman},
 		&events.BuildingCompleted{BuildingType: support.Blacksmith, NewLevel: 5},
 		&events.BuildingCompleted{BuildingType: support.Armoury, NewLevel: 5},
-		&events.ResourcesProduced{Amount: support.Resources{20000, 20000, 20000, 20000}},
+		&events.BuildingCompleted{BuildingType: support.Warehouse, Slot: 20, NewLevel: 20},
+		&events.BuildingCompleted{BuildingType: support.Granary, Slot: 21, NewLevel: 20},
+		&events.ResourcesReceived{Amount: support.Resources{20000, 20000, 20000, 20000}},
 	)
 }
 
@@ -113,7 +115,9 @@ func TestStartTroopUpgrade_Guard_NotResearched(t *testing.T) {
 	s := applyEvents(
 		&events.VillageCreated{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, Tribe: support.Roman},
 		&events.BuildingCompleted{BuildingType: support.Blacksmith, NewLevel: 5},
-		&events.ResourcesProduced{Amount: support.Resources{20000, 20000, 20000, 20000}},
+		&events.BuildingCompleted{BuildingType: support.Warehouse, Slot: 20, NewLevel: 20},
+		&events.BuildingCompleted{BuildingType: support.Granary, Slot: 21, NewLevel: 20},
+		&events.ResourcesReceived{Amount: support.Resources{20000, 20000, 20000, 20000}},
 	)
 	// TroopType 2 requires research (not the tribe's basic unit)
 	cmd := Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, TroopType: support.TroopType(2), UpgradeType: support.WeaponUpgrade}
@@ -127,7 +131,9 @@ func TestStartTroopUpgrade_Guard_UpgradeCapReached(t *testing.T) {
 	s := applyEvents(
 		&events.VillageCreated{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, Tribe: support.Roman},
 		&events.BuildingCompleted{BuildingType: support.Blacksmith, NewLevel: 0}, // Blacksmith not built
-		&events.ResourcesProduced{Amount: support.Resources{20000, 20000, 20000, 20000}},
+		&events.BuildingCompleted{BuildingType: support.Warehouse, Slot: 20, NewLevel: 20},
+		&events.BuildingCompleted{BuildingType: support.Granary, Slot: 21, NewLevel: 20},
+		&events.ResourcesReceived{Amount: support.Resources{20000, 20000, 20000, 20000}},
 	)
 	cmd := Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, TroopType: support.TroopType(1), UpgradeType: support.WeaponUpgrade}
 	_, err := decide(s, cmd)
@@ -156,5 +162,31 @@ func TestStartTroopUpgrade_Guard_InsufficientResources(t *testing.T) {
 	_, err := decide(s, cmd)
 	if err != ErrInsufficientResources {
 		t.Fatalf("expected ErrInsufficientResources, got %v", err)
+	}
+}
+
+// The stock is settled to the command's tick.
+func TestStartTroopUpgrade_StockSettlesToTheCommandTick(t *testing.T) {
+	cost, _, _ := support.TroopUpgradeCost(support.TroopType(1), 0)
+	s := applyEvents(
+		&events.VillageCreated{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, Tribe: support.Roman, ResourceFieldLayout: support.ResourceFieldLayout(3)}, // 8 wood per hour
+		&events.BuildingCompleted{BuildingType: support.Blacksmith, NewLevel: 5},
+		&events.BuildingCompleted{BuildingType: support.Warehouse, Slot: 20, NewLevel: 20},
+		&events.BuildingCompleted{BuildingType: support.Granary, Slot: 21, NewLevel: 20},
+		&events.ResourcesReceived{Amount: support.Resources{20000, 20000, 20000, 20000}},
+	)
+	// Leave 8 wood short of the cost: an hour's growth covers it.
+	s = evolve(s, &cqrs.Envelope{Event: &events.ResourcesConsumed{Amount: support.Resources{s.village.Balance[0] - cost[0] + 8, 0, 0, 0}}})
+	cmd := Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, TroopType: support.TroopType(1), UpgradeType: support.WeaponUpgrade, CurrentTick: 1800}
+	if _, err := decide(s, cmd); err != ErrInsufficientResources {
+		t.Fatalf("after half an hour: %v", err)
+	}
+	cmd.CurrentTick = 3600
+	evts, err := decide(s, cmd)
+	if err != nil {
+		t.Fatalf("after an hour: %v", err)
+	}
+	if consumed := evts[1].(*events.ResourcesConsumed); consumed.Tick != 3600 {
+		t.Errorf("ResourcesConsumed.Tick = %d, want 3600", consumed.Tick)
 	}
 }

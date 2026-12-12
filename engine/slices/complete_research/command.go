@@ -45,6 +45,11 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 	switch event := envelope.Event.(type) {
 	case *events.VillageCreated:
 		s.villageExists = true
+	case *events.VillageConquered:
+		// Conquest cancels the research in progress and forgets what was
+		// researched (legacy tdata reset).
+		s.hasActive = false
+		s.researched = make(map[support.TroopType]bool)
 	case *events.ResearchStarted:
 		s.active = event.TroopType
 		s.hasActive = true

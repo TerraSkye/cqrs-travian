@@ -18,11 +18,14 @@ var (
 
 var _ cqrs.Command = (*Command)(nil)
 
+// Command cancels the queued job; the refund is dated CurrentTick, the
+// world's tick side-loaded by the caller.
 type Command struct {
-	WorldID   uuid.UUID
-	VillageID uuid.UUID
-	PlayerID  uuid.UUID
-	QueueID   uuid.UUID
+	WorldID     uuid.UUID
+	VillageID   uuid.UUID
+	PlayerID    uuid.UUID
+	QueueID     uuid.UUID
+	CurrentTick int64
 }
 
 func (c Command) CommandType() string { return "cancel_building.Command" }
@@ -53,6 +56,9 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 	case *events.VillageCreated:
 		s.villageExists = true
 		s.playerID = event.PlayerID
+
+	case *events.VillageConquered:
+		s.playerID = event.NewOwnerID
 
 	case *events.BuildingQueued:
 		s.pending[event.QueueID] = queuedItem{
@@ -120,6 +126,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 			VillageID: cmd.VillageID,
 			Amount:    refunded,
 			Source:    "building_cancelled",
+			Tick:      cmd.CurrentTick,
 		},
 	}, nil
 }

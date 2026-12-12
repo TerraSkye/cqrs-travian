@@ -20,6 +20,14 @@ func village(t *testing.T, evts ...cqrs.Event) *Village {
 	return v
 }
 
+func TestThePlusBonusRaisesTheRate(t *testing.T) {
+	v := village(t, &events.VillageCreated{Tribe: support.Roman, ResourceFieldLayout: support.ResourceFieldLayout(3)}) // 8/8/8/12 per hour
+	v.Bonus = [4]int{25, 0, 0, 25}
+	if got := v.Rate(); got[0] != 10 || got[1] != 8 || got[3] != 15-v.CropConsumption() {
+		t.Errorf("rate with the bonus = %v", got)
+	}
+}
+
 func TestProductionSettlesOverTicks(t *testing.T) {
 	v := village(t, &events.VillageCreated{Tribe: support.Roman, ResourceFieldLayout: support.ResourceFieldLayout(3)}) // 8/8/8/12 per hour
 	if v.Stock(0) != StartingResources {
@@ -87,5 +95,25 @@ func TestCanAffordAtATick(t *testing.T) {
 	}
 	if !v.CanAfford(cost, 3600*2) {
 		t.Error("not affordable after two hours of 8 wood")
+	}
+}
+
+func TestConquestWipesTheTroopsAndGuestsFall(t *testing.T) {
+	movement := uuid.New()
+	v := village(t,
+		&events.VillageCreated{Tribe: support.Roman, ResourceFieldLayout: support.ResourceFieldLayout(3), Tick: 100},
+		&events.TroopTrainingCompleted{QueueID: uuid.New(), TroopType: support.Legionnaire, Amount: 5, Tick: 100},
+		&events.ReinforcementArrived{MovementID: movement, Troops: support.Troops{support.Phalanx: 10}, Tick: 100},
+	)
+	if v.Tick != 100 || v.Stock(100) != StartingResources {
+		t.Fatalf("created at tick 100: tick %d, stock %v", v.Tick, v.Stock(100))
+	}
+	v.Apply(&cqrs.Envelope{Event: &events.BattleResolved{ReinforcementLosses: map[uuid.UUID]support.Troops{movement: {support.Phalanx: 4}}, ResolvedTick: 200}})
+	if v.Guests[support.Phalanx] != 6 {
+		t.Errorf("guests after the battle = %v", v.Guests)
+	}
+	v.Apply(&cqrs.Envelope{Event: &events.VillageConquered{Tribe: support.Gual, Tick: 300}})
+	if len(v.Troops) != 0 || v.Tribe != support.Gual || v.Guests[support.Phalanx] != 6 {
+		t.Errorf("after the conquest: troops %v, tribe %s, guests %v", v.Troops, v.Tribe, v.Guests)
 	}
 }

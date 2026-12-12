@@ -49,6 +49,7 @@ func NewProjector() *cqrs.EventGroupProcessor {
 		cqrs.OnEvent(p.onWorldCreated),
 		cqrs.OnEvent(p.onPlayerJoinedWorld),
 		cqrs.OnEvent(p.onVillageCreated),
+		cqrs.OnEvent(p.onVillageConquered),
 		cqrs.OnEvent(p.onBuildingCompleted),
 		cqrs.OnEvent(p.onBuildingDemolished),
 		cqrs.OnEvent(p.onBuildingDestroyed),
@@ -127,6 +128,21 @@ func (p *projector) onVillageCreated(_ context.Context, event *events.VillageCre
 	villages[event.VillageID] = v
 	if _, ok := accounts[event.PlayerID]; !ok {
 		accounts[event.PlayerID] = &account{worldID: event.WorldID, lastTick: ticks[event.WorldID]}
+	}
+	return nil
+}
+
+// onVillageConquered moves the village's buildings to the new owner's
+// rate from the next tick on; what the previous owner earned up to the
+// last tick stays theirs.
+func (p *projector) onVillageConquered(_ context.Context, event *events.VillageConquered) error {
+	mu.Lock()
+	defer mu.Unlock()
+	if v, ok := villages[event.VillageID]; ok {
+		v.playerID = event.NewOwnerID
+	}
+	if _, ok := accounts[event.NewOwnerID]; !ok {
+		accounts[event.NewOwnerID] = &account{worldID: event.WorldID, lastTick: ticks[event.WorldID]}
 	}
 	return nil
 }

@@ -1,7 +1,9 @@
 // Package village_founding founds the villages whose settlers have
 // arrived: it works off settlers_en_route and sends found_village's
 // SettleCommand for each party, with the tile's layout, as
-// Automation::sendSettlersComplete did.
+// Automation::sendSettlersComplete did; a party whose tile is taken is
+// turned back (TurnBackCommand) and, once home, put back in its village
+// (ReturnCommand), as the legacy's return movement did.
 package village_founding
 
 import (
@@ -11,7 +13,6 @@ import (
 	"cqrs-travian/engine/slices/world_map"
 	"cqrs-travian/engine/support"
 	"cqrs-travian/infra"
-	"log/slog"
 
 	cqrs "github.com/terraskye/eventsourcing"
 	"github.com/terraskye/eventsourcing/automation"
@@ -20,7 +21,6 @@ import (
 type processor struct {
 	bus  cqrs.Dispatcher
 	tile cqrs.QueryGateway[world_map.TileQuery, *world_map.TileReadModel]
-	list *settlers_en_route.TodoList
 }
 
 // NewAutomation works off list, founding a village for every party that
@@ -30,7 +30,6 @@ func NewAutomation(list *settlers_en_route.TodoList, todoList automation.Depende
 	p := &processor{
 		bus:  bus,
 		tile: cqrs.NewQueryGateway[world_map.TileQuery, *world_map.TileReadModel](queryBus),
-		list: list,
 	}
 	return automation.Definition[infra.Todo[settlers_en_route.Party]]{
 		Name:       "village_founding",
@@ -43,17 +42,19 @@ func NewAutomation(list *settlers_en_route.TodoList, todoList automation.Depende
 
 func (p *processor) execute(ctx context.Context, t infra.Todo[settlers_en_route.Party]) error {
 	party := t.Item
+	if party.Phase == settlers_en_route.Returning {
+		_, err := p.bus.Dispatch(ctx, found_village.ReturnCommand{WorldID: party.WorldID, VillageID: party.SourceVillageID, MovementID: party.MovementID, CurrentTick: party.CurrentTick})
+		return err
+	}
 	tile, err := p.tile(ctx, world_map.TileQuery{WorldID: party.WorldID, X: party.Target.X(), Y: party.Target.Y()})
 	if err != nil {
 		return err
 	}
 	if !tile.IsVillage || tile.Occupied {
-		// The legacy game sent the settlers home; without the troop
-		// movement domain they are lost. The party is dropped so it is
-		// not tried again.
-		slog.Warn("settlers arrived at a taken tile", "village", party.NewVillageID, "target", party.Target.String())
-		p.list.Drop(party.NewVillageID)
-		return nil
+		// The tile is taken: the settlers go home (Automation
+		// ::sendSettlersComplete's return movement).
+		_, err := p.bus.Dispatch(ctx, found_village.TurnBackCommand{WorldID: party.WorldID, VillageID: party.SourceVillageID, MovementID: party.MovementID, CurrentTick: party.CurrentTick})
+		return err
 	}
 	if _, err := p.bus.Dispatch(ctx, found_village.AnnounceCommand{
 		WorldID:         party.WorldID,
@@ -75,6 +76,7 @@ func (p *processor) execute(ctx context.Context, t infra.Todo[settlers_en_route.
 		Tribe:           party.Tribe,
 		Speed:           party.Speed,
 		Layout:          support.ResourceFieldLayout(int(tile.Tile.LayoutID())),
+		CurrentTick:     party.CurrentTick,
 	})
 	return err
 }

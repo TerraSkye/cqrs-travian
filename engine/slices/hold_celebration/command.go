@@ -2,6 +2,7 @@ package hold_celebration
 
 import (
 	"context"
+	"cqrs-travian/engine/economy"
 	"cqrs-travian/engine/events"
 	"cqrs-travian/engine/support"
 	"errors"
@@ -22,13 +23,18 @@ var (
 
 var _ cqrs.Command = (*Command)(nil)
 
-// Command holds a celebration of Type in the village.
+// Command holds a celebration of Type in the village. CurrentTick is the
+// world's tick, side-loaded; the stock is settled up to it before the cost
+// is checked. ProductionBonus is the player's Plus production bonus per
+// resource in percent, side-loaded from the village_overview
+// (plus_features) read model.
 type Command struct {
-	WorldID     uuid.UUID
-	VillageID   uuid.UUID
-	PlayerID    uuid.UUID
-	Type        support.CelebrationType
-	CurrentTick int64
+	WorldID         uuid.UUID
+	VillageID       uuid.UUID
+	PlayerID        uuid.UUID
+	Type            support.CelebrationType
+	CurrentTick     int64
+	ProductionBonus [4]int
 }
 
 func (c Command) CommandType() string { return "hold_celebration.Command" }
@@ -36,10 +42,10 @@ func (c Command) CommandType() string { return "hold_celebration.Command" }
 func (c Command) AggregateID() string { return c.VillageID.String() }
 
 type state struct {
+	village       economy.Village // the stock and what produces it
 	villageExists bool
 	playerID      uuid.UUID
 	speed         int
-	resources     support.Resources
 	slotTypes     map[int]support.BuildingType
 	slotLevels    map[int]int
 	pending       map[uuid.UUID]*events.CelebrationStarted
@@ -56,24 +62,14 @@ func initialState() state {
 }
 
 func evolve(s state, envelope *cqrs.Envelope) state {
+	s.village.Apply(envelope)
 	switch event := envelope.Event.(type) {
 	case *events.VillageCreated:
 		s.villageExists = true
 		s.playerID = event.PlayerID
 		s.speed = max(event.SpeedMultiplier, 1)
-		s.resources = support.Resources{750, 750, 750, 750}
-	case *events.ResourcesProduced:
-		for i := range s.resources {
-			s.resources[i] += event.Amount[i]
-		}
-	case *events.ResourcesReceived:
-		for i := range s.resources {
-			s.resources[i] += event.Amount[i]
-		}
-	case *events.ResourcesConsumed:
-		for i := range s.resources {
-			s.resources[i] -= event.Amount[i]
-		}
+	case *events.VillageConquered:
+		s.playerID = event.NewOwnerID
 	case *events.BuildingCompleted:
 		s.slotTypes[event.Slot] = event.BuildingType
 		s.slotLevels[event.Slot] = event.NewLevel
@@ -125,10 +121,9 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 	if len(s.pending) > 0 {
 		return nil, ErrCelebrationInProgress
 	}
-	for i := range c.Cost {
-		if s.resources[i] < c.Cost[i] {
-			return nil, ErrInsufficientResources
-		}
+	s.village.Bonus = cmd.ProductionBonus
+	if !s.village.CanAfford(c.Cost, cmd.CurrentTick) {
+		return nil, ErrInsufficientResources
 	}
 	ticks := support.TicksFor(support.CelebrationDuration(cmd.Type, townHall), s.speed)
 	return []cqrs.Event{
@@ -143,7 +138,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 			StartTick:     cmd.CurrentTick,
 			EndTick:       cmd.CurrentTick + ticks,
 		},
-		&events.ResourcesConsumed{WorldID: cmd.WorldID, VillageID: cmd.VillageID, Amount: c.Cost, Reason: "celebration"},
+		&events.ResourcesConsumed{WorldID: cmd.WorldID, VillageID: cmd.VillageID, Amount: c.Cost, Reason: "celebration", Tick: cmd.CurrentTick},
 	}, nil
 }
 

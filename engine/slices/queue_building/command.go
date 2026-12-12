@@ -2,6 +2,7 @@ package queue_building
 
 import (
 	"context"
+	"cqrs-travian/engine/economy"
 	"cqrs-travian/engine/events"
 	"cqrs-travian/engine/support"
 	"errors"
@@ -32,13 +33,20 @@ var (
 
 var _ cqrs.Command = (*Command)(nil)
 
+// Command queues the construction or upgrade of Slot. CurrentTick is the
+// world's tick, side-loaded by the caller: the stock is settled up to it
+// before the cost is checked. ProductionBonus is the player's Plus
+// production bonus per resource in percent, side-loaded from the
+// village_overview (plus_features) read model like gold is elsewhere.
 type Command struct {
-	WorldID      uuid.UUID
-	VillageID    uuid.UUID
-	PlayerID     uuid.UUID
-	QueueID      uuid.UUID
-	Slot         int                  // 1-40 field slot number
-	BuildingType support.BuildingType // type to construct/upgrade
+	WorldID         uuid.UUID
+	VillageID       uuid.UUID
+	PlayerID        uuid.UUID
+	QueueID         uuid.UUID
+	Slot            int                  // 1-40 field slot number
+	BuildingType    support.BuildingType // type to construct/upgrade
+	CurrentTick     int64
+	ProductionBonus [4]int
 }
 
 func (c Command) CommandType() string { return "queue_building.Command" }
@@ -48,10 +56,10 @@ func (c Command) AggregateID() string {
 }
 
 type state struct {
+	village        economy.Village // the stock and what produces it
 	villageExists  bool
 	playerID       uuid.UUID
 	tribe          support.Tribe
-	resources      support.Resources
 	isCapital      bool
 	speed          int                          // the world's speed multiplier
 	buildingLevels map[int]int                  // slot -> current level (0 = unbuilt)
@@ -68,7 +76,11 @@ func initialState() state {
 }
 
 func evolve(s state, envelope *cqrs.Envelope) state {
+	s.village.Apply(envelope)
 	switch event := envelope.Event.(type) {
+	case *events.VillageConquered:
+		s.playerID = event.NewOwnerID
+		s.tribe = event.Tribe
 	case *events.VillageCreated:
 		s.villageExists = true
 		s.playerID = event.PlayerID
@@ -79,26 +91,6 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 			if t != 0 {
 				s.slotTypes[i+1] = t
 			}
-		}
-		// Legacy default: villages start with 750 of each resource
-		s.resources = support.Resources{750, 750, 750, 750}
-		return s
-
-	case *events.ResourcesProduced:
-		for i := range s.resources {
-			s.resources[i] += event.Amount[i]
-		}
-		return s
-
-	case *events.ResourcesConsumed:
-		for i := range s.resources {
-			s.resources[i] -= event.Amount[i]
-		}
-		return s
-
-	case *events.ResourcesReceived:
-		for i := range s.resources {
-			s.resources[i] += event.Amount[i]
 		}
 		return s
 
@@ -256,11 +248,11 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 		}
 	}
 
-	// Check resources (wood=0, clay=1, iron=2, crop=3)
-	for i := range cost {
-		if s.resources[i] < cost[i] {
-			return nil, ErrInsufficientResources
-		}
+	// The stock as of now, the production since the last event settled
+	// with the player's Plus bonus (wood=0, clay=1, iron=2, crop=3).
+	s.village.Bonus = cmd.ProductionBonus
+	if !s.village.CanAfford(cost, cmd.CurrentTick) {
+		return nil, ErrInsufficientResources
 	}
 
 	return []cqrs.Event{
@@ -280,6 +272,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 			VillageID: cmd.VillageID,
 			Amount:    cost,
 			Reason:    "building_queued",
+			Tick:      cmd.CurrentTick,
 		},
 	}, nil
 }

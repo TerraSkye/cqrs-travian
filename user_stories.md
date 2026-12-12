@@ -400,7 +400,7 @@ All rates are expressed per hour and multiplied by the server `SPEED` constant b
 - `vdata.starv`, `vdata.starvupdate` — written by the starvation automation task when net crop is negative; not touched during normal production accumulation.
 
 *Events emitted:*
-- `ResourcesProduced` — fired once per accumulation cycle; payload: village ID, `Amount [wood, clay, iron, crop]` delta actually added (after cap enforcement).
+- *(none for the production itself)* — the port keeps no production event: `engine/economy.Village` settles the rate up to the tick of each balance-changing event or query, as `vdata.lastupdate` did.
 - `ResourcesConsumed` — fired for the crop consumed by population and troop upkeep in the same cycle; payload: village ID, `Amount` delta consumed, `Reason = "upkeep"`.
 - `ResourcesOverflow` — fired when any resource hits its storage cap and surplus is discarded; payload: village ID, `Lost` delta discarded, `Capacity` ceiling that was enforced.
 

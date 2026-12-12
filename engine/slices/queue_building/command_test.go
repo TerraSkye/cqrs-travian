@@ -313,7 +313,7 @@ func TestQueueBuilding_NewConstruction(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := applyEvents(append([]cqrs.Event{village}, tt.events...)...)
-			s.resources = support.Resources{10000, 10000, 10000, 10000}
+			s.village.Balance = support.Resources{10000, 10000, 10000, 10000}
 			_, err := decide(s, Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, QueueID: uuid.New(), Slot: tt.slot, BuildingType: tt.typ})
 			if err != tt.err {
 				t.Fatalf("decide = %v, want %v", err, tt.err)
@@ -325,7 +325,7 @@ func TestQueueBuilding_NewConstruction(t *testing.T) {
 func TestQueueBuilding_QueuedBuildingCountsAsBuilt(t *testing.T) {
 	village := villageCreatedEvent(support.Gual)
 	s := applyEvents(village, &events.BuildingQueued{WorldID: testWorldID, VillageID: testVillageID, QueueID: uuid.New(), BuildingType: support.MainBuilding, Slot: 26, ToLevel: 1})
-	s.resources = support.Resources{10000, 10000, 10000, 10000}
+	s.village.Balance = support.Resources{10000, 10000, 10000, 10000}
 	s.queued = map[uuid.UUID]int{} // isolate the requirement check from the queue limit
 	if _, err := decide(s, Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, QueueID: uuid.New(), Slot: 20, BuildingType: support.MainBuilding}); err != ErrRequirementsNotMet {
 		t.Fatalf("decide = %v, want ErrRequirementsNotMet for a second main building while one is queued", err)
@@ -336,7 +336,7 @@ func TestQueueBuilding_DurationInTicksFromMainBuilding(t *testing.T) {
 	village := villageCreatedEvent(support.Gual)
 	village.ResourceFieldLayout = support.ResourceFieldLayout(3)
 	queue := func(s state) *events.BuildingQueued {
-		s.resources = support.Resources{10000, 10000, 10000, 10000}
+		s.village.Balance = support.Resources{10000, 10000, 10000, 10000}
 		evs, err := decide(s, Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, QueueID: uuid.New(), Slot: 1, BuildingType: support.Woodcutter})
 		if err != nil {
 			t.Fatal(err)
@@ -358,5 +358,35 @@ func TestQueueBuilding_DurationInTicksFromMainBuilding(t *testing.T) {
 	fast.SpeedMultiplier = 3
 	if got := queue(applyEvents(fast, mainBuilt)).DurationTicks; got != 87 {
 		t.Errorf("DurationTicks at 3x = %d, want 87", got)
+	}
+}
+
+// The stock is settled to the command's tick: what the fields grew since
+// the last event counts, with the player's Plus bonus.
+func TestQueueBuilding_StockSettlesToTheCommandTick(t *testing.T) {
+	village := villageCreatedEvent(support.Gual)
+	village.ResourceFieldLayout = support.ResourceFieldLayout(3) // 8/8/8/12 per hour
+	// 32 wood left: the Woodcutter's 40 is there after an hour, not after half of one.
+	s := applyEvents(village, &events.ResourcesConsumed{WorldID: testWorldID, VillageID: testVillageID, Amount: support.Resources{718, 0, 0, 0}})
+	cmd := Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, QueueID: uuid.New(), Slot: 1, BuildingType: support.Woodcutter, CurrentTick: 1800}
+	if _, err := decide(s, cmd); err != ErrInsufficientResources {
+		t.Fatalf("after half an hour: %v", err)
+	}
+	cmd.CurrentTick = 3600
+	evts, err := decide(s, cmd)
+	if err != nil {
+		t.Fatalf("after an hour: %v", err)
+	}
+	if consumed := evts[1].(*events.ResourcesConsumed); consumed.Tick != 3600 {
+		t.Errorf("ResourcesConsumed.Tick = %d, want 3600", consumed.Tick)
+	}
+	// With the Plus bonus wood grows 10 an hour: 48 minutes are enough.
+	cmd.CurrentTick = 2880
+	if _, err := decide(s, cmd); err != ErrInsufficientResources {
+		t.Errorf("without the bonus after 48 minutes: %v", err)
+	}
+	cmd.ProductionBonus = [4]int{25, 0, 0, 0}
+	if _, err := decide(s, cmd); err != nil {
+		t.Errorf("with the bonus after 48 minutes: %v", err)
 	}
 }

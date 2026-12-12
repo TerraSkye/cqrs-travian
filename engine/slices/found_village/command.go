@@ -44,6 +44,14 @@ func (c Command) CommandType() string { return "found_village.Command" }
 
 func (c Command) AggregateID() string { return c.VillageID.String() }
 
+// party is a party of settlers out of the village.
+type party struct {
+	newVillageID uuid.UUID
+	troops       support.Troops
+	travel       int64
+	turnedBack   bool
+}
+
 type state struct {
 	villageExists  bool
 	playerID       uuid.UUID
@@ -52,12 +60,14 @@ type state struct {
 	coordinate     world.Coordinate
 	slotTypes      map[int]support.BuildingType
 	slotLevels     map[int]int
-	settlers       int64 // at home
-	expansionsUsed int   // parties of settlers sent
+	settlers       int64                // at home
+	expansionsUsed int                  // parties of settlers out, villages founded or conquered from here
+	parties        map[uuid.UUID]*party // settler parties out, by movement
+	returned       map[uuid.UUID]bool   // movements that ended
 }
 
 func initialState() state {
-	return state{slotTypes: make(map[int]support.BuildingType), slotLevels: make(map[int]int)}
+	return state{slotTypes: make(map[int]support.BuildingType), slotLevels: make(map[int]int), parties: make(map[uuid.UUID]*party), returned: make(map[uuid.UUID]bool)}
 }
 
 func evolve(s state, envelope *cqrs.Envelope) state {
@@ -68,6 +78,29 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 		s.tribe = event.Tribe
 		s.speed = max(event.SpeedMultiplier, 1)
 		s.coordinate = event.Coordinate
+
+	case *events.VillageConquered:
+		s.playerID = event.NewOwnerID
+		s.tribe = event.Tribe
+		s.settlers = 0
+
+	case *events.SettlersTurnedBack:
+		if p, ok := s.parties[event.MovementID]; ok {
+			p.turnedBack = true
+		}
+
+	case *events.TroopsReturned:
+		// A settler party back home frees its expansion slot.
+		if p, ok := s.parties[event.MovementID]; ok {
+			s.settlers += p.troops[support.SettlerOf(s.tribe)]
+			s.expansionsUsed--
+			delete(s.parties, event.MovementID)
+			s.returned[event.MovementID] = true
+		}
+
+	case *events.ConquestCompleted:
+		// A chief attack took a village: that is an expansion too.
+		s.expansionsUsed++
 
 	case *events.BuildingCompleted:
 		s.slotTypes[event.Slot] = event.BuildingType
@@ -88,6 +121,7 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 		if event.MovementType == support.MovementSettle {
 			s.settlers -= event.Troops[support.SettlerOf(s.tribe)]
 			s.expansionsUsed++
+			s.parties[event.MovementID] = &party{newVillageID: event.ToVillageID, troops: event.Troops, travel: event.ArrivalTick - event.DepartureTick}
 		}
 	}
 	return s

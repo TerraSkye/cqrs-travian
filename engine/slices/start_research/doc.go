@@ -42,7 +42,7 @@ So that I can train it once the research completes.
 
 Input Events (evolve):
 - VillageCreated: marks village as existing, sets owner, tribe, initial resources
-- ResourcesProduced/Consumed/Received: track village resource balance
+- ResourcesConsumed/Received (and every slot, troop and guest event): evolve the embedded economy.Village, which settles the production to each event's tick
 - BuildingCompleted: tracks building levels (Academy + secondary buildings)
 - BuildingDemolished: tracks building levels after a demolition
 - ResearchStarted: marks a research as active (only one at a time)

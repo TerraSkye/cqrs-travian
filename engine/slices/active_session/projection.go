@@ -41,7 +41,26 @@ func NewProjector() *cqrs.EventGroupProcessor {
 		cqrs.OnEvent(p.onVillageCreated),
 		cqrs.OnEvent(p.onPlayerLoggedIn),
 		cqrs.OnEvent(p.onActiveVillageSwitched),
+		cqrs.OnEvent(p.onVillageConquered),
 	)
+}
+
+// onVillageConquered moves the previous owner's sessions off the taken
+// village, back to their capital (a capital cannot be conquered).
+func (p *Projector) onVillageConquered(ctx context.Context, event *events.VillageConquered) error {
+	mu.Lock()
+	defer mu.Unlock()
+	username, ok := playerUsername[event.PreviousOwnerID]
+	if !ok {
+		return nil
+	}
+	for sessionID, info := range sessions {
+		if info.WorldID == event.WorldID && info.Username == username && info.ActiveVillageID == event.VillageID {
+			info.ActiveVillageID = capitalVillage[capitalKey(event.WorldID, username)]
+			sessions[sessionID] = info
+		}
+	}
+	return nil
 }
 
 func capitalKey(worldID uuid.UUID, username string) string {

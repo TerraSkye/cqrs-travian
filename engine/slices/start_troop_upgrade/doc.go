@@ -45,7 +45,7 @@ So that my units hit harder or survive longer in combat.
 
 Input Events (evolve):
 - VillageCreated: marks village as existing, sets owner, tribe, initial resources
-- ResourcesProduced/Consumed/Received: track village resource balance
+- ResourcesConsumed/Received (and every slot, troop and guest event): evolve the embedded economy.Village, which settles the production to each event's tick
 - BuildingCompleted: tracks Blacksmith/Armoury levels
 - BuildingDemolished: tracks Blacksmith/Armoury levels after a demolition
 - ResearchCompleted: tracks which troop types are researched

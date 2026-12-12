@@ -40,6 +40,7 @@ func NewProjection(list *TodoList) projection.Definition {
 	processor := cqrs.NewEventGroupProcessor(
 		cqrs.OnEvent(list.onResearchStarted),
 		cqrs.OnEvent(list.onResearchCompleted),
+		cqrs.OnEvent(list.onVillageConquered),
 		cqrs.OnEvent(list.onTick),
 		cqrs.OnEvent(list.onWorldEnded),
 	)
@@ -79,6 +80,13 @@ func (l *TodoList) onResearchCompleted(_ context.Context, event *events.Research
 	l.todo.DeleteIf(event.VillageID, func(r Research) bool {
 		return r.TroopType == event.TroopType
 	})
+	return nil
+}
+
+// onVillageConquered drops the research of a conquered village: conquest
+// cancels it (EVENTMODELING_CORRECTIONS.md #4).
+func (l *TodoList) onVillageConquered(_ context.Context, event *events.VillageConquered) error {
+	l.todo.Delete(event.VillageID)
 	return nil
 }
 

@@ -1,0 +1,30 @@
+// Package ui renders the "finish now for 2 gold" action of
+// finish_construction, for the build queue on dorf1/dorf2 and the build
+// page (the Plus menu's Gold page has its own row).
+package ui
+
+import (
+	"cqrs-travian/engine/support"
+	"strconv"
+)
+
+// FinishNow renders the link under the build queue that completes every
+// job for gold, or "too little gold" when the player cannot pay. The
+// integrator places it below village_overview/ui's BuildQueue; back
+// ("dorf1" or "dorf2") is the page the player lands on afterwards, empty
+// for the Plus menu.
+templ FinishNow(worldPath string, gold int, back string) {
+	<p class="gold_finish">
+		if gold >= support.FinishConstructionPrice {
+			<form method="post" action={ templ.URL(worldPath + "/plus/finish") } class="build_form">
+				if back != "" {
+					<input type="hidden" name="back" value={ back }/>
+				}
+				<a class="build" href="#" onclick="this.closest('form').submit(); return false;">Complete all construction orders now</a>
+				<span class="none">(costs: <img src="/assets/img/x.gif" class="gold_g" alt="Gold" title="Gold"/><b>{ strconv.Itoa(support.FinishConstructionPrice) }</b>)</span>
+			</form>
+		} else {
+			<span class="none">Complete all construction orders now (costs: <img src="/assets/img/x.gif" class="gold" alt="Gold" title="Gold"/><b>{ strconv.Itoa(support.FinishConstructionPrice) }</b>, too little gold)</span>
+		}
+	</p>
+}

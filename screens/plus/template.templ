@@ -1,0 +1,216 @@
+package plus
+
+import (
+	"cqrs-travian/engine/slices/gold_balance"
+	goldui "cqrs-travian/engine/slices/gold_balance/ui"
+	shopui "cqrs-travian/engine/slices/buy_gold/ui"
+	npcui "cqrs-travian/engine/slices/npc_trade/ui"
+	"cqrs-travian/engine/slices/plus_features"
+	plusui "cqrs-travian/engine/slices/plus_features/ui"
+	"cqrs-travian/engine/slices/village_overview"
+	villageui "cqrs-travian/engine/slices/village_overview/ui"
+	"cqrs-travian/screens/layout"
+)
+
+// The tabs of the Plus menu (plus.php?id=): "" and 1 are the tariffs, 2
+// the advantages, 3 the gold page, 4 the FAQ, 5 earning gold, "statement"
+// the account statement (a2b2.php) and "npc" the NPC merchant's form
+// (build.php?gid=17&t=3).
+const (
+	tabTariffs    = ""
+	tabAdvantages = "2"
+	tabGold       = "3"
+	tabFAQ        = "4"
+	tabEarn       = "5"
+	tabStatement  = "statement"
+	tabNPC        = "npc"
+)
+
+type pageData struct {
+	WorldID  string
+	Username string
+	Tab      string
+	Village  *village_overview.Village
+	Gold     gold_balance.Account
+	Features plus_features.Features
+	Error    string
+	Done     bool // the NPC trade just completed
+}
+
+func (d pageData) title() string {
+	switch d.Tab {
+	case tabAdvantages:
+		return "Advantages"
+	case tabGold:
+		return "Gold"
+	case tabFAQ:
+		return "FAQ"
+	case tabEarn:
+		return "Earn Gold"
+	case tabStatement:
+		return "Account Statement"
+	case tabNPC:
+		return "NPC merchant"
+	}
+	return "Tariffs"
+}
+
+func selected(tab, want string) string {
+	if tab == want {
+		return "selected"
+	}
+	return ""
+}
+
+templ page(d pageData) {
+	{{ worldPath := "/" + d.WorldID }}
+	<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+	<html>
+		<head>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<title>Travian &raquo; &raquo; &raquo; PLUS { d.title() }</title>
+			<link rel="shortcut icon" href="/assets/favicon.ico"/>
+			<meta http-equiv="cache-control" content="max-age=0"/>
+			<meta http-equiv="pragma" content="no-cache"/>
+			<meta http-equiv="expires" content="0"/>
+			<meta http-equiv="imagetoolbar" content="no"/>
+			<meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+			<script src="/assets/mt-full.js" type="text/javascript"></script>
+			<script src="/assets/unx.js" type="text/javascript"></script>
+			<script src="/assets/new.js" type="text/javascript"></script>
+			<link href="/assets/gpack/travian_default/lang/en/lang.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/lang/en/compact.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/travian.css" rel="stylesheet" type="text/css"/>
+			<script type="text/javascript">
+				window.addEvent('domready', start);
+			</script>
+			<style type="text/css">
+				form.build_form { display: inline; }
+			</style>
+		</head>
+		<body class="v35 ie ie8">
+			<div class="wrapper">
+				<div id="dynamic_header"></div>
+				@layout.TopNav(worldPath)
+				<div id="mid">
+					@layout.SideNavi(d.Username)
+					if d.Tab == tabNPC {
+						<div id="content" class="build">
+							if d.Village != nil {
+								@npcui.Form(worldPath, d.Village, d.Gold.Gold, d.Done, d.Error)
+							} else {
+								<p><span class="none">No village.</span></p>
+							}
+						</div>
+					} else {
+						@pmenu(worldPath, d.Tab) {
+							@tabs(d)
+						}
+					}
+					<div class="clear"></div>
+				</div>
+				@layout.Footer()
+				if d.Village != nil {
+					@villageui.ResourceBar(d.Village)
+				}
+				@layout.ServerTime()
+			</div>
+		</body>
+	</html>
+}
+
+// pmenu renders Templates/Plus/pmenu.tpl: the Plus heading and the text
+// menu, followed by the selected tab's page.
+templ pmenu(worldPath string, tab string) {
+	<div id="content" class="plus">
+		<h1>Travian <font color="#71D000">P</font><font color="#FF6F0F">l</font><font color="#71D000">u</font><font color="#FF6F0F">s</font></h1>
+		<div id="textmenu">
+			<a href={ templ.URL(worldPath + "/plus") } class={ selected(tab, tabTariffs) }>Tariffs</a>
+			| <a href={ templ.URL(worldPath + "/plus?id=2") } class={ selected(tab, tabAdvantages) }>Advantages</a>
+			| <a href={ templ.URL(worldPath + "/plus?id=3") } class={ selected(tab, tabGold) }>Gold</a>
+			| <a href={ templ.URL(worldPath + "/plus?id=4") } class={ selected(tab, tabFAQ) }>FAQ</a>
+			| <a href={ templ.URL(worldPath + "/plus?id=5") } class={ selected(tab, tabEarn) }>Earn gold</a>
+			| <a href={ templ.URL(worldPath + "/plus?id=statement") } class={ selected(tab, tabStatement) }>Account Statement</a>
+		</div>
+		{ children... }
+	</div>
+}
+
+// tabs renders the selected tab inside the pmenu.
+templ tabs(d pageData) {
+	{{ worldPath := "/" + d.WorldID }}
+	switch d.Tab {
+		case tabAdvantages:
+			@advantages()
+		case tabGold:
+			@goldui.Balance(d.Gold.Gold)
+			@plusui.Functions(plusui.Page{WorldPath: worldPath, Gold: d.Gold.Gold, Features: d.Features, CanFinish: canFinish(d.Village), HasMarket: hasMarket(d.Village), Error: d.Error})
+		case tabStatement:
+			@goldui.Balance(d.Gold.Gold)
+			@goldui.Statement(d.Gold)
+		case tabFAQ:
+			<p>Questions about Travian Plus are answered on the game's forum.</p>
+		case tabEarn:
+			<p>Gold can be earned by inviting friends. Invitations are not available on this server.</p>
+		default:
+			if d.Error != "" {
+				<p><span class="error">{ d.Error }</span></p>
+			}
+			@shopui.Shop(worldPath)
+	}
+}
+
+// advantages renders Templates/Plus/2.tpl: the features of Plus and of
+// Gold, each with its preview icon and text.
+templ advantages() {
+	<table id="plus_features" class="features" cellpadding="1" cellspacing="1">
+		<thead>
+			<tr>
+				<th colspan="2">Features of Travian <span class="plus_g">P</span><span class="plus_o">l</span><span class="plus_g">u</span><span class="plus_o">s</span></th>
+			</tr>
+		</thead>
+		<tbody>
+			for _, f := range plusFeatureTexts {
+				<tr>
+					<td colspan="2" class="empty"></td>
+				</tr>
+				<tr>
+					<th colspan="2">{ f.Title }</th>
+				</tr>
+				<tr>
+					<td class="preview"><a href="?id=3"><img class={ f.Class } src="/assets/img/x.gif" alt={ f.Title } title={ f.Title }/></a></td>
+					<td class="text">{ f.Text }</td>
+				</tr>
+			}
+		</tbody>
+	</table>
+	<table id="gold_features" class="features" cellpadding="1" cellspacing="1">
+		<thead>
+			<tr>
+				<th colspan="2">Features of Travian <font color="#71D000">G</font><font color="#FF6F0F">o</font><font color="#71D000">l</font><font color="#FF6F0F">d</font></th>
+			</tr>
+		</thead>
+		<tbody>
+			for _, f := range goldFeatureTexts {
+				<tr>
+					<td colspan="2" class="empty"></td>
+				</tr>
+				<tr>
+					<th colspan="2">{ f.Title }</th>
+				</tr>
+				<tr>
+					<td class="preview"><a href="?id=3"><img class={ f.Class } src="/assets/img/x.gif" alt={ f.Title } title={ f.Title }/></a></td>
+					<td class="text">
+						{ f.Text }
+						if f.Note != "" {
+							<br/><br/>
+							{ f.Note }
+						}
+						<br/><br/>
+						<span style="color:#FF0000">This feature is NOT included in the gold club!</span>
+					</td>
+				</tr>
+			}
+		</tbody>
+	</table>
+}

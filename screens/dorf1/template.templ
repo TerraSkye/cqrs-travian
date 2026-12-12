@@ -5,7 +5,9 @@ import (
 	villageui "cqrs-travian/engine/slices/village_overview/ui"
 	"cqrs-travian/engine/slices/player_villages"
 	villagesui "cqrs-travian/engine/slices/player_villages/ui"
+	finishui "cqrs-travian/engine/slices/finish_construction/ui"
 	"cqrs-travian/screens/layout"
+	"strconv"
 )
 
 type pageData struct {
@@ -13,6 +15,7 @@ type pageData struct {
 	Username string
 	Village  *village_overview.Village
 	Villages []player_villages.Village
+	Gold     int // the player's gold, for "finish now"
 }
 
 templ page(d pageData) {
@@ -53,15 +56,19 @@ templ page(d pageData) {
 								if d.Village.IsCapital {
 									<font color="gray">(Capital)</font>
 								}
+								<font color="gray">Loyalty: { strconv.Itoa(d.Village.CurrentLoyalty()) }%</font>
 							</div>
 							@villageui.ResourceFields(worldPath, d.Village)
 							<div id="map_details">
 								<br/><br/>
-								@villageui.Movements(d.Village, timers)
+								@villageui.Movements(worldPath, d.Village, timers)
 								@villageui.Production(d.Village)
 								@villageui.Troops(d.Village)
 							</div>
 							@villageui.BuildQueue(worldPath, d.Village, timers)
+							if len(d.Village.Queue) > 0 {
+								@finishui.FinishNow(worldPath, d.Gold, "dorf1")
+							}
 						} else {
 							<h1>Village overview</h1>
 							<p><em>No active village.</em></p>

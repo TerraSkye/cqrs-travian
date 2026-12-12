@@ -9,9 +9,16 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 import (
+	"cqrs-travian/engine/slices/alliances"
+	alliancesui "cqrs-travian/engine/slices/alliances/ui"
+	"cqrs-travian/engine/slices/trade_offers"
+	tradeui "cqrs-travian/engine/slices/trade_offers/ui"
 	"cqrs-travian/engine/slices/village_overview"
 	villageui "cqrs-travian/engine/slices/village_overview/ui"
+	"cqrs-travian/engine/support"
 	"cqrs-travian/screens/layout"
+
+	"github.com/google/uuid"
 )
 
 type pageData struct {
@@ -21,9 +28,36 @@ type pageData struct {
 	Slot     int
 	Error    string
 	Culture  villageui.Culture
+
+	// The Marketplace's trade tabs (build.php?id=<slot>&t=1|2).
+	Tab       int
+	Offers    []trade_offers.Listing
+	Own       []trade_offers.Offer
+	Merchants tradeui.Merchants
+
+	// The player's alliance, for the Embassy page and the offers.
+	AllianceID  uuid.UUID
+	Alliance    *alliances.Alliance
+	Invitations []alliances.PlayerInvitation
 }
 
-func page(d pageData) templ.Component {
+// extrasOf composes the other slices' components into the building page:
+// the Marketplace's trade tabs in place of the send form, the Embassy's
+// alliance body (Templates/Build/18.tpl).
+func extrasOf(worldPath string, d pageData, t *villageui.Timers) villageui.Extras {
+	var extras villageui.Extras
+	switch s := d.Village.Slots[d.Slot]; s.Type {
+	case support.Marketplace:
+		extras.Market = marketTabs(worldPath, d, t)
+	case support.Embassy:
+		extras.Embassy = alliancesui.Embassy(worldPath, s.Level, d.Alliance, d.Invitations, nil, nil)
+	}
+	return extras
+}
+
+// marketTabs is the Marketplace page with its tab menu (17_menu.tpl): the
+// send form, the offers to accept (17_1.tpl) or the offer form (17_2.tpl).
+func marketTabs(worldPath string, d pageData, t *villageui.Timers) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -42,6 +76,52 @@ func page(d pageData) templ.Component {
 		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
 		if templ_7745c5c3_Var1 == nil {
 			templ_7745c5c3_Var1 = templ.NopComponent
+		}
+		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Err = tradeui.Menu(worldPath, d.Slot, d.Tab).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		switch d.Tab {
+		case tradeui.TabBuy:
+			templ_7745c5c3_Err = tradeui.Offers(worldPath, d.Slot, d.Offers, d.Error).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		case tradeui.TabOffer:
+			templ_7745c5c3_Err = tradeui.OfferForm(worldPath, d.Slot, d.Merchants, d.Own, d.Error).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		default:
+			templ_7745c5c3_Err = villageui.Market(worldPath, d.Village, d.Slot, t).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		return nil
+	})
+}
+
+func page(d pageData) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		templ_7745c5c3_Var2 := templ.GetChildren(ctx)
+		if templ_7745c5c3_Var2 == nil {
+			templ_7745c5c3_Var2 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
 		worldPath := "/" + d.WorldID
@@ -67,7 +147,7 @@ func page(d pageData) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if d.Village != nil && d.Slot >= 1 && d.Slot <= village_overview.MaxSlot {
-			templ_7745c5c3_Err = villageui.BuildingDetails(worldPath, d.Village, d.Slot, d.Error, timers, d.Culture).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = villageui.BuildingDetails(worldPath, d.Village, d.Slot, d.Error, timers, d.Culture, extrasOf(worldPath, d, timers)).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

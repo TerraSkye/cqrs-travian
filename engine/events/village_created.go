@@ -24,6 +24,7 @@ type VillageCreated struct {
 	IsCapital           bool
 	ResourceFieldLayout [18]support.BuildingType // building type per slot 1-18 (index = slot-1)
 	SpeedMultiplier     int                      // the world's game speed (1x, 2x, …); 0 means 1x
+	Tick                int64                    // the world's tick at creation: production counts from here
 }
 
 func (e VillageCreated) EventType() string {

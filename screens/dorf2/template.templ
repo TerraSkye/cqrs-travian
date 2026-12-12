@@ -5,6 +5,7 @@ import (
 	villageui "cqrs-travian/engine/slices/village_overview/ui"
 	"cqrs-travian/engine/slices/player_villages"
 	villagesui "cqrs-travian/engine/slices/player_villages/ui"
+	finishui "cqrs-travian/engine/slices/finish_construction/ui"
 	"cqrs-travian/screens/layout"
 )
 
@@ -13,6 +14,7 @@ type pageData struct {
 	Username string
 	Village  *village_overview.Village
 	Villages []player_villages.Village
+	Gold     int // the player's gold, for "finish now"
 }
 
 templ page(d pageData) {
@@ -58,6 +60,9 @@ templ page(d pageData) {
 							<div id="map_details">
 								<br/><br/>
 								@villageui.BuildQueue(worldPath, d.Village, timers)
+							if len(d.Village.Queue) > 0 {
+								@finishui.FinishNow(worldPath, d.Gold, "dorf2")
+							}
 							</div>
 						} else {
 							<h1>Village centre</h1>

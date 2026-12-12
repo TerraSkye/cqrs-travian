@@ -9,6 +9,7 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 import (
+	finishui "cqrs-travian/engine/slices/finish_construction/ui"
 	"cqrs-travian/engine/slices/player_villages"
 	villagesui "cqrs-travian/engine/slices/player_villages/ui"
 	"cqrs-travian/engine/slices/village_overview"
@@ -21,6 +22,7 @@ type pageData struct {
 	Username string
 	Village  *village_overview.Village
 	Villages []player_villages.Village
+	Gold     int // the player's gold, for "finish now"
 }
 
 func page(d pageData) templ.Component {
@@ -74,7 +76,7 @@ func page(d pageData) templ.Component {
 			var templ_7745c5c3_Var2 string
 			templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(d.Village.Name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `screens/dorf2/template.templ`, Line: 51, Col: 27}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `screens/dorf2/template.templ`, Line: 53, Col: 27}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 			if templ_7745c5c3_Err != nil {
@@ -105,6 +107,12 @@ func page(d pageData) templ.Component {
 			templ_7745c5c3_Err = villageui.BuildQueue(worldPath, d.Village, timers).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
+			}
+			if len(d.Village.Queue) > 0 {
+				templ_7745c5c3_Err = finishui.FinishNow(worldPath, d.Gold, "dorf2").Render(ctx, templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
 			}
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</div>")
 			if templ_7745c5c3_Err != nil {

@@ -24,6 +24,7 @@ type Building struct {
 	BuildingType support.BuildingType
 	NewLevel     int
 	EndTick      int64 // tick at which construction finishes
+	CurrentTick  int64 // the world's tick when the item was claimed
 }
 
 // queueTrack identifies one of a village's two building queues, each holding
@@ -72,11 +73,16 @@ func (l *TodoList) Reset(context.Context) error {
 	return nil
 }
 
-// Claim leases the buildings whose construction has finished.
+// Claim leases the buildings whose construction has finished, each with
+// the tick it was claimed at.
 func (l *TodoList) Claim(ctx context.Context, req automation.ClaimRequest) ([]infra.Todo[Building], error) {
-	return l.todo.Claim(ctx, req, func(b Building) bool {
+	claimed, err := l.todo.Claim(ctx, req, func(b Building) bool {
 		return b.EndTick <= l.ticks.Get(b.WorldID)
 	})
+	for i := range claimed {
+		claimed[i].Item.CurrentTick = l.ticks.Get(claimed[i].Item.WorldID)
+	}
+	return claimed, err
 }
 
 func (l *TodoList) onBuildingQueued(ctx context.Context, event *events.BuildingQueued) error {

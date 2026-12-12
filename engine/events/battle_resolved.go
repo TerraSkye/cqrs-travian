@@ -26,7 +26,7 @@ type BattleResolved struct {
 	AttackerWon          bool
 	ResourcesLooted      support2.Resources
 	WallDamage           int
-	BuildingDamage       map[int]int
+	BuildingDamage       map[int]int // slot → levels lost
 	LoyaltyChange        int
 
 	// MovementID is the attack's movement, Raid whether it was a raid,
@@ -38,6 +38,23 @@ type BattleResolved struct {
 	Raid                bool
 	ReinforcementLosses map[uuid.UUID]support2.Troops
 	ResolvedTick        int64
+
+	// CatapultTargets are the slots the catapults hit (one per row), and
+	// CatapultRolls the side-loaded rolls that picked them where the
+	// target was random or missing.
+	CatapultTargets []int
+	CatapultRolls   []int
+
+	// ChiefOutcome is what the chiefs achieved; LoyaltyRolls are the
+	// side-loaded rolls of the surviving chiefs that lowered the loyalty
+	// from LoyaltyBefore to LoyaltyAfter. Conquered means the village
+	// changed hands: the survivors stay there (minus one chief) instead
+	// of returning.
+	ChiefOutcome  support2.ChiefOutcome
+	LoyaltyRolls  []int
+	LoyaltyBefore int
+	LoyaltyAfter  int
+	Conquered     bool
 }
 
 func (e BattleResolved) EventType() string {

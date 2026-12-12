@@ -60,6 +60,7 @@ func NewProjection(list *TodoList) projection.Definition {
 	processor := cqrs.NewEventGroupProcessor(
 		cqrs.OnEvent(list.onTroopTrainingQueued),
 		cqrs.OnEvent(list.onTroopTrainingCompleted),
+		cqrs.OnEvent(list.onVillageConquered),
 		cqrs.OnEvent(list.onTick),
 		cqrs.OnEvent(list.onWorldEnded),
 	)
@@ -119,6 +120,13 @@ func (l *TodoList) onTroopTrainingCompleted(ctx context.Context, event *events.T
 		b.NextTick += int64(event.Amount) * b.TicksPerUnit
 	})
 	l.todo.DeleteIf(event.QueueID, func(b Batch) bool { return b.Remaining <= 0 })
+	return nil
+}
+
+// onVillageConquered drops the batches of a conquered village: conquest
+// cancels the training queue (EVENTMODELING_CORRECTIONS.md #4).
+func (l *TodoList) onVillageConquered(_ context.Context, event *events.VillageConquered) error {
+	l.todo.DeleteWhere(func(b Batch) bool { return b.VillageID == event.VillageID })
 	return nil
 }
 

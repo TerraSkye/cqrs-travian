@@ -60,7 +60,7 @@ A Travian 3.5 clone built with CQRS and Event Sourcing in Go.
 
 | Event | Description | Trigger |
 |-------|-------------|---------|
-| `ResourcesProducedEvent` | Generates resources based on production rate | Server tick calculates hourly production |
+| *(no production event)* | Production is a calculation: `engine/economy` settles the hourly rate up to the tick of each access | Every balance-changing event carries its `Tick` |
 | `ResourcesConsumedEvent` | Deducts resources for construction/training | Building upgrade, troop training, or celebrations |
 | `ResourcesTransferredEvent` | Sends resources via merchants to another village | Player sends resources through marketplace |
 | `ResourcesReceivedEvent` | Receives resources from trade or raid return | Merchants arrive with traded/raided goods |

@@ -10,9 +10,12 @@
 //
 //   - VillageCreated starts the village with 750 of each resource and the
 //     resource field layout of its tile at level 0, as addVillage did.
-//   - ResourcesProduced, ResourcesReceived and ResourcesConsumed move the
-//     stock; a stock never exceeds the storage capacity, as Village.php
-//     capped it.
+//   - ResourcesReceived, ResourcesConsumed and ResourcesRaided move the
+//     stock, each after the embedded economy.Village has settled the
+//     production up to the event's tick; the query settles it to the
+//     current tick with the player's Plus bonus (folded in from
+//     PlusAccountActivated). A stock never exceeds the storage capacity,
+//     as Village.php capped it.
 //   - BuildingQueued puts a job in the queue and marks the slot as being
 //     upgraded; BuildingCompleted and BuildingCancelled take it out again.
 //   - BuildingCompleted, BuildingDemolished and BuildingDestroyed set the

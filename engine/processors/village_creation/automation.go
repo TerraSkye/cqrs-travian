@@ -28,14 +28,15 @@ func NewAutomation(list *players_without_village.TodoList, todoList automation.D
 // execute creates a player's capital village.
 func (p *processor) execute(ctx context.Context, t infra.Todo[players_without_village.Player]) error {
 	_, err := p.bus.Dispatch(ctx, create_village.Command{
-		WorldID:    t.Item.WorldID,
-		PlayerID:   t.Item.PlayerID,
-		VillageID:  t.Item.VillageID,
-		Name:       t.Item.Username + "'s village",
-		Coordinate: t.Item.Coordinate,
-		Tribe:      t.Item.Tribe,
-		IsCapital:  true,
-		Speed:      t.Item.Speed,
+		WorldID:     t.Item.WorldID,
+		PlayerID:    t.Item.PlayerID,
+		VillageID:   t.Item.VillageID,
+		Name:        t.Item.Username + "'s village",
+		Coordinate:  t.Item.Coordinate,
+		Tribe:       t.Item.Tribe,
+		IsCapital:   true,
+		Speed:       t.Item.Speed,
+		CurrentTick: t.Item.CurrentTick,
 	})
 	return err
 }

@@ -1,0 +1,177 @@
+package ui
+
+import (
+	"cqrs-travian/engine/slices/trade_offers"
+	"cqrs-travian/engine/support"
+)
+
+// Menu renders the Marketplace's tab menu (Templates/Build/17_menu.tpl):
+// Send Resources, Buy and Offer. NPC trading (gold) and trade routes
+// (gold club) are not ported.
+templ Menu(worldPath string, slot int, tab int) {
+	<div id="textmenu">
+		<a
+			href={ templ.URL(tabURL(worldPath, slot, TabSend)) }
+			if tab == TabSend {
+				class="selected"
+			}
+		>Send Resources</a>
+		| <a
+			href={ templ.URL(tabURL(worldPath, slot, TabBuy)) }
+			if tab == TabBuy {
+				class="selected"
+			}
+		>Buy</a>
+		| <a
+			href={ templ.URL(tabURL(worldPath, slot, TabOffer)) }
+			if tab == TabOffer {
+				class="selected"
+			}
+		>Offer</a>
+	</div>
+}
+
+// ResourceIcon is the resource's icon with its name (17_1.tpl:87-92).
+templ ResourceIcon(index int) {
+	<img src="/assets/img/x.gif" class={ "r" + itoa(index+1) } alt={ resourceAlt(index) } title={ support.ResourceNames[index] }/>
+}
+
+// Offers renders the "Buy" tab's list of offers the village may accept
+// (17_1.tpl:49-146): what is offered to it, what is wanted from it, the
+// offerer linked to its village on the map, the transport time of the
+// village's own merchants, and the accept link or why it cannot accept.
+templ Offers(worldPath string, slot int, offers []trade_offers.Listing, errMsg string) {
+	<div class="clear"></div>
+	if errMsg != "" {
+		<p class="error2">{ errMsg }</p>
+	}
+	<table id="range" cellpadding="1" cellspacing="1">
+		<thead>
+			<tr>
+				<th colspan="5"><a name="h2"></a>Offers at the marketplace</th>
+			</tr>
+			<tr>
+				<td>Offered<br/>to me</td>
+				<td>Wanted<br/>from me</td>
+				<td>Player</td>
+				<td>Duration</td>
+				<td>Action</td>
+			</tr>
+		</thead>
+		<tbody>
+			if len(offers) == 0 {
+				<tr><td class="none" colspan="5">No offers at the marketplace</td></tr>
+			}
+			for _, o := range offers {
+				<tr>
+					<td class="val">
+						@ResourceIcon(o.Offered)
+						{ i64toa(o.OfferedAmount) }
+					</td>
+					<td class="val">
+						@ResourceIcon(o.Wanted)
+						{ i64toa(o.WantedAmount) }
+					</td>
+					<td class="pla" title={ o.Village }><a href={ templ.URL(worldPath + "/karte?d=" + itoa(o.TileID) + "&c=a0") }>{ o.Player }</a></td>
+					<td class="dur">{ formatDuration(o.TravelSeconds) }</td>
+					if o.Status != trade_offers.CanAccept {
+						<td class="act none">{ string(o.Status) }</td>
+					} else {
+						<td class="act">
+							<form method="post" action={ templ.URL(worldPath + "/build/accept-offer") } class="build_form">
+								<input type="hidden" name="id" value={ itoa(slot) }/>
+								<input type="hidden" name="offer" value={ o.OfferID.String() }/>
+								<a class="build" href="#" onclick="this.closest('form').submit(); return false;">Accept offer</a>
+							</form>
+						</td>
+					}
+				</tr>
+			}
+		</tbody>
+		<tfoot>
+			<tr>
+				<td colspan="5"><span class="none"><b>&laquo;</b></span><span class="none"><b>&raquo;</b></span></td>
+			</tr>
+		</tfoot>
+	</table>
+}
+
+// OfferForm renders the "Offer" tab (17_2.tpl:8-124): the form that puts
+// an offer on the Marketplace, the merchants, and the village's own open
+// offers with a delete link each.
+templ OfferForm(worldPath string, slot int, m Merchants, own []trade_offers.Offer, errMsg string) {
+	<form method="post" action={ templ.URL(worldPath + "/build/create-offer") }>
+		<input type="hidden" name="id" value={ itoa(slot) }/>
+		<table id="sell" cellpadding="1" cellspacing="1">
+			<tr>
+				<th>Offering</th>
+				<td class="val"><input class="text" tabindex="1" name="m1" value="" maxlength="6"/></td>
+				<td class="res">
+					<select name="rid1" tabindex="2" class="dropdown">
+						<option value="1" selected="selected">Lumber</option>
+						<option value="2">Clay</option>
+						<option value="3">Iron</option>
+						<option value="4">Crop</option>
+					</select>
+				</td>
+				<td class="tra"><input class="check" type="checkbox" tabindex="5" name="d1" value="1"/> max. time of transport: <input class="text" tabindex="6" name="d2" value="2" maxlength="2"/> hours</td>
+			</tr>
+			<tr>
+				<th>Searching</th>
+				<td class="val"><input class="text" tabindex="3" name="m2" value="" maxlength="6"/></td>
+				<td class="res">
+					<select name="rid2" tabindex="4" class="dropdown">
+						<option value="1">Lumber</option>
+						<option value="2" selected="selected">Clay</option>
+						<option value="3">Iron</option>
+						<option value="4">Crop</option>
+					</select>
+				</td>
+				<td class="al">
+					if m.InAlliance {
+						<input class="check" type="checkbox" tabindex="7" name="ally" value="1"/> own alliance only
+					}
+				</td>
+			</tr>
+		</table>
+		if errMsg != "" {
+			<p class="error2">{ errMsg }</p>
+		}
+		<br/>
+		<p>Merchants: { itoa(m.Available) }/{ itoa(m.Total) }</p>
+		<p><a class="build" href="#" onclick="this.closest('form').submit(); return false;">ok</a></p>
+	</form>
+	if len(own) > 0 {
+		<table id="sell_overview" cellpadding="1" cellspacing="1">
+			<thead>
+				<tr><th colspan="7">Own offers</th></tr>
+				<tr><td>&nbsp;</td><td>Offer</td><td>ratio</td><td>Search</td><td>Merchants</td><td>Alliance</td><td>Duration</td></tr>
+			</thead>
+			<tbody>
+				for _, o := range own {
+					<tr>
+						<td class="abo">
+							<form method="post" action={ templ.URL(worldPath + "/build/delete-offer") } class="build_form">
+								<input type="hidden" name="id" value={ itoa(slot) }/>
+								<input type="hidden" name="offer" value={ o.OfferID.String() }/>
+								<a href="#" onclick="this.closest('form').submit(); return false;"><img class="del" src="/assets/img/x.gif" alt="Delete" title="Delete"/></a>
+							</form>
+						</td>
+						<td class="val">
+							@ResourceIcon(o.Offered)
+							{ i64toa(o.OfferedAmount) }
+						</td>
+						<td class="ratio">{ ratio(o) }</td>
+						<td class="val">
+							@ResourceIcon(o.Wanted)
+							{ i64toa(o.WantedAmount) }
+						</td>
+						<td class="tra">{ itoa(o.MerchantCount) }</td>
+						<td class="al">{ yesNo(o.AllianceOnly) }</td>
+						<td class="dur">{ maxTime(o) }</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+}

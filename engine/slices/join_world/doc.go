@@ -88,10 +88,10 @@ Input Events (evolve):
 - VillageFoundedEvent: Tracks occupied tiles
 
 Output Events (decide):
-- PlayerJoinedWorldEvent: Player joins the world, reserving the tile and the
-  VillageID of their capital. The village itself is a separate aggregate: the
-  players_without_village todo list and the village_creation processor create
-  it in its own stream with create_village.
+  - PlayerJoinedWorldEvent: Player joins the world, reserving the tile and the
+    VillageID of their capital. The village itself is a separate aggregate: the
+    players_without_village todo list and the village_creation processor create
+    it in its own stream with create_village.
 
 # Errors
 

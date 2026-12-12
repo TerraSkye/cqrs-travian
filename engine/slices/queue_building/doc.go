@@ -40,14 +40,15 @@ So that my village can grow stronger over time.
 # Events
 
 Input Events (evolve):
-- VillageCreated: marks village as existing, sets owner, tribe, initial resources
-- ResourcesProduced: adds produced resources to village stores
-- ResourcesConsumed: subtracts consumed resources from village stores
-- BuildingQueued: adds the job to the queue
-- BuildingCompleted: updates building level, takes the job out of the queue
-  (a building completed without a job, such as a new village's Main
-  Building, only sets the level)
-- BuildingCancelled: decrements queue count, refunds resources
+  - VillageCreated: marks village as existing, sets owner, tribe, initial resources
+  - ResourcesConsumed/Received (and every slot, troop and guest event): evolve the
+    embedded economy.Village, which settles the production to each event's tick;
+    the cost is checked against Stock(CurrentTick) with the side-loaded Plus bonus
+  - BuildingQueued: adds the job to the queue
+  - BuildingCompleted: updates building level, takes the job out of the queue
+    (a building completed without a job, such as a new village's Main
+    Building, only sets the level)
+  - BuildingCancelled: decrements queue count, refunds resources
 
 Output Events (decide):
   - BuildingQueued: records the queued upgrade with cost and duration in

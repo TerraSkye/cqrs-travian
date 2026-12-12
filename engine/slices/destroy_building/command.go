@@ -27,6 +27,7 @@ type Command struct {
 	Slot            int
 	LevelsDestroyed int
 	CatapultsUsed   int
+	CurrentTick     int64 // the world's tick, side-loaded: the lower level counts from here
 }
 
 func (c Command) CommandType() string { return "destroy_building.Command" }
@@ -102,6 +103,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 			FromLevel:     currentLevel,
 			ToLevel:       newLevel,
 			CatapultsUsed: cmd.CatapultsUsed,
+			Tick:          cmd.CurrentTick,
 		},
 	}, nil
 }

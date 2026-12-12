@@ -1,0 +1,164 @@
+// Package ui renders the plus_features read model as the Plus menu's Gold
+// page (Templates/Plus/3.tpl): the plusFunctions table with the Plus
+// account, the four production bonuses, finishing constructions and the
+// NPC merchant, and the Gold Club table.
+package ui
+
+import (
+	"cqrs-travian/engine/slices/plus_features"
+	"cqrs-travian/engine/support"
+)
+
+// Page is what the Gold page needs besides the features: the player's
+// gold and whether the active village has something to finish for gold
+// and a Marketplace for the NPC merchant.
+type Page struct {
+	WorldPath   string
+	Gold        int
+	Features    plus_features.Features
+	CanFinish   bool // the village has a finishable job in its queue
+	HasMarket   bool // the village has a Marketplace
+	Error       string
+}
+
+// Functions renders 3.tpl's "Plus function" table and the "Travian Gold
+// Club" table below it.
+templ Functions(p Page) {
+	if p.Error != "" {
+		<p><span class="error">{ p.Error }</span></p>
+	}
+	<table class="plusFunctions" cellpadding="1" cellspacing="1">
+		<thead>
+			<tr>
+				<th colspan="5">Plus function</th>
+			</tr>
+			<tr>
+				<td></td>
+				<td>Description</td>
+				<td>Duration</td>
+				<td>Gold</td>
+				<td>Action</td>
+			</tr>
+		</thead>
+		<tbody>
+			<tr>
+				<td class="man"><a href="#" onclick="return Popup(0,6);"><img class="help" src="/assets/img/x.gif" alt="" title=""/></a></td>
+				<td class="desc"><b><font color="#71D000">P</font><font color="#FF6F0F">l</font><font color="#71D000">u</font><font color="#FF6F0F">s</font></b> Account<br/> <span class="run">
+					if p.Features.Active(support.PlusAccount) {
+						@remainingLine(p.Features.TicksLeft(support.PlusAccount))
+					} else {
+						get PLUS<br/>
+					}
+				</span></td>
+				<td class="dur">{ duration(support.PlusAccountSeconds) }</td>
+				<td class="cost"><img src="/assets/img/x.gif" class="gold" alt="Gold" title="Gold"/>{ itoa(support.PlusAccountPrice) }</td>
+				<td class="act">
+					@activate(p, support.PlusAccount)
+				</td>
+			</tr>
+			<tr>
+				<td colspan="5" class="empty"></td>
+			</tr>
+			for i, feature := range []support.PlusFeature{support.WoodBonus, support.ClayBonus, support.IronBonus, support.CropBonus} {
+				<tr>
+					<td class="man"><a href="#" onclick={ popup(i + 1) }><img class="help" src="/assets/img/x.gif" alt="" title=""/></a></td>
+					<td class="desc">+<b>25</b>% <img class={ "r" + itoa(i+1) } src="/assets/img/x.gif" alt={ resourceName(i) } title={ resourceName(i) }/> Production: { resourceName(i) }<br/> <span class="run">
+						if p.Features.Active(feature) {
+							@remainingLine(p.Features.TicksLeft(feature))
+						}
+						&nbsp;    </span>
+					</td>
+					<td class="dur">{ duration(support.ProductionBonusSeconds) }</td>
+					<td class="cost"><img src="/assets/img/x.gif" class="gold" alt="Gold" title="Gold"/>{ itoa(support.ProductionBonusPrice) }</td>
+					<td class="act">
+						@activate(p, feature)
+					</td>
+				</tr>
+			}
+			<tr>
+				<td colspan="5" class="empty"></td>
+			</tr>
+			<tr>
+				<td class="man"><a href="#" onclick="return Popup(7,6);"><img class="help" src="/assets/img/x.gif" alt="" title=""/></a></td>
+				<td class="desc">Complete construction orders and researches in this village now (does not work for Palace and Residence).</td>
+				<td class="dur">now</td>
+				<td class="cost"><img src="/assets/img/x.gif" class="gold" alt="Gold" title="Gold"/>{ itoa(support.FinishConstructionPrice) }</td>
+				<td class="act">
+					if p.Gold < support.FinishConstructionPrice {
+						<a href={ templ.URL(p.WorldPath + "/plus") }><span class="none">too little gold</span></a>
+					} else if !p.CanFinish {
+						<span class="none">nothing to finish</span>
+					} else {
+						<form method="post" action={ templ.URL(p.WorldPath + "/plus/finish") } class="build_form">
+							<a class="build" href="#" onclick="this.closest('form').submit(); return false;"><span>On</span></a>
+						</form>
+					}
+				</td>
+			</tr>
+			<tr>
+				<td class="man"><a href="#" onclick="return Popup(8,6);"><img class="help" src="/assets/img/x.gif" alt="" title=""/></a></td>
+				<td class="desc">1:1 Trade with the NPC merchant</td>
+				<td class="dur">now</td>
+				<td class="cost"><img src="/assets/img/x.gif" class="gold" alt="Gold" title="Gold"/>{ itoa(support.NPCTradePrice) }</td>
+				<td class="act">
+					if p.Gold < support.NPCTradePrice {
+						<a href={ templ.URL(p.WorldPath + "/plus") }><span class="none">too little gold</span></a>
+					} else if !p.HasMarket {
+						<span class="none">build a Marketplace first</span>
+					} else {
+						<a href={ templ.URL(p.WorldPath + "/plus?id=npc") }><span>NPC</span></a>
+					}
+				</td>
+			</tr>
+		</tbody>
+	</table>
+	<table class="plusFunctions" cellpadding="1" cellspacing="1">
+		<thead>
+			<tr>
+				<th colspan="5">Travian Gold Club</th>
+			</tr>
+			<tr>
+				<td></td>
+				<td>Description</td>
+				<td>Duration</td>
+				<td>Gold</td>
+				<td>Action</td>
+			</tr>
+		</thead>
+		<tbody>
+			<tr>
+				<td class="man"><a href="#" onclick="return Popup(9,6);"><img class="help" src="/assets/img/x.gif" alt="" title=""/></a></td>
+				<td class="desc"><b>Gold Club</b><br/> <span class="run"> </span></td>
+				<td class="dur">Whole game round</td>
+				<td class="cost"><img src="/assets/img/x.gif" class="gold" alt="Gold" title="Gold"/>100</td>
+				<td class="act"><span class="none">not available</span></td>
+			</tr>
+		</tbody>
+	</table>
+}
+
+// remainingLine renders "Remaining: N days N hours N mins" (3.tpl:66-72).
+templ remainingLine(ticks int64) {
+	{{ days, hours, mins := remaining(ticks) }}
+	<font color="#B3B3B3" size="1">Remaining: <b>{ itoa(days) }</b> days <b>{ itoa(hours) }</b> hours <b>{ itoa(mins) }</b> mins</font>
+}
+
+// activate renders the action cell of a feature: "Activate" for one not
+// running, "Extend" for one running, "too little gold" otherwise
+// (3.tpl:95-103).
+templ activate(p Page, feature support.PlusFeature) {
+	if p.Gold < feature.Price() {
+		<a href={ templ.URL(p.WorldPath + "/plus") }><span class="none">too little gold</span></a>
+	} else {
+		<form method="post" action={ templ.URL(p.WorldPath + "/plus/activate") } class="build_form">
+			<input type="hidden" name="feature" value={ string(feature) }/>
+			<a class="build" href="#" onclick="this.closest('form').submit(); return false;">
+				if p.Features.Active(feature) {
+					<span>Extend</span>
+				} else {
+					<span>Activate</span>
+				}
+			</a>
+		</form>
+	}
+}

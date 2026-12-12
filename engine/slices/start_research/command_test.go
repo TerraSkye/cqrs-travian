@@ -30,7 +30,10 @@ func villageReadyForTroop2() state {
 		&events.VillageCreated{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, Tribe: support.Roman},
 		&events.BuildingCompleted{BuildingType: support.Academy, NewLevel: 1},
 		&events.BuildingCompleted{BuildingType: support.Armoury, NewLevel: 1},
-		&events.ResourcesProduced{Amount: support.Resources{1000, 1000, 1000, 1000}},
+		// Room for the research's cost: a big Warehouse and Granary, then a delivery.
+		&events.BuildingCompleted{BuildingType: support.Warehouse, Slot: 20, NewLevel: 20},
+		&events.BuildingCompleted{BuildingType: support.Granary, Slot: 21, NewLevel: 20},
+		&events.ResourcesReceived{Amount: support.Resources{1000, 1000, 1000, 1000}},
 	)
 }
 
@@ -152,5 +155,33 @@ func TestStartResearch_Guard_InsufficientResources(t *testing.T) {
 	_, err := decide(s, cmd)
 	if err != ErrInsufficientResources {
 		t.Fatalf("expected ErrInsufficientResources, got %v", err)
+	}
+}
+
+// The stock is settled to the command's tick.
+func TestStartResearch_StockSettlesToTheCommandTick(t *testing.T) {
+	cost, _, _ := support.ResearchCost(support.TroopType(2))
+	village := &events.VillageCreated{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, Tribe: support.Roman, ResourceFieldLayout: support.ResourceFieldLayout(3)} // 8 wood per hour
+	s := applyEvents(
+		village,
+		&events.BuildingCompleted{BuildingType: support.Academy, NewLevel: 1},
+		&events.BuildingCompleted{BuildingType: support.Armoury, NewLevel: 1},
+		&events.BuildingCompleted{BuildingType: support.Warehouse, Slot: 20, NewLevel: 20},
+		&events.BuildingCompleted{BuildingType: support.Granary, Slot: 21, NewLevel: 20},
+		&events.ResourcesReceived{Amount: support.Resources{10000, 10000, 10000, 10000}},
+	)
+	// Leave 8 wood short of the cost: an hour's growth covers it.
+	s = evolve(s, &cqrs.Envelope{Event: &events.ResourcesConsumed{Amount: support.Resources{s.village.Balance[0] - cost[0] + 8, 0, 0, 0}}})
+	cmd := Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, TroopType: support.TroopType(2), CurrentTick: 1800}
+	if _, err := decide(s, cmd); err != ErrInsufficientResources {
+		t.Fatalf("after half an hour: %v", err)
+	}
+	cmd.CurrentTick = 3600
+	evts, err := decide(s, cmd)
+	if err != nil {
+		t.Fatalf("after an hour: %v", err)
+	}
+	if consumed := evts[1].(*events.ResourcesConsumed); consumed.Tick != 3600 {
+		t.Errorf("ResourcesConsumed.Tick = %d, want 3600", consumed.Tick)
 	}
 }

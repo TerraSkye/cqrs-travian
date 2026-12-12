@@ -5,12 +5,16 @@ package build
 
 import (
 	"context"
+	"cqrs-travian/engine/slices/accept_trade_offer"
 	"cqrs-travian/engine/slices/active_session"
+	"cqrs-travian/engine/slices/alliances"
 	"cqrs-travian/engine/slices/cancel_building"
+	"cqrs-travian/engine/slices/create_trade_offer"
 	"cqrs-travian/engine/slices/culture_points"
 	"cqrs-travian/engine/slices/demolish_building"
 	"cqrs-travian/engine/slices/found_village"
 	"cqrs-travian/engine/slices/hold_celebration"
+	"cqrs-travian/engine/slices/player_alliance"
 	"cqrs-travian/engine/slices/player_villages"
 	"cqrs-travian/engine/slices/queue_building"
 	"cqrs-travian/engine/slices/queue_troops"
@@ -18,6 +22,8 @@ import (
 	"cqrs-travian/engine/slices/send_troops"
 	"cqrs-travian/engine/slices/start_research"
 	"cqrs-travian/engine/slices/start_troop_upgrade"
+	"cqrs-travian/engine/slices/trade_offers"
+	tradeui "cqrs-travian/engine/slices/trade_offers/ui"
 	"cqrs-travian/engine/slices/village_overview"
 	"cqrs-travian/engine/slices/world_map"
 	"cqrs-travian/engine/support"
@@ -42,13 +48,19 @@ import (
 // /build/research starts a research at the Academy and POST
 // /build/upgrade-troops a weapon or armour upgrade at a smithy. POST
 // /build/found sends settlers from the Residence or Palace to found a
-// village at the coordinate in the form.
+// village at the coordinate in the form. POST /build/send-troops is the
+// direct send kept for scripts; players send from the a2b page.
 func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cqrs.QueryBus, commandBus *cqrs.CommandBus) http.Handler {
 	getSession := cqrs.NewQueryGateway[active_session.GetSessionQuery, *active_session.SessionReadModel](queryBus)
 	getVillage := cqrs.NewQueryGateway[village_overview.Query, *village_overview.ReadModel](queryBus)
 	getTile := cqrs.NewQueryGateway[world_map.TileQuery, *world_map.TileReadModel](queryBus)
 	getCulture := cqrs.NewQueryGateway[culture_points.Query, *culture_points.ReadModel](queryBus)
 	getVillages := cqrs.NewQueryGateway[player_villages.Query, *player_villages.ReadModel](queryBus)
+	getMembership := cqrs.NewQueryGateway[player_alliance.Query, *player_alliance.ReadModel](queryBus)
+	getAlliance := cqrs.NewQueryGateway[alliances.Query, *alliances.ReadModel](queryBus)
+	getInvitations := cqrs.NewQueryGateway[alliances.InvitationsQuery, *alliances.InvitationsReadModel](queryBus)
+	getOffers := cqrs.NewQueryGateway[trade_offers.Query, *trade_offers.ReadModel](queryBus)
+	getOwn := cqrs.NewQueryGateway[trade_offers.OwnQuery, *trade_offers.OwnReadModel](queryBus)
 
 	// load reads the session and the active village behind the request;
 	// Village stays nil for a session without one.
@@ -74,8 +86,55 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			if list, err := getVillages(ctx, player_villages.Query{PlayerID: d.Village.PlayerID}); err == nil {
 				d.Culture.Villages = len(list.Data)
 			}
+			// The player's alliance, for the Embassy page and the
+			// alliance-only offers; the invitations for the Embassy's join
+			// table (18.tpl).
+			if me, err := getMembership(ctx, player_alliance.Query{PlayerID: d.Village.PlayerID}); err == nil && me.Member {
+				d.AllianceID = me.AllianceID
+				if a, err := getAlliance(ctx, alliances.Query{AllianceID: me.AllianceID}); err == nil {
+					d.Alliance = a.Data
+				}
+			} else if inv, err := getInvitations(ctx, alliances.InvitationsQuery{PlayerID: d.Village.PlayerID}); err == nil {
+				d.Invitations = inv.Data
+			}
 		}
 		return d, nil
+	}
+
+	// viewerOf is the village as the trade offers read model sizes the
+	// offers up for it: stock, merchants and alliance side-loaded.
+	viewerOf := func(d *pageData) trade_offers.Viewer {
+		v := d.Village
+		return trade_offers.Viewer{
+			VillageID:          v.VillageID,
+			Coordinate:         v.Coordinate,
+			Tribe:              v.Tribe,
+			AllianceID:         d.AllianceID,
+			Stock:              v.Resources,
+			MerchantsAvailable: v.MerchantsAvailable(),
+			MerchantCapacity:   v.MerchantCapacity(),
+		}
+	}
+
+	// loadMarket fills the Marketplace's trade tabs: the offers the
+	// village may accept, its own, and its merchants.
+	loadMarket := func(ctx context.Context, d *pageData) error {
+		own, err := getOwn(ctx, trade_offers.OwnQuery{VillageID: d.Village.VillageID})
+		if err != nil {
+			return err
+		}
+		d.Own = own.Offers
+		d.Merchants = tradeui.Merchants{Available: d.Village.MerchantsAvailable(), Total: d.Village.Merchants(), InAlliance: d.AllianceID != uuid.Nil}
+		offers, err := getOffers(ctx, trade_offers.Query{WorldID: d.Village.WorldID, Viewer: viewerOf(d)})
+		if err != nil {
+			return err
+		}
+		d.Offers = offers.Offers
+		return nil
+	}
+
+	isMarket := func(d pageData) bool {
+		return d.Village != nil && d.Slot >= 1 && d.Slot <= village_overview.MaxSlot && d.Village.Slots[d.Slot].Type == support.Marketplace
 	}
 
 	render := func(w http.ResponseWriter, r *http.Request, d pageData) {
@@ -92,7 +151,160 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			return
 		}
 		d.Slot, _ = strconv.Atoi(r.URL.Query().Get("id"))
+		d.Tab, _ = strconv.Atoi(r.URL.Query().Get("t"))
+		if isMarket(d) {
+			if err := loadMarket(r.Context(), &d); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+		}
 		render(w, r, d)
+	})
+
+	// settleTrade waits for the read models the Marketplace shows to have
+	// the command's events, then sends the player to the tab.
+	settleTrade := func(w http.ResponseWriter, r *http.Request, d pageData, res cqrs.AppendResult, tab string) {
+		for _, name := range []string{village_overview.ProjectionName, trade_offers.ProjectionName} {
+			if err := infra.WaitForProjectionAt(r.Context(), name, res.GlobalPosition); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+		}
+		http.Redirect(w, r, "/"+d.WorldID+"/build?id="+strconv.Itoa(d.Slot)+tab, http.StatusFound)
+	}
+
+	// failTrade shows the Marketplace tab again with the rule that refused
+	// the command.
+	failTrade := func(w http.ResponseWriter, r *http.Request, d pageData, tab int, err error) {
+		d.Tab, d.Error = tab, rootCause(err).Error()
+		if isMarket(d) {
+			_ = loadMarket(r.Context(), &d)
+		}
+		render(w, r, d)
+	}
+
+	// POST /build/create-offer: the "Offer" tab's form (17_2.tpl: m1/rid1
+	// offered, m2/rid2 wanted, d1/d2 the maximum transport time, ally).
+	r.Methods("POST").Path("/build/create-offer").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		d, err := load(r.Context(), mux.Vars(r)["worldId"])
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		d.Slot, _ = strconv.Atoi(r.FormValue("id"))
+		d.Tab = tradeui.TabOffer
+		if d.Village == nil {
+			render(w, r, d)
+			return
+		}
+		m1, _ := strconv.ParseInt(r.FormValue("m1"), 10, 64)
+		m2, _ := strconv.ParseInt(r.FormValue("m2"), 10, 64)
+		rid1, _ := strconv.Atoi(r.FormValue("rid1"))
+		rid2, _ := strconv.Atoi(r.FormValue("rid2"))
+		maxHours := 0
+		if r.FormValue("d1") == "1" {
+			maxHours, _ = strconv.Atoi(r.FormValue("d2"))
+		}
+		res, err := commandBus.Dispatch(r.Context(), create_trade_offer.Command{
+			WorldID:         d.Village.WorldID,
+			VillageID:       d.Village.VillageID,
+			PlayerID:        d.Village.PlayerID,
+			Offered:         rid1 - 1,
+			OfferedAmount:   m1,
+			Wanted:          rid2 - 1,
+			WantedAmount:    m2,
+			MaxHours:        maxHours,
+			AllianceOnly:    r.FormValue("ally") == "1",
+			AllianceID:      d.AllianceID,
+			CurrentTick:     d.Village.CurrentTick,
+			ProductionBonus: d.Village.Bonus,
+		})
+		if err != nil {
+			failTrade(w, r, d, tradeui.TabOffer, err)
+			return
+		}
+		settleTrade(w, r, d, res, "&t=2")
+	})
+
+	// POST /build/delete-offer: the delete icon of an own offer (Market.php:51).
+	r.Methods("POST").Path("/build/delete-offer").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		d, err := load(r.Context(), mux.Vars(r)["worldId"])
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		d.Slot, _ = strconv.Atoi(r.FormValue("id"))
+		d.Tab = tradeui.TabOffer
+		if d.Village == nil {
+			render(w, r, d)
+			return
+		}
+		offerID, _ := uuid.Parse(r.FormValue("offer"))
+		res, err := commandBus.Dispatch(r.Context(), create_trade_offer.CancelCommand{
+			WorldID:     d.Village.WorldID,
+			VillageID:   d.Village.VillageID,
+			PlayerID:    d.Village.PlayerID,
+			OfferID:     offerID,
+			CurrentTick: d.Village.CurrentTick,
+		})
+		if err != nil {
+			failTrade(w, r, d, tradeui.TabOffer, err)
+			return
+		}
+		settleTrade(w, r, d, res, "&t=2")
+	})
+
+	// POST /build/accept-offer: the "Buy" tab's accept link. The command
+	// runs on the offering village's stream with this village's figures
+	// side-loaded; the listing carries the offerer and the distance.
+	r.Methods("POST").Path("/build/accept-offer").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		d, err := load(r.Context(), mux.Vars(r)["worldId"])
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		d.Slot, _ = strconv.Atoi(r.FormValue("id"))
+		d.Tab = tradeui.TabBuy
+		if d.Village == nil {
+			render(w, r, d)
+			return
+		}
+		offerID, _ := uuid.Parse(r.FormValue("offer"))
+		viewer := viewerOf(&d)
+		rm, err := getOffers(r.Context(), trade_offers.Query{WorldID: d.Village.WorldID, Viewer: viewer})
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		var listing *trade_offers.Listing
+		for i := range rm.Offers {
+			if rm.Offers[i].OfferID == offerID {
+				listing = &rm.Offers[i]
+			}
+		}
+		if listing == nil {
+			failTrade(w, r, d, tradeui.TabBuy, errors.New("Invalid offer"))
+			return
+		}
+		res, err := commandBus.Dispatch(r.Context(), accept_trade_offer.Command{
+			WorldID:                    d.Village.WorldID,
+			VillageID:                  listing.VillageID,
+			OfferID:                    offerID,
+			AcceptingVillageID:         d.Village.VillageID,
+			AcceptingPlayerID:          d.Village.PlayerID,
+			AcceptingTribe:             d.Village.Tribe,
+			AcceptorStock:              d.Village.Resources,
+			AcceptorMerchantsAvailable: viewer.MerchantsAvailable,
+			AcceptorMerchantCapacity:   d.Village.MerchantCapacity(),
+			AcceptorAllianceID:         d.AllianceID,
+			Distance:                   listing.Distance,
+			CurrentTick:                d.Village.CurrentTick,
+		})
+		if err != nil {
+			failTrade(w, r, d, tradeui.TabBuy, err)
+			return
+		}
+		settleTrade(w, r, d, res, "")
 	})
 
 	r.Methods("POST").Path("/build").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -115,12 +327,14 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			buildingType = support.BuildingType(chosen)
 		}
 		res, err := commandBus.Dispatch(r.Context(), queue_building.Command{
-			WorldID:      d.Village.WorldID,
-			VillageID:    d.Village.VillageID,
-			PlayerID:     d.Village.PlayerID,
-			QueueID:      uuid.New(),
-			Slot:         d.Slot,
-			BuildingType: buildingType,
+			WorldID:         d.Village.WorldID,
+			VillageID:       d.Village.VillageID,
+			PlayerID:        d.Village.PlayerID,
+			QueueID:         uuid.New(),
+			Slot:            d.Slot,
+			BuildingType:    buildingType,
+			CurrentTick:     d.Village.CurrentTick,
+			ProductionBonus: d.Village.Bonus,
 		})
 		if err != nil {
 			d.Error = rootCause(err).Error()
@@ -160,10 +374,11 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 		}
 
 		res, err := commandBus.Dispatch(r.Context(), cancel_building.Command{
-			WorldID:   d.Village.WorldID,
-			VillageID: d.Village.VillageID,
-			PlayerID:  d.Village.PlayerID,
-			QueueID:   queueID,
+			WorldID:     d.Village.WorldID,
+			VillageID:   d.Village.VillageID,
+			PlayerID:    d.Village.PlayerID,
+			QueueID:     queueID,
+			CurrentTick: d.Village.CurrentTick,
 		})
 		if err != nil {
 			http.Error(w, rootCause(err).Error(), http.StatusConflict)
@@ -258,12 +473,14 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 				continue
 			}
 			res, err := commandBus.Dispatch(r.Context(), queue_troops.Command{
-				WorldID:      d.Village.WorldID,
-				VillageID:    d.Village.VillageID,
-				PlayerID:     d.Village.PlayerID,
-				TroopType:    o.Type,
-				Amount:       amount,
-				BuildingSlot: d.Slot,
+				WorldID:         d.Village.WorldID,
+				VillageID:       d.Village.VillageID,
+				PlayerID:        d.Village.PlayerID,
+				TroopType:       o.Type,
+				Amount:          amount,
+				BuildingSlot:    d.Slot,
+				CurrentTick:     d.Village.CurrentTick,
+				ProductionBonus: d.Village.Bonus,
 			})
 			if err != nil {
 				d.Error = rootCause(err).Error()
@@ -304,11 +521,12 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			return
 		}
 		res, err := commandBus.Dispatch(r.Context(), start_research.Command{
-			WorldID:     d.Village.WorldID,
-			VillageID:   d.Village.VillageID,
-			PlayerID:    d.Village.PlayerID,
-			TroopType:   support.TroopType(troopType),
-			CurrentTick: d.Village.CurrentTick,
+			WorldID:         d.Village.WorldID,
+			VillageID:       d.Village.VillageID,
+			PlayerID:        d.Village.PlayerID,
+			TroopType:       support.TroopType(troopType),
+			CurrentTick:     d.Village.CurrentTick,
+			ProductionBonus: d.Village.Bonus,
 		})
 		if err != nil {
 			d.Error = rootCause(err).Error()
@@ -331,12 +549,13 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			return
 		}
 		res, err := commandBus.Dispatch(r.Context(), start_troop_upgrade.Command{
-			WorldID:     d.Village.WorldID,
-			VillageID:   d.Village.VillageID,
-			PlayerID:    d.Village.PlayerID,
-			TroopType:   support.TroopType(troopType),
-			UpgradeType: support.SmithyUpgradeType(r.FormValue("upgrade_type")),
-			CurrentTick: d.Village.CurrentTick,
+			WorldID:         d.Village.WorldID,
+			VillageID:       d.Village.VillageID,
+			PlayerID:        d.Village.PlayerID,
+			TroopType:       support.TroopType(troopType),
+			UpgradeType:     support.SmithyUpgradeType(r.FormValue("upgrade_type")),
+			CurrentTick:     d.Village.CurrentTick,
+			ProductionBonus: d.Village.Bonus,
 		})
 		if err != nil {
 			d.Error = rootCause(err).Error()
@@ -411,11 +630,12 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			return
 		}
 		res, err := commandBus.Dispatch(r.Context(), hold_celebration.Command{
-			WorldID:     d.Village.WorldID,
-			VillageID:   d.Village.VillageID,
-			PlayerID:    d.Village.PlayerID,
-			Type:        support.CelebrationType(r.FormValue("type")),
-			CurrentTick: d.Village.CurrentTick,
+			WorldID:         d.Village.WorldID,
+			VillageID:       d.Village.VillageID,
+			PlayerID:        d.Village.PlayerID,
+			Type:            support.CelebrationType(r.FormValue("type")),
+			CurrentTick:     d.Village.CurrentTick,
+			ProductionBonus: d.Village.Bonus,
 		})
 		if err != nil {
 			d.Error = rootCause(err).Error()
@@ -454,19 +674,20 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			render(w, r, d)
 			return
 		}
-		if !tile.Occupied {
+		if !tile.Occupied && !tile.IsOasis {
 			d.Error = "There is no village at these coordinates."
 			render(w, r, d)
 			return
 		}
 		res, err := commandBus.Dispatch(r.Context(), send_resources.Command{
-			WorldID:     d.Village.WorldID,
-			VillageID:   d.Village.VillageID,
-			PlayerID:    d.Village.PlayerID,
-			ToVillageID: tile.VillageID,
-			Resources:   amounts,
-			Distance:    world.Distance(d.Village.Coordinate, tile.Coordinate, tile.Size),
-			CurrentTick: d.Village.CurrentTick,
+			WorldID:         d.Village.WorldID,
+			VillageID:       d.Village.VillageID,
+			PlayerID:        d.Village.PlayerID,
+			ToVillageID:     tile.VillageID,
+			Resources:       amounts,
+			Distance:        world.Distance(d.Village.Coordinate, tile.Coordinate, tile.Size),
+			CurrentTick:     d.Village.CurrentTick,
+			ProductionBonus: d.Village.Bonus,
 		})
 		if err != nil {
 			d.Error = rootCause(err).Error()
@@ -506,24 +727,46 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			render(w, r, d)
 			return
 		}
-		if !tile.Occupied {
+		if !tile.Occupied && !tile.IsOasis {
 			d.Error = "There is no village at these coordinates."
 			render(w, r, d)
 			return
 		}
+		// The legacy form: ctar1 the first catapult target, ctar2 the second
+		// row ("-" for one row), spy the scouting option (1 resources, 2
+		// defences); the command only reads them for the missions they
+		// belong to.
 		target, _ := strconv.Atoi(r.FormValue("catapult_target"))
-		res, err := commandBus.Dispatch(r.Context(), send_troops.Command{
+		target2, twoRows := 0, false
+		if second := r.FormValue("catapult_target2"); second != "" && second != "-" {
+			target2, _ = strconv.Atoi(second)
+			twoRows = true
+		}
+		mission := support.MovementType(r.FormValue("c"))
+		var scoutOption support.ScoutOption
+		if mission == support.MovementSpy {
+			option, _ := strconv.Atoi(r.FormValue("scout_option"))
+			scoutOption = support.ScoutOption(option)
+		}
+		cmd := send_troops.Command{
 			WorldID:         d.Village.WorldID,
 			VillageID:       d.Village.VillageID,
 			PlayerID:        d.Village.PlayerID,
 			TargetVillageID: tile.VillageID,
 			Target:          tile.Coordinate,
 			Troops:          troops,
-			MovementType:    support.MovementType(r.FormValue("c")),
+			MovementType:    mission,
 			CatapultTarget:  support.BuildingType(target),
+			CatapultTarget2: support.BuildingType(target2),
+			TwoCatapultRows: twoRows,
+			ScoutOption:     scoutOption,
 			Distance:        world.Distance(d.Village.Coordinate, tile.Coordinate, tile.Size),
 			CurrentTick:     d.Village.CurrentTick,
-		})
+		}
+		if tile.IsOasis {
+			cmd.TargetVillageID, cmd.TargetIsOasis = tile.OasisID, true
+		}
+		res, err := commandBus.Dispatch(r.Context(), cmd)
 		if err != nil {
 			d.Error = rootCause(err).Error()
 			render(w, r, d)

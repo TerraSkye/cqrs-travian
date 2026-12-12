@@ -39,6 +39,7 @@ func (p *processor) execute(ctx context.Context, t infra.Todo[merchants_en_route
 		TradeID:       trade.TradeID,
 		Resources:     trade.Resources,
 		MerchantCount: trade.MerchantCount,
+		CurrentTick:   trade.CurrentTick,
 	})
 	return err
 }

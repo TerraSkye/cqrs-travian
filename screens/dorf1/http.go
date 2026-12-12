@@ -2,6 +2,7 @@ package dorf1
 
 import (
 	"cqrs-travian/engine/slices/active_session"
+	"cqrs-travian/engine/slices/gold_balance"
 	"cqrs-travian/engine/slices/player_villages"
 	"cqrs-travian/engine/slices/village_overview"
 	"cqrs-travian/infra"
@@ -21,6 +22,7 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 	getSession := cqrs.NewQueryGateway[active_session.GetSessionQuery, *active_session.SessionReadModel](queryBus)
 	getVillage := cqrs.NewQueryGateway[village_overview.Query, *village_overview.ReadModel](queryBus)
 	getVillages := cqrs.NewQueryGateway[player_villages.Query, *player_villages.ReadModel](queryBus)
+	getGold := cqrs.NewQueryGateway[gold_balance.Query, *gold_balance.ReadModel](queryBus)
 
 	r.Methods("GET").Path("/dorf1").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		session, err := getSession(r.Context(), active_session.GetSessionQuery{SessionID: infra.GetSessionFromContext(r.Context())})
@@ -36,6 +38,9 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			d.Village = village.Data
 			if list, err := getVillages(r.Context(), player_villages.Query{PlayerID: village.Data.PlayerID}); err == nil {
 				d.Villages = list.Data
+			}
+			if gold, err := getGold(r.Context(), gold_balance.Query{PlayerID: village.Data.PlayerID}); err == nil {
+				d.Gold = gold.Data.Gold
 			}
 		case !errors.Is(err, village_overview.ErrVillageNotFound):
 			http.Error(w, err.Error(), http.StatusInternalServerError)

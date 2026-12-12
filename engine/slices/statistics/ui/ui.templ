@@ -1,0 +1,390 @@
+package ui
+
+import (
+	"cqrs-travian/engine/slices/alliances"
+	"cqrs-travian/engine/slices/statistics"
+	"cqrs-travian/world"
+	"math"
+	"strconv"
+)
+
+// Tabs are the legacy statistiken.php?id= values (statistiken.php:115-166).
+const (
+	TabPlayers   = "1"
+	TabRomans    = "11"
+	TabTeutons   = "12"
+	TabGauls     = "13"
+	TabAttackers = "31"
+	TabDefenders = "32"
+	TabTop10     = "7"
+	TabVillages  = "2"
+	TabAlliances = "4"
+	TabAllyAtt   = "41"
+	TabAllyDef   = "42"
+	TabAllyTop10 = "43"
+	TabHeroes    = "8"
+	TabGeneral   = "0"
+	TabWW        = "99"
+)
+
+func statLink(worldPath, tab string) templ.SafeURL {
+	return templ.URL(worldPath + "/statistiken?id=" + tab)
+}
+
+func rankLink(worldPath, tab string, rank int) templ.SafeURL {
+	return templ.URL(worldPath + "/statistiken?id=" + tab + "&rank=" + strconv.Itoa(rank))
+}
+
+func playerLink(worldPath string, r statistics.Player) templ.SafeURL {
+	return templ.URL(worldPath + "/spieler?uid=" + r.PlayerID.String())
+}
+
+func n(v int64) string { return strconv.FormatInt(v, 10) }
+
+// Title is the table heading of a player tab (overview.tpl:16,
+// player_1/2/3.tpl:16, player_attack.tpl:16, player_defend.tpl:16).
+func Title(tab string) string {
+	switch tab {
+	case TabRomans:
+		return "The largest Romans"
+	case TabTeutons:
+		return "The largest Teutons"
+	case TabGauls:
+		return "The largest Gauls"
+	case TabAttackers:
+		return "The most successful attackers"
+	case TabDefenders:
+		return "The most successful defenders"
+	default:
+		return "The largest players"
+	}
+}
+
+// submenu draws the trophy buttons (overview.tpl:16): top 10, defenders,
+// attackers, and on the population tabs the three tribes.
+templ submenu(worldPath, tab string, withTribes bool) {
+	<div id="submenu">
+		<a title="Top 10" href={ statLink(worldPath, TabTop10) }><img class={ "btn_top10", templ.KV("active", tab == TabTop10) } src="/assets/img/x.gif" alt="Top 10"/></a>
+		<a title="defender" href={ statLink(worldPath, TabDefenders) }><img class={ "btn_def", templ.KV("active", tab == TabDefenders) } src="/assets/img/x.gif" alt="defender"/></a>
+		<a title="attacker" href={ statLink(worldPath, TabAttackers) }><img class={ "btn_off", templ.KV("active", tab == TabAttackers) } src="/assets/img/x.gif" alt="attacker"/></a>
+	</div>
+	if withTribes {
+		<br/>
+		<div id="submenu2">
+			<a title="Romans" href={ statLink(worldPath, TabRomans) }><img class={ "btn_v1", templ.KV("active", tab == TabRomans) } src="/assets/img/x.gif" alt="attacker"/></a>
+			<a title="Teutons" href={ statLink(worldPath, TabTeutons) }><img class={ "btn_v2", templ.KV("active", tab == TabTeutons) } src="/assets/img/x.gif" alt="attacker"/></a>
+			<a title="Gauls" href={ statLink(worldPath, TabGauls) }><img class={ "btn_v3", templ.KV("active", tab == TabGauls) } src="/assets/img/x.gif" alt="attacker"/></a>
+		</div>
+	}
+}
+
+// PlayerRanking is one page of a player ranking as overview.tpl,
+// player_1/2/3.tpl, player_attack.tpl and player_defend.tpl drew it: the
+// attack and defence tabs show Population | Villages | Points, the others
+// Alliance | Population | Villages. The highlighted row gets class "hl".
+templ PlayerRanking(worldPath, tab string, rm *statistics.PageReadModel) {
+	{{ points := tab == TabAttackers || tab == TabDefenders }}
+	if rm.NotFound != "" {
+		<center><font color="orange" size="2"><p class="error">The user <b>"{ rm.NotFound }"</b> does not exist.</p></font></center>
+	}
+	switch tab {
+		case TabAttackers:
+			<table cellpadding="1" cellspacing="1" id="player_off" class="row_table_data">
+				@playerRows(worldPath, tab, rm, points)
+			</table>
+		case TabDefenders:
+			<table cellpadding="1" cellspacing="1" id="player_def" class="row_table_data">
+				@playerRows(worldPath, tab, rm, points)
+			</table>
+		default:
+			<table cellpadding="1" cellspacing="1" id="player">
+				@playerRows(worldPath, tab, rm, points)
+			</table>
+	}
+	@SearchNavi(worldPath, tab, rm.SearchValue(), rm.NotFound, rm.Start, rm.HasBack(), rm.HasForward())
+}
+
+templ playerRows(worldPath, tab string, rm *statistics.PageReadModel, points bool) {
+	<thead>
+		<tr>
+			<th colspan="5">
+				{ Title(tab) }
+				@submenu(worldPath, tab, !points)
+			</th>
+		</tr>
+		if points {
+			<tr><td></td><td>Player</td><td>Population</td><td>Villages</td><td>Points</td></tr>
+		} else {
+			<tr><td></td><td>Player</td><td>Alliance</td><td>Population</td><td>Villages</td></tr>
+		}
+	</thead>
+	<tbody>
+		if rm.Total == 0 {
+			<td class="none" colspan="5">No users found</td>
+		}
+		for _, r := range rm.Rows {
+			if r.Rank == rm.Highlight {
+				<tr class="hl"><td class="ra fc">{ strconv.Itoa(r.Rank) }.</td>@playerCells(worldPath, tab, r, points)</tr>
+			} else {
+				<tr><td class="ra">{ strconv.Itoa(r.Rank) }.</td>@playerCells(worldPath, tab, r, points)</tr>
+			}
+		}
+	</tbody>
+}
+
+templ playerCells(worldPath, tab string, r statistics.Row, points bool) {
+	<td class="pla"><a href={ playerLink(worldPath, r.Player) }>{ r.Name }</a></td>
+	if points {
+		<td class="pop">{ n(r.Population) }</td>
+		<td class="vil">{ strconv.Itoa(r.Villages) }</td>
+		if tab == TabAttackers {
+			<td class="po">{ n(r.AttackPoints) }</td>
+		} else {
+			<td class="po">{ n(r.DefencePoints) }</td>
+		}
+	} else {
+		if r.AllianceTag != "" {
+			<td class="al"><a href={ templ.URL(worldPath + "/allianz?aid=" + r.AllianceID.String()) }>{ r.AllianceTag }</a></td>
+		} else {
+			<td class="al">-</td>
+		}
+		<td class="pop">{ n(r.Population) }</td>
+		<td class="vil">{ strconv.Itoa(r.Villages) }</td>
+	}
+}
+
+// SearchNavi is ranksearch.tpl: the rank-or-name form and the back/forward
+// links. The legacy posted the form; this one sends the same fields by GET
+// so the page stays addressable.
+templ SearchNavi(worldPath, tab string, rankValue int, nameValue string, start int, back, forward bool) {
+	<table cellpadding="1" cellspacing="1" id="search_navi">
+		<tr>
+			<td>
+				<form method="get" action={ templ.URL(worldPath + "/statistiken") }>
+					<input type="hidden" name="id" value={ tab }/>
+					<div class="search">
+						<span>rank<input type="text" class="text ra" maxlength="5" name="rank" value={ strconv.Itoa(rankValue) }/></span>
+						<span class="or">or</span>
+						<span>name<input type="text" class="text name" maxlength="30" name="name" value={ nameValue }/></span>
+						<input type="hidden" name="ft" value={ "r" + tab }/>
+						<button value="submit" name="submit" id="btn_ok" class="trav_buttons" alt="OK">Ok</button>
+					</div>
+				</form>
+				<div class="navi">
+					if back {
+						<a href={ rankLink(worldPath, tab, start-statistics.PageSize) }>&laquo; back</a>
+					} else {
+						&laquo; back
+					}
+					|
+					if forward {
+						<a href={ rankLink(worldPath, tab, start+statistics.PageSize) }>forward &raquo;</a>
+					} else {
+						forward &raquo;
+					}
+				</div>
+			</td>
+		</tr>
+	</table>
+}
+
+// Top10 is player_top10.tpl: the attackers, defenders and robbers boxes
+// with the viewer's own line under each; the climbers box has nothing to
+// show without weekly rank snapshots.
+templ Top10(worldPath string, rm *statistics.Top10ReadModel) {
+	<table cellpadding="1" cellspacing="1">
+		<thead>
+			<tr>
+				<th>
+					Top 10 players
+					@submenu(worldPath, TabTop10, true)
+				</th>
+			</tr>
+		</thead>
+	</table>
+	@top10Box("top10_offs", "Attackers of the week", "Points", rm.Attackers, rm.ViewerAttack, worldPath, func(r statistics.Row) string { return n(r.AttackPoints) })
+	@top10Box("top10_defs", "Defenders of the week", "Points", rm.Defenders, rm.ViewerDefence, worldPath, func(r statistics.Row) string { return n(r.DefencePoints) })
+	<div class="clear"></div>
+	<table cellpadding="1" cellspacing="1" id="top10_climbers" class="top10 row_table_data">
+		<thead>
+			<tr>
+				<th onclick="return Popup(3,5)"><img src="/assets/img/x.gif" class="help" alt="Instructions" title="Instructions"/></th>
+				<th colspan="2">Climbers of the week</th>
+			</tr>
+			<tr><td>No.</td><td>Player</td><td>Ranks</td></tr>
+		</thead>
+		<tbody>
+			<tr><td colspan="3" class="none">Weekly rank changes are not recorded yet.</td></tr>
+		</tbody>
+	</table>
+	@top10Box("top10_raiders", "Robbers of the week", "Resources", rm.Raiders, rm.ViewerRaid, worldPath, func(r statistics.Row) string { return n(r.RaidedResources) })
+}
+
+templ top10Box(id, title, column string, rows []statistics.Row, own *statistics.Row, worldPath string, value func(statistics.Row) string) {
+	<table cellpadding="1" cellspacing="1" id={ id } class="top10 row_table_data">
+		<thead>
+			<tr>
+				<th onclick="return Popup(3,5)"><img src="/assets/img/x.gif" class="help" alt="Instructions" title="Instructions"/></th>
+				<th colspan="2">{ title }</th>
+			</tr>
+			<tr><td>No.</td><td>Player</td><td>{ column }</td></tr>
+		</thead>
+		<tbody>
+			for _, r := range rows {
+				if own != nil && r.PlayerID == own.PlayerID {
+					<tr class="own hl"><td class="ra fc">{ strconv.Itoa(r.Rank) }.&nbsp;</td><td class="pla"><a href={ playerLink(worldPath, r.Player) }>{ r.Name }</a></td><td class="val lc">{ value(r) }</td></tr>
+				} else {
+					<tr><td class="ra fc">{ strconv.Itoa(r.Rank) }.&nbsp;</td><td class="pla"><a href={ playerLink(worldPath, r.Player) }>{ r.Name }</a></td><td class="val lc">{ value(r) }</td></tr>
+				}
+			}
+			<tr><td colspan="3" class="empty"></td></tr>
+			if own != nil {
+				<tr class="none">
+					if own.Rank == 0 {
+						<td class="ra fc">?&nbsp;</td>
+					} else {
+						<td class="ra fc">{ strconv.Itoa(own.Rank) }&nbsp;</td>
+					}
+					<td class="pla">{ own.Name }</td>
+					<td class="val lc">{ value(*own) }</td>
+				</tr>
+			}
+		</tbody>
+	</table>
+}
+
+// Villages is villages.tpl: the largest villages with their owner and
+// coordinates; tileID gives the map link's d= for a coordinate.
+templ Villages(worldPath string, rm *statistics.VillagePageReadModel, tileID func(world.Coordinate) int) {
+	if rm.NotFound != "" {
+		<center><font color="orange" size="2"><p class="error">The village <b>"{ rm.NotFound }"</b> does not exist.</p></font></center>
+	}
+	<table cellpadding="1" cellspacing="1" id="villages" class="row_table_data">
+		<thead>
+			<tr><th colspan="5">The largest villages</th></tr>
+			<tr><td></td><td>Village</td><td>Player</td><td>Inhabitants</td><td>Coordinates</td></tr>
+		</thead>
+		<tbody>
+			if rm.Total == 0 {
+				<td class="none" colspan="5">No villages found</td>
+			}
+			for _, r := range rm.Rows {
+				if r.Rank == rm.Highlight {
+					<tr class="hl"><td class="ra fc">{ strconv.Itoa(r.Rank) }.</td>@villageCells(worldPath, r, tileID)</tr>
+				} else {
+					<tr><td class="ra">{ strconv.Itoa(r.Rank) }.</td>@villageCells(worldPath, r, tileID)</tr>
+				}
+			}
+		</tbody>
+	</table>
+	@SearchNavi(worldPath, TabVillages, rm.SearchValue(), rm.NotFound, rm.Start, rm.HasBack(), rm.HasForward())
+}
+
+templ villageCells(worldPath string, r statistics.VillageRow, tileID func(world.Coordinate) int) {
+	<td class="vil"><a href={ templ.URL(worldPath + "/karte?d=" + strconv.Itoa(tileID(r.Coordinate)) + "&c=a0") }>{ r.Name }</a></td>
+	<td class="pla"><a href={ templ.URL(worldPath + "/spieler?uid=" + r.PlayerID.String()) }>{ r.OwnerName }</a></td>
+	<td class="hab">{ n(r.Population) }</td>
+	<td class="aligned_coords"><div class="cox">({ strconv.Itoa(r.Coordinate.X()) }</div><div class="pi">|</div><div class="coy">{ strconv.Itoa(r.Coordinate.Y()) })</div></td>
+}
+
+// Alliances is alliance.tpl: "The largest alliances" by points (the
+// members' population), from alliances.ListQuery; the attacker, defender
+// and top-10 sub-tabs show the same list until alliance battle points are
+// kept.
+templ Alliances(worldPath, tab string, list []alliances.Summary) {
+	<table cellpadding="1" cellspacing="1" id="alliance" class="row_table_data">
+		<thead>
+			<tr>
+				<th colspan="5">
+					The largest alliances
+					<div id="submenu">
+						<a title="Top 10" href={ statLink(worldPath, TabAllyTop10) }><img class={ "btn_top10", templ.KV("active", tab == TabAllyTop10) } src="/assets/img/x.gif" alt="Top 10"/></a>
+						<a title="defender" href={ statLink(worldPath, TabAllyDef) }><img class={ "btn_def", templ.KV("active", tab == TabAllyDef) } src="/assets/img/x.gif" alt="defender"/></a>
+						<a title="attacker" href={ statLink(worldPath, TabAllyAtt) }><img class={ "btn_off", templ.KV("active", tab == TabAllyAtt) } src="/assets/img/x.gif" alt="attacker"/></a>
+					</div>
+				</th>
+			</tr>
+			<tr><td></td><td>Alliance</td><td>Player</td><td>&Oslash;</td><td>Points</td></tr>
+		</thead>
+		<tbody>
+			if len(list) == 0 {
+				<tr><td class="none" colspan="5">No alliances found</td></tr>
+			}
+			for _, a := range list {
+				<tr>
+					<td class="ra">{ strconv.Itoa(a.Rank) }.</td>
+					<td class="al"><a href={ templ.URL(worldPath + "/allianz?aid=" + a.AllianceID.String()) }>{ a.Tag }</a></td>
+					<td class="pla">{ strconv.Itoa(a.Members) }</td>
+					<td class="pop">{ strconv.Itoa(a.Average) }</td>
+					<td class="po">{ strconv.Itoa(a.Points) }</td>
+				</tr>
+			}
+		</tbody>
+	</table>
+	@SearchNavi(worldPath, tab, 1, "", 1, false, false)
+}
+
+// Heroes is heroes.tpl with nothing to list: heroes are not modelled yet.
+templ Heroes(worldPath string) {
+	<table cellpadding="1" cellspacing="1" id="heroes" class="row_table_data">
+		<thead>
+			<tr><th colspan="5">The most experienced heroes</th></tr>
+			<tr><td></td><td>Hero</td><td>Player</td><td>Level</td><td>Experience</td></tr>
+		</thead>
+		<tbody>
+			<td class="none" colspan="5">No heros found</td>
+		</tbody>
+	</table>
+	<p class="none">Heroes are not part of this world yet.</p>
+	@SearchNavi(worldPath, TabHeroes, 1, "", 1, false, false)
+}
+
+// WonderOfTheWorld is ww.tpl with nothing to list: the Wonder of the
+// World is not modelled yet.
+templ WonderOfTheWorld() {
+	<table cellpadding="1" cellspacing="1" id="villages" class="row_table_data">
+		<thead>
+			<tr><th colspan="7">Wonder of the world</th></tr>
+			<tr><td></td><td>Player</td><td>Name</td><td>Alliance</td><td>Level</td><td></td></tr>
+		</thead>
+		<tbody>
+			<tr><td class="none" colspan="7">No Wonder of the World has been built yet.</td></tr>
+		</tbody>
+	</table>
+}
+
+// General is general.tpl's player and tribe tables; the activity rows and
+// the attacks-per-day table need figures this world does not keep.
+templ General(rm *statistics.GeneralReadModel) {
+	<table cellpadding="1" cellspacing="1" id="world_player" class="world">
+		<thead>
+			<tr><th colspan="2">Players</th></tr>
+		</thead>
+		<tbody>
+			<tr><th>Registered players</th><td>{ strconv.Itoa(rm.Players) }</td></tr>
+			<tr><th>Active players</th><td>-</td></tr>
+			<tr><th>Players online</th><td>-</td></tr>
+		</tbody>
+	</table>
+	<table cellpadding="1" cellspacing="1" id="world_tribes" class="world">
+		<thead>
+			<tr><th colspan="3">Tribes</th></tr>
+			<tr><td>Tribe</td><td>Registered</td><td>Percent</td></tr>
+		</thead>
+		<tbody>
+			<tr><td>Romans</td><td>{ strconv.Itoa(rm.Romans) }</td><td>{ percent(rm.Romans, rm.Players) }</td></tr>
+			<tr><td>Teutons</td><td>{ strconv.Itoa(rm.Teutons) }</td><td>{ percent(rm.Teutons, rm.Players) }</td></tr>
+			<tr><td>Gauls</td><td>{ strconv.Itoa(rm.Gauls) }</td><td>{ percent(rm.Gauls, rm.Players) }</td></tr>
+		</tbody>
+	</table>
+	<table cellpadding="1" cellspacing="1" id="search_navi"></table>
+}
+
+// percent is general.tpl:77-86: a share rounded to two decimals, "---"
+// without players.
+func percent(part, total int) string {
+	if total == 0 {
+		return "---"
+	}
+	return strconv.FormatFloat(math.Round(10000*float64(part)/float64(total))/100, 'f', -1, 64) + "%"
+}

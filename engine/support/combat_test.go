@@ -63,6 +63,23 @@ func TestRamsBreakTheWall(t *testing.T) {
 	}
 }
 
+func TestSiegeEnginesIdleInARaid(t *testing.T) {
+	in := BattleInput{Attacker: Army{Troops: Troops{Legionnaire: 500, RomanRam: 50, FireCatapult: 50}}, AttackerTribe: Roman, AttackerPop: 500, Defenders: []Army{{Troops: Troops{Praetorian: 10}}}, DefenderTribe: Roman, DefenderPop: 100, WallLevel: 5}
+	attack := Battle(in)
+	if attack.WallLevelAfter >= 5 || attack.CatapultDamage <= 0 {
+		t.Errorf("attack: wall %d damage %v", attack.WallLevelAfter, attack.CatapultDamage)
+	}
+	in.Raid = true
+	raid := Battle(in)
+	if raid.WallLevelAfter != 5 || raid.CatapultDamage != 0 {
+		t.Errorf("raid: wall %d damage %v", raid.WallLevelAfter, raid.CatapultDamage)
+	}
+	// Two rows share the damage: a level 10 building takes half of it.
+	if NewBuildingLevel(10, attack.CatapultDamage/2) < NewBuildingLevel(10, attack.CatapultDamage) {
+		t.Errorf("split damage hits harder")
+	}
+}
+
 func TestLootSplitsEvenlyAndSparesTheCranny(t *testing.T) {
 	got := Loot(1000, Resources{800, 300, 100, 50}, 100)
 	// Beyond the cranny: 700/200/0/0 are open; 1000 split over 2 then 1.

@@ -24,6 +24,8 @@ func apply(evts ...cqrs.Event) state {
 func rich(townHall int) []cqrs.Event {
 	evts := []cqrs.Event{
 		&events.VillageCreated{WorldID: world, VillageID: village, PlayerID: player},
+		&events.BuildingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), BuildingType: support.Warehouse, Slot: 20, NewLevel: 20},
+		&events.BuildingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), BuildingType: support.Granary, Slot: 21, NewLevel: 20},
 		&events.ResourcesReceived{WorldID: world, VillageID: village, Amount: support.Resources{100000, 100000, 100000, 100000}},
 	}
 	if townHall > 0 {
@@ -85,5 +87,31 @@ func TestOneCelebrationAtATimeAndCompletion(t *testing.T) {
 	}
 	if _, err := decide(s, Command{WorldID: world, VillageID: village, PlayerID: player, Type: support.SmallCelebration}); err != nil {
 		t.Errorf("after completion a new celebration is refused: %v", err)
+	}
+}
+
+// The stock is settled to the command's tick.
+func TestCelebrationStockSettlesToTheCommandTick(t *testing.T) {
+	c, _ := support.CelebrationOf(support.SmallCelebration)
+	s := apply(
+		&events.VillageCreated{WorldID: world, VillageID: village, PlayerID: player, ResourceFieldLayout: support.ResourceFieldLayout(3)}, // 8 wood per hour
+		&events.BuildingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), BuildingType: support.Warehouse, Slot: 20, NewLevel: 20},
+		&events.BuildingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), BuildingType: support.Granary, Slot: 21, NewLevel: 20},
+		&events.BuildingCompleted{WorldID: world, VillageID: village, QueueID: uuid.New(), BuildingType: support.TownHall, Slot: 24, NewLevel: 1},
+		&events.ResourcesReceived{WorldID: world, VillageID: village, Amount: support.Resources{100000, 100000, 100000, 100000}},
+	)
+	// Leave 8 wood short of the cost: an hour's growth covers it.
+	s = evolve(s, &cqrs.Envelope{Event: &events.ResourcesConsumed{WorldID: world, VillageID: village, Amount: support.Resources{s.village.Balance[0] - c.Cost[0] + 8, 0, 0, 0}}})
+	cmd := Command{WorldID: world, VillageID: village, PlayerID: player, Type: support.SmallCelebration, CurrentTick: 1800}
+	if _, err := decide(s, cmd); err != ErrInsufficientResources {
+		t.Fatalf("after half an hour: %v", err)
+	}
+	cmd.CurrentTick = 3600
+	evts, err := decide(s, cmd)
+	if err != nil {
+		t.Fatalf("after an hour: %v", err)
+	}
+	if consumed := evts[1].(*events.ResourcesConsumed); consumed.Tick != 3600 {
+		t.Errorf("ResourcesConsumed.Tick = %d, want 3600", consumed.Tick)
 	}
 }

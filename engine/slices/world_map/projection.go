@@ -49,7 +49,16 @@ var (
 	// playerTribe resolves a PlayerID to their tribe, fed by PlayerJoinedWorld
 	// — used for VillageFounded too, since that event doesn't carry Tribe.
 	playerTribe = make(map[uuid.UUID]support.Tribe)
+
+	// worldSettings keeps what the tile page and the oases need of
+	// WorldCreated: the seed and the speed.
+	worldSettings = make(map[uuid.UUID]settings)
 )
+
+type settings struct {
+	seed  int64
+	speed int
+}
 
 type projector struct {
 	store cqrs.EventStore
@@ -63,7 +72,29 @@ func NewProjector() *cqrs.EventGroupProcessor {
 		cqrs.OnEvent(p.onPlayerJoinedWorld),
 		cqrs.OnEvent(p.onVillageCreated),
 		cqrs.OnEvent(p.onVillageFounded),
+		cqrs.OnEvent(p.onVillageConquered),
 	)
+}
+
+// onVillageConquered shows the village under its new owner and tribe on
+// the map and the tile page.
+func (p *projector) onVillageConquered(ctx context.Context, event *events.VillageConquered) error {
+	mu.Lock()
+	defer mu.Unlock()
+	byCoord, ok := villages[event.WorldID]
+	if !ok {
+		return nil
+	}
+	for coord, info := range byCoord {
+		if info.VillageID == event.VillageID {
+			info.Owner = playerUsername[event.NewOwnerID]
+			info.Tribe = event.Tribe
+			info.IsCapital = false
+			byCoord[coord] = info
+			return nil
+		}
+	}
+	return nil
 }
 
 func (p *projector) OnWorldCreated(ctx context.Context, event *events.WorldCreated) error {
@@ -73,6 +104,7 @@ func (p *projector) OnWorldCreated(ctx context.Context, event *events.WorldCreat
 	worldMaps[event.WorldID] = w
 	tileMaps[event.WorldID] = world.Generate(w, rand.NewSource(event.Seed))
 	villages[event.WorldID] = make(map[world.Coordinate]villageInfo)
+	worldSettings[event.WorldID] = settings{seed: event.Seed, speed: max(event.SpeedMultiplier, 1)}
 	return nil
 }
 
@@ -82,6 +114,7 @@ func (p *projector) onWorldEnded(ctx context.Context, event *events.WorldEnded) 
 	delete(worldMaps, event.WorldID)
 	delete(tileMaps, event.WorldID)
 	delete(villages, event.WorldID)
+	delete(worldSettings, event.WorldID)
 	return nil
 }
 
@@ -135,5 +168,6 @@ func Reset(context.Context) error {
 	villages = make(map[uuid.UUID]map[world.Coordinate]villageInfo)
 	playerUsername = make(map[uuid.UUID]string)
 	playerTribe = make(map[uuid.UUID]support.Tribe)
+	worldSettings = make(map[uuid.UUID]settings)
 	return nil
 }

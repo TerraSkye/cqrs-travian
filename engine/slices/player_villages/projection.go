@@ -33,6 +33,7 @@ func NewProjector() *cqrs.EventGroupProcessor {
 	p := &projector{}
 	return cqrs.NewEventGroupProcessor(
 		cqrs.OnEvent(p.onVillageCreated),
+		cqrs.OnEvent(p.onVillageConquered),
 		cqrs.OnEvent(p.onWorldEnded),
 	)
 }
@@ -70,6 +71,30 @@ func (p *projector) onVillageCreated(_ context.Context, event *events.VillageCre
 		IsCapital:  event.IsCapital,
 	})
 	worlds[event.PlayerID] = event.WorldID
+	return nil
+}
+
+// onVillageConquered moves a village to its new owner's list.
+func (p *projector) onVillageConquered(_ context.Context, event *events.VillageConquered) error {
+	mu.Lock()
+	defer mu.Unlock()
+	var moved *Village
+	kept := villages[event.PreviousOwnerID][:0]
+	for _, v := range villages[event.PreviousOwnerID] {
+		if v.VillageID == event.VillageID {
+			taken := v
+			moved = &taken
+			continue
+		}
+		kept = append(kept, v)
+	}
+	villages[event.PreviousOwnerID] = kept
+	if moved == nil {
+		return nil
+	}
+	moved.IsCapital = false
+	villages[event.NewOwnerID] = append(villages[event.NewOwnerID], *moved)
+	worlds[event.NewOwnerID] = event.WorldID
 	return nil
 }
 

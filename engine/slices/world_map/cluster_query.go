@@ -3,6 +3,7 @@ package world_map
 import (
 	"context"
 	"cqrs-travian/engine/support"
+	"cqrs-travian/infra"
 	"cqrs-travian/world"
 	"fmt"
 
@@ -133,4 +134,34 @@ func HandleVillageLocationQuery(ctx context.Context, query VillageLocationQuery)
 		}
 	}
 	return &VillageLocationReadModel{Found: false}, nil
+}
+
+// VillageByNameQuery finds a village of a world by its name, as a2b.php's
+// "Village:" box did (Database::getVillageByName); the first match wins.
+type VillageByNameQuery struct {
+	WorldID uuid.UUID
+	Name    string
+}
+
+func (q VillageByNameQuery) ID() []byte {
+	return []byte(q.WorldID.String() + ":" + q.Name)
+}
+
+type VillageByNameReadModel struct {
+	Found bool
+	X, Y  int
+}
+
+func HandleVillageByNameQuery(ctx context.Context, query VillageByNameQuery) (*VillageByNameReadModel, error) {
+	if err := infra.WaitForProjection(ctx, ProjectionName); err != nil {
+		return nil, err
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for coord, v := range villages[query.WorldID] {
+		if v.Name == query.Name {
+			return &VillageByNameReadModel{Found: true, X: coord.X(), Y: coord.Y()}, nil
+		}
+	}
+	return &VillageByNameReadModel{Found: false}, nil
 }

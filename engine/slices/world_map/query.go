@@ -34,6 +34,8 @@ func HandleQuery(ctx context.Context, query Query) (*ReadModel, error) {
 		return nil, err
 	}
 
+	mu.Lock()
+	defer mu.Unlock()
 	if activeWorld, ok := worldMaps[query.WorldId]; ok {
 		return &ReadModel{activeWorld}, nil
 	}

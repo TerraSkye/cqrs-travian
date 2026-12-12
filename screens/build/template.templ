@@ -1,9 +1,16 @@
 package build
 
 import (
+	"cqrs-travian/engine/slices/alliances"
+	alliancesui "cqrs-travian/engine/slices/alliances/ui"
+	"cqrs-travian/engine/slices/trade_offers"
+	tradeui "cqrs-travian/engine/slices/trade_offers/ui"
 	"cqrs-travian/engine/slices/village_overview"
 	villageui "cqrs-travian/engine/slices/village_overview/ui"
+	"cqrs-travian/engine/support"
 	"cqrs-travian/screens/layout"
+
+	"github.com/google/uuid"
 )
 
 type pageData struct {
@@ -13,6 +20,45 @@ type pageData struct {
 	Slot     int
 	Error    string
 	Culture  villageui.Culture
+
+	// The Marketplace's trade tabs (build.php?id=<slot>&t=1|2).
+	Tab       int
+	Offers    []trade_offers.Listing
+	Own       []trade_offers.Offer
+	Merchants tradeui.Merchants
+
+	// The player's alliance, for the Embassy page and the offers.
+	AllianceID  uuid.UUID
+	Alliance    *alliances.Alliance
+	Invitations []alliances.PlayerInvitation
+}
+
+// extrasOf composes the other slices' components into the building page:
+// the Marketplace's trade tabs in place of the send form, the Embassy's
+// alliance body (Templates/Build/18.tpl).
+func extrasOf(worldPath string, d pageData, t *villageui.Timers) villageui.Extras {
+	var extras villageui.Extras
+	switch s := d.Village.Slots[d.Slot]; s.Type {
+	case support.Marketplace:
+		extras.Market = marketTabs(worldPath, d, t)
+	case support.Embassy:
+		extras.Embassy = alliancesui.Embassy(worldPath, s.Level, d.Alliance, d.Invitations, nil, nil)
+	}
+	return extras
+}
+
+// marketTabs is the Marketplace page with its tab menu (17_menu.tpl): the
+// send form, the offers to accept (17_1.tpl) or the offer form (17_2.tpl).
+templ marketTabs(worldPath string, d pageData, t *villageui.Timers) {
+	@tradeui.Menu(worldPath, d.Slot, d.Tab)
+	switch d.Tab {
+		case tradeui.TabBuy:
+			@tradeui.Offers(worldPath, d.Slot, d.Offers, d.Error)
+		case tradeui.TabOffer:
+			@tradeui.OfferForm(worldPath, d.Slot, d.Merchants, d.Own, d.Error)
+		default:
+			@villageui.Market(worldPath, d.Village, d.Slot, t)
+	}
 }
 
 templ page(d pageData) {
@@ -48,7 +94,7 @@ templ page(d pageData) {
 					@layout.SideNavi(d.Username)
 					<div id="content" class="build">
 						if d.Village != nil && d.Slot >= 1 && d.Slot <= village_overview.MaxSlot {
-							@villageui.BuildingDetails(worldPath, d.Village, d.Slot, d.Error, timers, d.Culture)
+							@villageui.BuildingDetails(worldPath, d.Village, d.Slot, d.Error, timers, d.Culture, extrasOf(worldPath, d, timers))
 						} else {
 							<h1>Build</h1>
 							<p><em>No such building site.</em></p>

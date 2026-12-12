@@ -102,3 +102,48 @@ func TestDeliverIsIdempotent(t *testing.T) {
 		t.Errorf("delivered twice")
 	}
 }
+
+func TestOpenTradeOffersHoldTheirMerchants(t *testing.T) {
+	offerID := uuid.New()
+	held := append(market(2), &events.TradeOfferCreated{WorldID: world, OfferID: offerID, VillageID: village, Offering: support.Resources{600, 0, 0, 0}, MerchantCount: 2})
+	if _, err := decide(apply(held...), send(support.Resources{100, 0, 0, 0})); err != ErrTooFewMerchants {
+		t.Errorf("while the offer is open: %v", err)
+	}
+	cancelled := append(held, &events.TradeOfferCancelled{WorldID: world, OfferID: offerID, VillageID: village})
+	if _, err := decide(apply(cancelled...), send(support.Resources{100, 0, 0, 0})); err != nil {
+		t.Errorf("after the cancel: %v", err)
+	}
+	// On an accept the offer's merchants leave as a trade of their own.
+	accepted := append(held,
+		&events.TradeOfferAccepted{WorldID: world, OfferID: offerID, OfferingVillage: village},
+		&events.MerchantsSent{WorldID: world, TradeID: uuid.New(), FromVillageID: village, MerchantCount: 2},
+	)
+	if _, err := decide(apply(accepted...), send(support.Resources{100, 0, 0, 0})); err != ErrTooFewMerchants {
+		t.Errorf("after the accept: %v", err)
+	}
+}
+
+// The stock is settled to the command's tick, and the delivery is dated.
+func TestStockSettlesToTheCommandTick(t *testing.T) {
+	evts := market(1)
+	evts[0].(*events.VillageCreated).ResourceFieldLayout = support.ResourceFieldLayout(3) // 8 wood per hour
+	// 298 wood left: 300 can go after a quarter of an hour (+2), not at once.
+	s := apply(append(evts, &events.ResourcesConsumed{WorldID: world, VillageID: village, Amount: support.Resources{452, 0, 0, 0}})...)
+	cmd := send(support.Resources{300, 0, 0, 0})
+	cmd.CurrentTick = 0
+	if _, err := decide(s, cmd); err != ErrInsufficientResources {
+		t.Fatalf("at once: %v", err)
+	}
+	cmd.CurrentTick = 900
+	out, err := decide(s, cmd)
+	if err != nil {
+		t.Fatalf("after a quarter of an hour: %v", err)
+	}
+	if consumed := out[1].(*events.ResourcesConsumed); consumed.Tick != 900 {
+		t.Errorf("ResourcesConsumed.Tick = %d, want 900", consumed.Tick)
+	}
+	delivered, _ := decideDeliver(apply(market(1)...), DeliverCommand{WorldID: world, VillageID: village, FromVillageID: target, TradeID: uuid.New(), Resources: support.Resources{300, 0, 0, 0}, MerchantCount: 1, CurrentTick: 1500})
+	if received := delivered[1].(*events.ResourcesReceived); received.Tick != 1500 {
+		t.Errorf("ResourcesReceived.Tick = %d, want 1500", received.Tick)
+	}
+}

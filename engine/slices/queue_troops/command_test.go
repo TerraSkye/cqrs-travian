@@ -353,3 +353,23 @@ func TestQueueTroops_Guard_InsufficientResources(t *testing.T) {
 		t.Fatalf("expected ErrInsufficientResources, got %v", err)
 	}
 }
+
+// The stock is settled to the command's tick.
+func TestQueueTroops_StockSettlesToTheCommandTick(t *testing.T) {
+	evts := villageWithBarracks(support.Roman)
+	evts[0].(*events.VillageCreated).ResourceFieldLayout = support.ResourceFieldLayout(3) // 8 wood per hour
+	// A Legionnaire costs 120 wood: leave 112, which an hour's growth tops up.
+	s := applyEvents(append(evts, &events.ResourcesConsumed{WorldID: testWorldID, VillageID: testVillageID, Amount: support.Resources{638, 0, 0, 0}})...)
+	cmd := Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, TroopType: support.Legionnaire, Amount: 1, BuildingSlot: 22, CurrentTick: 1800}
+	if _, err := decide(s, cmd); err != ErrInsufficientResources {
+		t.Fatalf("after half an hour: %v", err)
+	}
+	cmd.CurrentTick = 3600
+	out, err := decide(s, cmd)
+	if err != nil {
+		t.Fatalf("after an hour: %v", err)
+	}
+	if consumed := out[1].(*events.ResourcesConsumed); consumed.Tick != 3600 {
+		t.Errorf("ResourcesConsumed.Tick = %d, want 3600", consumed.Tick)
+	}
+}

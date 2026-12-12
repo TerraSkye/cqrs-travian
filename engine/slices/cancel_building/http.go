@@ -32,7 +32,8 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, store cqrs.E
 func decodeCancelBuildingRequest(ctx context.Context, r *http.Request) (interface{}, error) {
 	var payload struct {
 		Data struct {
-			PlayerID string `json:"player_id"`
+			PlayerID    string `json:"player_id"`
+			CurrentTick int64  `json:"current_tick"`
 		} `json:"data"`
 	}
 
@@ -42,10 +43,11 @@ func decodeCancelBuildingRequest(ctx context.Context, r *http.Request) (interfac
 
 	vars := mux.Vars(r)
 	cmd := Command{
-		WorldID:   uuid.MustParse(vars["world_id"]),
-		VillageID: uuid.MustParse(vars["village_id"]),
-		QueueID:   uuid.MustParse(vars["queue_id"]),
-		PlayerID:  uuid.MustParse(payload.Data.PlayerID),
+		WorldID:     uuid.MustParse(vars["world_id"]),
+		VillageID:   uuid.MustParse(vars["village_id"]),
+		QueueID:     uuid.MustParse(vars["queue_id"]),
+		PlayerID:    uuid.MustParse(payload.Data.PlayerID),
+		CurrentTick: payload.Data.CurrentTick,
 	}
 	return cmd, nil
 }

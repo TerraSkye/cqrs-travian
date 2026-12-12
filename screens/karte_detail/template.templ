@@ -1,6 +1,8 @@
 package karte_detail
 
 import (
+	"cqrs-travian/engine/slices/alliances"
+	"cqrs-travian/engine/support"
 	"cqrs-travian/engine/slices/village_overview"
 	villageui "cqrs-travian/engine/slices/village_overview/ui"
 	"cqrs-travian/engine/slices/world_map"
@@ -14,8 +16,10 @@ type pageData struct {
 	Village  *village_overview.Village // the player's active village
 	Tile     *world_map.TileReadModel
 	Target   *village_overview.Village // the village on the tile, if any
+	Alliance *alliances.Alliance       // the owner's alliance, if any
 	Distance float64
 	Culture  villageui.Culture
+	Animals  support.Troops // an oasis's animals, as they are now
 }
 
 templ page(d pageData) {
@@ -60,10 +64,7 @@ templ page(d pageData) {
 									@distribution(d.Tile)
 								} else {
 									@oasisBonus(d.Tile)
-									<table cellpadding="1" cellspacing="1" id="troop_info" class="tableNone">
-										<thead><tr><th colspan="3">Troops:</th></tr></thead>
-										<tbody><tr><td>none</td></tr></tbody>
-									</table>
+									@oasisTroops(d.Animals)
 								}
 							</div>
 							@options(worldPath, d)
@@ -86,7 +87,11 @@ templ villageInfo(d pageData) {
 	<table cellpadding="1" cellspacing="1" id="village_info" class="tableNone">
 		<tbody>
 			<tr><th>Tribe</th><td>{ tribeName(d.Tile.OwnerTribe) }</td></tr>
-			<tr><th>Alliance</th><td>-</td></tr>
+			if d.Alliance != nil {
+				<tr><th>Alliance</th><td><a href={ templ.URL("/" + d.WorldID + "/allianz?aid=" + d.Alliance.AllianceID.String()) }>{ d.Alliance.Tag }</a></td></tr>
+			} else {
+				<tr><th>Alliance</th><td>-</td></tr>
+			}
 			<tr><th>Owner</th><td>{ d.Tile.Owner }</td></tr>
 			if d.Target != nil {
 				<tr><th>Inhabitants</th><td>{ strconv.Itoa(d.Target.Population()) }</td></tr>
@@ -122,6 +127,30 @@ templ oasisBonus(tile *world_map.TileReadModel) {
 	</table>
 }
 
+// oasisTroops lists the animals holding an oasis (vilview.tpl's troop
+// table of an oasis, Templates/troops.tpl's rows).
+templ oasisTroops(animals support.Troops) {
+	<table cellpadding="1" cellspacing="1" id="troop_info" class="tableNone">
+		<thead><tr><th colspan="3">Troops:</th></tr></thead>
+		<tbody>
+			{{ present := false }}
+			for t := support.Rat; t <= support.Elephant; t++ {
+				if n := animals[t]; n > 0 {
+					{{ present = true }}
+					<tr>
+						<td class="ico"><img class={ "unit", "u" + strconv.Itoa(int(t)) } src="/assets/img/x.gif" alt={ t.Name() } title={ t.Name() }/></td>
+						<td class="num">{ strconv.FormatInt(n, 10) }</td>
+						<td class="un">{ t.Name() }</td>
+					</tr>
+				}
+			}
+			if !present {
+				<tr><td>none</td></tr>
+			}
+		</tbody>
+	</table>
+}
+
 templ options(worldPath string, d pageData) {
 	<table cellpadding="1" cellspacing="1" id="options" class="tableNone">
 		<thead><tr><th>Options</th></tr></thead>
@@ -136,8 +165,8 @@ templ options(worldPath string, d pageData) {
 						<tr><td class="none">&raquo; Found new village ({ foundReason(d, reason) })</td></tr>
 					}
 				} else if d.Tile.Occupied && d.Tile.VillageID != d.Village.VillageID {
-					if slot := rallyPointSlot(d.Village); slot > 0 {
-						<tr><td><a href={ templ.URL(worldPath + "/build?id=" + strconv.Itoa(slot)) }>&raquo; Send troops</a></td></tr>
+					if rallyPointSlot(d.Village) > 0 {
+						<tr><td><a href={ templ.URL(worldPath + "/a2b?s=2&z=" + strconv.Itoa(d.Tile.TileID)) }>&raquo; Send troops</a></td></tr>
 					} else {
 						<tr><td class="none">&raquo; Send troops (build a Rally Point first)</td></tr>
 					}
@@ -147,8 +176,8 @@ templ options(worldPath string, d pageData) {
 						<tr><td class="none">&raquo; Send merchants (build a Marketplace first)</td></tr>
 					}
 				} else if !d.Tile.IsVillage {
-					if slot := rallyPointSlot(d.Village); slot > 0 {
-						<tr><td><a href={ templ.URL(worldPath + "/build?id=" + strconv.Itoa(slot)) }>&raquo; Raid unoccupied oasis</a></td></tr>
+					if rallyPointSlot(d.Village) > 0 {
+						<tr><td><a href={ templ.URL(worldPath + "/a2b?z=" + strconv.Itoa(d.Tile.TileID) + "&o") }>&raquo; Raid unoccupied oasis</a></td></tr>
 					} else {
 						<tr><td class="none">&raquo; Raid unoccupied oasis (build a Rally Point first)</td></tr>
 					}

@@ -2,6 +2,7 @@ package start_research
 
 import (
 	"context"
+	"cqrs-travian/engine/economy"
 	"cqrs-travian/engine/events"
 	"cqrs-travian/engine/support"
 	"errors"
@@ -25,13 +26,17 @@ var _ cqrs.Command = (*Command)(nil)
 
 // Command starts research for troopType. CurrentTick is side-loaded by the
 // caller (read from the ServerClock read model), per the project's
-// tick-based scheduling convention (see EVENTMODELING.md).
+// tick-based scheduling convention (see EVENTMODELING.md); the stock is
+// settled up to it before the cost is checked. ProductionBonus is the
+// player's Plus production bonus per resource in percent, side-loaded from
+// the village_overview (plus_features) read model.
 type Command struct {
-	WorldID     uuid.UUID
-	VillageID   uuid.UUID
-	PlayerID    uuid.UUID
-	TroopType   support.TroopType
-	CurrentTick int64
+	WorldID         uuid.UUID
+	VillageID       uuid.UUID
+	PlayerID        uuid.UUID
+	TroopType       support.TroopType
+	CurrentTick     int64
+	ProductionBonus [4]int
 }
 
 func (c Command) CommandType() string { return "start_research.Command" }
@@ -39,11 +44,11 @@ func (c Command) CommandType() string { return "start_research.Command" }
 func (c Command) AggregateID() string { return c.VillageID.String() }
 
 type state struct {
-	speed          int // the world\'s speed multiplier
+	village        economy.Village // the stock and what produces it
+	speed          int             // the world's speed multiplier
 	villageExists  bool
 	playerID       uuid.UUID
 	tribe          support.Tribe
-	resources      support.Resources
 	buildingLevels map[support.BuildingType]int
 	researched     map[support.TroopType]bool
 	researchActive bool
@@ -57,28 +62,21 @@ func initialState() state {
 }
 
 func evolve(s state, envelope *cqrs.Envelope) state {
+	s.village.Apply(envelope)
 	switch event := envelope.Event.(type) {
 	case *events.VillageCreated:
 		s.villageExists = true
 		s.speed = max(event.SpeedMultiplier, 1)
 		s.playerID = event.PlayerID
 		s.tribe = event.Tribe
-		s.resources = support.Resources{750, 750, 750, 750}
 
-	case *events.ResourcesProduced:
-		for i := range s.resources {
-			s.resources[i] += event.Amount[i]
-		}
-
-	case *events.ResourcesConsumed:
-		for i := range s.resources {
-			s.resources[i] -= event.Amount[i]
-		}
-
-	case *events.ResourcesReceived:
-		for i := range s.resources {
-			s.resources[i] += event.Amount[i]
-		}
+	case *events.VillageConquered:
+		// Conquest resets the Academy: the research done is lost (legacy
+		// tdata) and the research in progress cancelled.
+		s.playerID = event.NewOwnerID
+		s.tribe = event.Tribe
+		s.researched = make(map[support.TroopType]bool)
+		s.researchActive = false
 
 	case *events.BuildingCompleted:
 		if event.NewLevel > s.buildingLevels[event.BuildingType] {
@@ -157,10 +155,9 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 		return nil, ErrInvalidTroopType
 	}
 
-	for i := range cost {
-		if s.resources[i] < cost[i] {
-			return nil, ErrInsufficientResources
-		}
+	s.village.Bonus = cmd.ProductionBonus
+	if !s.village.CanAfford(cost, cmd.CurrentTick) {
+		return nil, ErrInsufficientResources
 	}
 
 	endTick := cmd.CurrentTick + support.TicksFor(durationSecs, s.speed)
@@ -179,6 +176,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 			VillageID: cmd.VillageID,
 			Amount:    cost,
 			Reason:    "research_started",
+			Tick:      cmd.CurrentTick,
 		},
 	}, nil
 }

@@ -4,11 +4,15 @@ package karte_detail
 
 import (
 	"cqrs-travian/engine/slices/active_session"
+	"cqrs-travian/engine/slices/alliances"
 	"cqrs-travian/engine/slices/culture_points"
+	"cqrs-travian/engine/slices/oases"
+	"cqrs-travian/engine/slices/player_alliance"
 	"cqrs-travian/engine/slices/player_villages"
 	"cqrs-travian/engine/slices/village_overview"
 	villageui "cqrs-travian/engine/slices/village_overview/ui"
 	"cqrs-travian/engine/slices/world_map"
+	"cqrs-travian/engine/support"
 	"cqrs-travian/infra"
 	"cqrs-travian/world"
 	"errors"
@@ -28,6 +32,9 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, bus *cqrs.Qu
 	getVillage := cqrs.NewQueryGateway[village_overview.Query, *village_overview.ReadModel](bus)
 	getCulture := cqrs.NewQueryGateway[culture_points.Query, *culture_points.ReadModel](bus)
 	getVillages := cqrs.NewQueryGateway[player_villages.Query, *player_villages.ReadModel](bus)
+	getMembership := cqrs.NewQueryGateway[player_alliance.Query, *player_alliance.ReadModel](bus)
+	getAlliance := cqrs.NewQueryGateway[alliances.Query, *alliances.ReadModel](bus)
+	getOasis := cqrs.NewQueryGateway[oases.Query, *oases.ReadModel](bus)
 
 	r.Methods("GET").Path("/karte").Queries("d", "{\\d+}", "c", "{[a-z]\\d}").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		worldID, err := uuid.Parse(mux.Vars(r)["worldId"])
@@ -65,6 +72,21 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, bus *cqrs.Qu
 				if tile.Occupied {
 					if target, err := getVillage(r.Context(), village_overview.Query{VillageID: tile.VillageID}); err == nil {
 						d.Target = target.Data
+						// The owner's alliance (vilview.tpl linked allianz.php?aid=).
+						if me, err := getMembership(r.Context(), player_alliance.Query{PlayerID: target.Data.PlayerID}); err == nil && me.Member {
+							if a, err := getAlliance(r.Context(), alliances.Query{AllianceID: me.AllianceID}); err == nil {
+								d.Alliance = a.Data
+							}
+						}
+					}
+				}
+				if tile.IsOasis {
+					// The animals as the raids left them, grown back; an
+					// oasis never raided holds its first roll.
+					if o, err := getOasis(r.Context(), oases.Query{OasisID: tile.OasisID}); err == nil {
+						d.Animals = o.Data.AnimalsNow()
+					} else {
+						d.Animals = support.InitialOasisAnimals(tile.Tile.LayoutID(), tile.Seed, tile.TileID)
 					}
 				}
 				if d.Village != nil {

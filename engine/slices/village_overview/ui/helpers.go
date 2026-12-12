@@ -3,8 +3,10 @@ package ui
 import (
 	"cqrs-travian/engine/slices/village_overview"
 	"cqrs-travian/engine/support"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // levelClass is the sprite class of a resource field's level marker:
@@ -71,11 +73,11 @@ func upgradeOf(v *village_overview.Village, slot int) (upgrade, bool) {
 	// While a job for the slot is in the queue the page shows the level
 	// after that one, as upgrade.tpl did ($loopsame).
 	from := s.Level
-	if s.Upgrading {
+	if v.Upgrading(slot) {
 		from++
 	}
 	if from >= support.MaxLevel(s.Type) {
-		if s.Upgrading {
+		if v.Upgrading(slot) {
 			return upgrade{Level: from, Reason: "Building max level under construction"}, true
 		}
 		return upgrade{Level: s.Level, Reason: "Building already at max level"}, true
@@ -94,7 +96,7 @@ func upgradeOf(v *village_overview.Village, slot int) (upgrade, bool) {
 		Seconds: support.SecondsOf(support.TicksFor(seconds, v.Speed)),
 	}
 	switch {
-	case s.Upgrading || v.QueueFull(slot):
+	case v.Upgrading(slot) || v.QueueFull(slot):
 		u.Reason = "The workers are already at work."
 	case !v.CanAfford(cost):
 		u.Reason = resourceReason(v, cost)
@@ -259,6 +261,59 @@ func resourceList(r support.Resources) string {
 	return strconv.FormatInt(r[0], 10) + " | " + strconv.FormatInt(r[1], 10) + " | " + strconv.FormatInt(r[2], 10) + " | " + strconv.FormatInt(r[3], 10)
 }
 
+// movementRow is one line of the dorf1 movements box: the legacy icon and
+// colour classes, the count of movements and the earliest arrival.
+type movementRow struct {
+	Icon  string // image class: def1, att1, att2, def2
+	Class string // text class: d1 arriving, a1 on the way
+	Title string
+	Label string
+	Count int
+	Next  int64
+}
+
+// troopMovementRows groups the village's troop movements as movement.tpl
+// did: reinforcements and own troops arriving, attacks on the village,
+// then own attacks and own reinforcements on their way.
+func troopMovementRows(v *village_overview.Village) []movementRow {
+	rows := []movementRow{
+		{Icon: "def1", Class: "d1", Title: "Arriving reinforcing troops", Label: "Reinf."},
+		{Icon: "att1", Class: "a1", Title: "The village is under attack", Label: "Attack"},
+		{Icon: "att2", Class: "a1", Title: "Own attacking troops", Label: "Attack"},
+		{Icon: "def2", Class: "a1", Title: "Own reinforcing troops", Label: "Reinf."},
+	}
+	add := func(i int, tick int64) {
+		rows[i].Count++
+		if rows[i].Next == 0 || tick < rows[i].Next {
+			rows[i].Next = tick
+		}
+	}
+	for _, m := range v.TroopsIncoming {
+		if m.MovementType == support.MovementReinforce {
+			add(0, m.ArrivalTick)
+		} else {
+			add(1, m.ArrivalTick)
+		}
+	}
+	for _, m := range v.TroopsOut {
+		switch {
+		case m.Returning:
+			add(0, m.ArrivalTick)
+		case m.MovementType == support.MovementReinforce:
+			add(3, m.ArrivalTick)
+		default:
+			add(2, m.ArrivalTick)
+		}
+	}
+	var shown []movementRow
+	for _, r := range rows {
+		if r.Count > 0 {
+			shown = append(shown, r)
+		}
+	}
+	return shown
+}
+
 // nextArrival counts the shipments and finds the next tick one is due:
 // the arrival, or for outgoing trades whose merchants are coming back,
 // the return.
@@ -315,6 +370,156 @@ func movementName(mt support.MovementType) string {
 		return "Raid"
 	case support.MovementReinforce:
 		return "Reinforcement"
+	case support.MovementSpy:
+		return "Scouting"
 	}
 	return string(mt)
+}
+
+// settlerParties counts the settler parties on their way out, or
+// returning, and the next tick one arrives.
+func settlerParties(v *village_overview.Village, returning bool) (count int, next int64) {
+	for _, party := range v.Settlers {
+		if party.Returning != returning {
+			continue
+		}
+		count++
+		if next == 0 || party.ArrivalTick < next {
+			next = party.ArrivalTick
+		}
+	}
+	return count, next
+}
+
+// splitTargets groups catapult targets as attack.tpl did: the resource
+// fields and their processing buildings, then the other buildings.
+func splitTargets(targets []support.BuildingType) (fields, buildings []support.BuildingType) {
+	for _, t := range targets {
+		switch t {
+		case support.Woodcutter, support.ClayPit, support.IronMine, support.Cropland,
+			support.Sawmill, support.Brickyard, support.IronFoundry, support.GrainMill, support.Bakery:
+			fields = append(fields, t)
+		default:
+			buildings = append(buildings, t)
+		}
+	}
+	return fields, buildings
+}
+
+// karteLink is the map tile page of a tile (karte.php?d=<id>&c=).
+func karteLink(worldPath string, tileID int) string {
+	return worldPath + "/karte?d=" + strconv.Itoa(tileID) + "&c=a0"
+}
+
+// tribeOr is tribe, or fallback when the read model does not know it.
+func tribeOr(tribe, fallback support.Tribe) support.Tribe {
+	if tribe == "" {
+		return fallback
+	}
+	return tribe
+}
+
+// clockAt is the wall-clock time seconds from now, with seconds, as the
+// Rally Point's "at 18:31:07".
+func clockAt(seconds int) string {
+	return time.Now().Add(time.Duration(seconds) * time.Second).Format("15:04:05")
+}
+
+// incomingParties lists what the Rally Point counts as incoming
+// (16.tpl:17-30, getMovement 34): the parties on their way here but the
+// scouts (16.tpl:26), and the village's own parties on their way back,
+// by arrival.
+func incomingParties(v *village_overview.Village) []village_overview.TroopMovement {
+	var list []village_overview.TroopMovement
+	for _, m := range v.TroopsIncoming {
+		if m.MovementType != support.MovementSpy {
+			list = append(list, m)
+		}
+	}
+	for _, m := range v.TroopsOut {
+		if m.Returning {
+			list = append(list, m)
+		}
+	}
+	sort.SliceStable(list, func(i, j int) bool { return list[i].ArrivalTick < list[j].ArrivalTick })
+	return list
+}
+
+// walkingParties lists the village's parties still on their way out
+// (16_walking.tpl), by arrival.
+func walkingParties(v *village_overview.Village) []village_overview.TroopMovement {
+	var list []village_overview.TroopMovement
+	for _, m := range v.TroopsOut {
+		if !m.Returning {
+			list = append(list, m)
+		}
+	}
+	sort.SliceStable(list, func(i, j int) bool { return list[i].ArrivalTick < list[j].ArrivalTick })
+	return list
+}
+
+// movementLabel is the heading of a party's table: "Reinforcement for
+// X", "Attack on X", "Raid on X", "Scouting X", or "Return from X".
+func movementLabel(m village_overview.TroopMovement) string {
+	if m.Returning {
+		return "Return from " + m.ToName
+	}
+	switch m.MovementType {
+	case support.MovementReinforce:
+		return "Reinforcement for " + m.ToName
+	case support.MovementAttack:
+		return "Attack on " + m.ToName
+	case support.MovementRaid:
+		return "Raid on " + m.ToName
+	case support.MovementSpy:
+		return "Scouting " + m.ToName
+	}
+	return movementName(m.MovementType) + " " + m.ToName
+}
+
+// showCounts reports whether the village sees the units of a party: its
+// own parties, and the reinforcements its owner sends it
+// (16_incomming.tpl:40-57 showed "?" for anyone else's).
+func showCounts(v *village_overview.Village, m village_overview.TroopMovement) bool {
+	if m.FromVillageID == v.VillageID {
+		return true
+	}
+	return m.MovementType == support.MovementReinforce && m.FromPlayerID == v.PlayerID
+}
+
+// carryCapacity is what a party can carry (16_incomming.tpl:169).
+func carryCapacity(troops support.Troops) int64 {
+	var total int64
+	for tt, n := range troops {
+		if stats, ok := support.UnitStatsOf(tt); ok {
+			total += n * int64(stats.Capacity)
+		}
+	}
+	return total
+}
+
+func hasCatapults(troops support.Troops) bool {
+	for tt, n := range troops {
+		if n > 0 && support.IsCatapult(tt) {
+			return true
+		}
+	}
+	return false
+}
+
+// targetName names a catapult target (16_walking.tpl:68-71): "Random"
+// for none.
+func targetName(t support.BuildingType) string {
+	if t == 0 {
+		return "Random"
+	}
+	return t.Name()
+}
+
+// secondTargetName is the second row's target, "-" without one.
+func secondTargetName(m village_overview.TroopMovement) string {
+	if !m.TwoCatapultRows {
+		return "-"
+	}
+	return targetName(m.CatapultTarget2)
 }

@@ -2,6 +2,7 @@ package queue_troops
 
 import (
 	"context"
+	"cqrs-travian/engine/economy"
 	"cqrs-travian/engine/events"
 	"cqrs-travian/engine/support"
 	"errors"
@@ -29,13 +30,20 @@ var (
 
 var _ cqrs.Command = (*Command)(nil)
 
+// Command queues Amount units of TroopType at the building on
+// BuildingSlot. CurrentTick is the world's tick, side-loaded by the caller;
+// the stock is settled up to it before the cost is checked.
+// ProductionBonus is the player's Plus production bonus per resource in
+// percent, side-loaded from the village_overview (plus_features) read model.
 type Command struct {
-	WorldID      uuid.UUID
-	VillageID    uuid.UUID
-	PlayerID     uuid.UUID
-	TroopType    support.TroopType
-	Amount       int
-	BuildingSlot int // slot 19-40 of the Barracks/Stable/Workshop/Residence/Palace
+	WorldID         uuid.UUID
+	VillageID       uuid.UUID
+	PlayerID        uuid.UUID
+	TroopType       support.TroopType
+	Amount          int
+	BuildingSlot    int // slot 19-40 of the Barracks/Stable/Workshop/Residence/Palace
+	CurrentTick     int64
+	ProductionBonus [4]int
 }
 
 func (c Command) CommandType() string { return "queue_troops.Command" }
@@ -45,11 +53,11 @@ func (c Command) AggregateID() string {
 }
 
 type state struct {
-	speed          int // the world\'s speed multiplier
+	village        economy.Village // the stock and what produces it
+	speed          int             // the world's speed multiplier
 	villageExists  bool
 	playerID       uuid.UUID
 	tribe          support.Tribe
-	resources      support.Resources
 	buildingTypes  map[int]support.BuildingType
 	buildingLevels map[int]int
 }
@@ -62,31 +70,19 @@ func initialState() state {
 }
 
 func evolve(s state, envelope *cqrs.Envelope) state {
+	s.village.Apply(envelope)
 	switch event := envelope.Event.(type) {
 	case *events.VillageCreated:
 		s.villageExists = true
 		s.speed = max(event.SpeedMultiplier, 1)
 		s.playerID = event.PlayerID
 		s.tribe = event.Tribe
-		s.resources = support.Resources{750, 750, 750, 750}
 		return s
 
-	case *events.ResourcesProduced:
-		for i := range s.resources {
-			s.resources[i] += event.Amount[i]
-		}
-		return s
-
-	case *events.ResourcesConsumed:
-		for i := range s.resources {
-			s.resources[i] -= event.Amount[i]
-		}
-		return s
-
-	case *events.ResourcesReceived:
-		for i := range s.resources {
-			s.resources[i] += event.Amount[i]
-		}
+	case *events.VillageConquered:
+		// The village trains its new owner's tribe.
+		s.playerID = event.NewOwnerID
+		s.tribe = event.Tribe
 		return s
 
 	case *events.BuildingCompleted:
@@ -170,10 +166,9 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 		cost[3] * int64(cmd.Amount),
 	}
 
-	for i := range totalCost {
-		if s.resources[i] < totalCost[i] {
-			return nil, ErrInsufficientResources
-		}
+	s.village.Bonus = cmd.ProductionBonus
+	if !s.village.CanAfford(totalCost, cmd.CurrentTick) {
+		return nil, ErrInsufficientResources
 	}
 
 	timePerUnit, _ := support.TrainingTimePerUnit(cmd.TroopType, buildingLevel)
@@ -196,6 +191,7 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 			VillageID: cmd.VillageID,
 			Amount:    totalCost,
 			Reason:    "troop_training_queued",
+			Tick:      cmd.CurrentTick,
 		},
 	}, nil
 }
