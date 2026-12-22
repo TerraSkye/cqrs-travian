@@ -1,11 +1,16 @@
 package karte_detail
 
 import (
+	"time"
+
+	"cqrs-travian/engine/slices/battle_reports"
 	"cqrs-travian/engine/slices/village_overview"
 	"cqrs-travian/engine/slices/world_map"
 	"cqrs-travian/engine/support"
 	"strconv"
 	"strings"
+
+	"github.com/google/uuid"
 )
 
 // title names the tile as Templates/Map/vilview.tpl did.
@@ -119,14 +124,53 @@ func marketplaceSlot(v *village_overview.Village) int { return slotOf(v, support
 
 // foundReason is the reason founding is not possible, in the short form
 // vilview.tpl used after "Found new village".
-func foundReason(d pageData, reason string) string {
+func foundReason(d pageData) string {
+	v := d.Village
+	settlers := v.SettlersAtHome()
+	needed := support.CulturePointsNeeded(d.Culture.Villages+1, v.Speed)
 	switch {
-	case residenceSlot(d.Village) == 0:
-		return "build a Residence or Palace first"
-	case d.Village.SettlersAtHome() < support.SettlersPerVillage:
-		return strconv.Itoa(d.Village.SettlersAtHome()) + "/3 settlers available"
-	case reason == "Not enough culture points.":
-		return strconv.FormatInt(d.Culture.Total, 10) + "/" + strconv.FormatInt(support.CulturePointsNeeded(d.Culture.Villages+1, d.Village.Speed), 10) + " culture points"
+	case settlers >= support.SettlersPerVillage && d.Culture.Total < needed:
+		return strconv.FormatInt(d.Culture.Total, 10) + "/" + strconv.FormatInt(needed, 10) + " culture points"
+	case rallyPointSlot(v) == 0:
+		return "build a rally point"
+	case settlers < support.SettlersPerVillage:
+		return strconv.Itoa(settlers) + "/3 settlers available"
 	}
-	return reason
+	if reason, ok := v.CanFound(d.Culture.Total, d.Culture.Villages); !ok {
+		return reason
+	}
+	return ""
+}
+
+// reportsOn picks the player's last five reports on the village:
+// the attacks on it and the scouting of it, or for a village of the
+// player's own the attacks it defended (vilview.tpl's $limit).
+func reportsOn(all []battle_reports.Report, village uuid.UUID, own bool) []battle_reports.Report {
+	var out []battle_reports.Report
+	for _, r := range all {
+		if r.Defender.VillageID != village {
+			continue
+		}
+		kind := r.NoticeType()
+		if own && (kind < 4 || kind > 7) || !own && kind >= 8 && (kind < 18 || kind > 22) {
+			continue
+		}
+		if out = append(out, r); len(out) == 5 {
+			break
+		}
+	}
+	return out
+}
+
+// reportedAt is when a report of tick happened, as vilview.tpl dated
+// them: "today 05:50", counted back from the village's tick now.
+func reportedAt(tick int64, v *village_overview.Village) string {
+	var current int64
+	if v != nil {
+		current = v.CurrentTick
+	}
+	now := time.Now()
+	at := support.TickTime(tick, current, now)
+	day, _ := support.MessageTime(at, now)
+	return day + " " + at.In(now.Location()).Format("15:04")
 }

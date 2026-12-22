@@ -26,8 +26,9 @@ templ Menu(worldPath string, tab string) {
 
 // Overview is overview.tpl: the profile table (details, positions,
 // notice, description) and the member table. own says the viewer belongs
-// to the alliance, which adds the menu and the online column.
-templ Overview(worldPath string, a *alliances.Alliance, own bool) {
+// to the alliance, which adds the menu and the online column; online is
+// each member's status there (1-5, infra/activity.Status), by player.
+templ Overview(worldPath string, a *alliances.Alliance, own bool, online map[uuid.UUID]int) {
 	@Title(a)
 	if own {
 		@Menu(worldPath, TabOverview)
@@ -50,7 +51,7 @@ templ Overview(worldPath string, a *alliances.Alliance, own bool) {
 						<tr><th>Members</th><td>{ itoa(len(a.Members)) }</td></tr>
 						<tr><td colspan="2" class="empty"></td></tr>
 						for _, m := range titled(a) {
-							<tr><th>{ m.Title }</th><td>{ playerLabel(m) }</td></tr>
+							<tr><th>{ m.Title }</th><td><a href={ templ.URL(profileURL(worldPath, m.PlayerID)) }>{ m.Username }</a></td></tr>
 						}
 						<tr><td colspan="2" class="emmty"></td></tr>
 						<tr>
@@ -96,11 +97,12 @@ templ Overview(worldPath string, a *alliances.Alliance, own bool) {
 			for i, m := range a.Members {
 				<tr>
 					<td class="ra">{ itoa(i + 1) }.</td>
-					<td class="pla">{ playerLabel(m) }</td>
+					<td class="pla"><a href={ templ.URL(profileURL(worldPath, m.PlayerID)) }>{ m.Username }</a></td>
 					<td class="hab">{ itoa(m.Population) }</td>
 					<td class="vil">{ itoa(m.Villages) }</td>
 					if own {
-						<td class="on"><img class="online5" src="/assets/img/x.gif" title="inactive" alt="inactive"/></td>
+						{{ class, label := onlineStatus(online[m.PlayerID]) }}
+						<td class="on"><img class={ class } src="/assets/img/x.gif" title={ label } alt={ label }/></td>
 					}
 				</tr>
 			}
@@ -129,7 +131,7 @@ templ Options(worldPath string, a *alliances.Alliance, perms support.AlliancePer
 				}
 			</tbody>
 		</table>
-		<p><button value="ok" name="s1" id="btn_ok" class="trav_buttons" onclick="this.disabled=true;this.form.submit();">Ok</button></p>
+		<p><button value="ok" name="s1" id="btn_ok" class="trav_buttons" alt="OK" onclick="this.disabled=true;this.form.submit();">Ok</button></p>
 	</form>
 }
 
@@ -235,7 +237,7 @@ templ Kick(worldPath string, a *alliances.Alliance, me uuid.UUID, msg string) {
 			<input type="hidden" name="o" value="2"/>
 			<input type="hidden" name="s" value="5"/>
 			<input type="hidden" name="a" value="2"/>
-			<button value="ok" name="s1" id="btn_ok" class="trav_buttons">Ok</button>
+			<button value="ok" name="s1" id="btn_ok" class="trav_buttons" alt="OK">Ok</button>
 		</p>
 	</form>
 	<p class="error">{ msg }</p>
@@ -296,7 +298,7 @@ templ Invite(worldPath string, a *alliances.Alliance, msg string) {
 				</tr>
 			</tbody>
 		</table>
-		<p><button value="ok" name="s1" id="btn_ok" class="trav_buttons" onclick="this.disabled=true;this.form.submit();">Ok</button></p>
+		<p><button value="ok" name="s1" id="btn_ok" class="trav_buttons" alt="OK" onclick="this.disabled=true;this.form.submit();">Ok</button></p>
 	</form>
 	<p class="error">{ msg }</p>
 	<br/>
@@ -510,13 +512,13 @@ templ ChangeName(worldPath string, a *alliances.Alliance, msg string) {
 				<tr><th>Name</th><td><input class="name text" name="ally2" value={ a.Name } maxlength="50"/><span class="error2"></span></td></tr>
 			</tbody>
 		</table>
-		<p><button value="ok" name="s1" id="btn_ok" class="trav_buttons">Ok</button></p>
+		<p><button value="ok" name="s1" id="btn_ok" class="trav_buttons" alt="OK">Ok</button></p>
 	</form>
 	<p class="error">{ msg }</p>
 }
 
 // News is news.tpl: the alliance's events, newest first.
-templ News(worldPath string, a *alliances.Alliance) {
+templ News(worldPath string, a *alliances.Alliance, current int64) {
 	@Title(a)
 	@Menu(worldPath, TabNews)
 	<table cellpadding="1" cellspacing="1" id="events">
@@ -527,8 +529,19 @@ templ News(worldPath string, a *alliances.Alliance) {
 		<tbody>
 			for _, n := range a.News {
 				<tr>
-					<td class="event">{ n.Text }</td>
-					<td class="dat">tick { i64toa(n.Tick) }</td>
+					<td class="event">
+						for _, p := range n.Parts {
+							switch {
+								case p.PlayerID != uuid.Nil:
+									<a href={ templ.URL(profileURL(worldPath, p.PlayerID)) }>{ p.Text }</a>
+								case p.AllianceID != uuid.Nil:
+									<a href={ templ.URL(allianceURL(worldPath, p.AllianceID)) }>{ p.Text }</a>
+								default:
+									{ p.Text }
+							}
+						}
+					</td>
+					<td class="dat">{ at(n.Tick, current) }</td>
 				</tr>
 			}
 		</tbody>
@@ -537,7 +550,7 @@ templ News(worldPath string, a *alliances.Alliance) {
 
 // Attacks is attacks.tpl: the members' battles, attacks and defences
 // (the Defender / Attacker filter buttons keep their markup).
-templ Attacks(worldPath string, a *alliances.Alliance, rows []AttackRow, filter string) {
+templ Attacks(worldPath string, a *alliances.Alliance, rows []AttackRow, filter string, current int64) {
 	@Title(a)
 	@Menu(worldPath, TabAttacks)
 	<div class="clear"></div>
@@ -565,7 +578,7 @@ templ Attacks(worldPath string, a *alliances.Alliance, rows []AttackRow, filter 
 						<div><a href={ templ.URL(worldPath + "/berichte?id=" + r.ReportID.String()) }>{ r.Title }</a></div>
 					</td>
 					<td class="al">{ r.OtherAlliance }</td>
-					<td class="dat">tick { i64toa(r.Tick) }</td>
+					<td class="dat">{ atMinute(r.Tick, current) }</td>
 				</tr>
 			}
 		</tbody>
@@ -602,7 +615,7 @@ templ Embassy(worldPath string, level int, a *alliances.Alliance, invitations []
 						</td>
 					</tr>
 				</tbody>
-				<p><button value="ok" name="s1" id="btn_ok" class="trav_buttons">Ok</button></p>
+				<p><button value="ok" name="s1" id="btn_ok" class="trav_buttons" alt="OK">Ok</button></p>
 			</form>
 		</table>
 	}

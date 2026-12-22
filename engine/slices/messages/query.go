@@ -105,14 +105,17 @@ func HandleMessageQuery(ctx context.Context, query MessageQuery) (*MessageReadMo
 }
 
 // PlayerQuery resolves a username in a world to the player, for the
-// recipient of a message (Message::sendMessage: getUserField(name, "id")).
+// recipient of a message (Message::sendMessage: getUserField(name, "id")),
+// or, with PlayerID, a player to the name (the "Write message" link's
+// nachrichten.php?t=1&id=).
 type PlayerQuery struct {
 	WorldID  uuid.UUID
 	Username string
+	PlayerID uuid.UUID
 }
 
 func (q PlayerQuery) ID() []byte {
-	return []byte(q.WorldID.String() + "|" + strings.ToLower(q.Username))
+	return []byte(q.WorldID.String() + "|" + strings.ToLower(q.Username) + "|" + q.PlayerID.String())
 }
 
 type PlayerReadModel struct {
@@ -127,6 +130,13 @@ func HandlePlayerQuery(ctx context.Context, query PlayerQuery) (*PlayerReadModel
 	}
 	mu.RLock()
 	defer mu.RUnlock()
+	if query.PlayerID != uuid.Nil {
+		name, ok := names[query.PlayerID]
+		if !ok {
+			return &PlayerReadModel{}, nil
+		}
+		return &PlayerReadModel{Found: true, PlayerID: query.PlayerID, Username: name}, nil
+	}
 	id, ok := players[nameKey{query.WorldID, strings.ToLower(strings.TrimSpace(query.Username))}]
 	if !ok {
 		return &PlayerReadModel{}, nil

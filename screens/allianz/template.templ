@@ -32,15 +32,18 @@ templ page(d *pageData) {
 				<div id="dynamic_header"></div>
 				@layout.TopNav(worldPath)
 				<div id="mid">
-					@layout.SideNavi(d.Username)
+					@layout.SideNavi(worldPath)
 					<div id="content" class="alliance">
 						@body(worldPath, d)
 					</div>
+					@layout.SideInfo(worldPath)
 					<div class="clear"></div>
 				</div>
 				@layout.Footer()
 				if d.Village != nil {
-					@villageui.ResourceBar(d.Village)
+					@villageui.ResourceBar(d.Village) {
+						@layout.Gold()
+					}
 				}
 				@layout.ServerTime()
 			</div>
@@ -60,7 +63,7 @@ templ body(worldPath string, d *pageData) {
 				@ui.Embassy(worldPath, d.EmbassyLevel, nil, d.Invitations, d.Values, d.Errs)
 			</div>
 		case d.Foreign:
-			@ui.Overview(worldPath, d.Alliance, false)
+			@ui.Overview(worldPath, d.Alliance, false, nil)
 		case d.Option == ui.OptionAssign && d.Member != nil:
 			@ui.ChangePosition(worldPath, d.Alliance, *d.Member, d.Msg)
 		case d.Option == ui.OptionAssign:
@@ -80,10 +83,10 @@ templ body(worldPath string, d *pageData) {
 		case d.Tab == ui.TabOptions:
 			@ui.Options(worldPath, d.Alliance, d.Me.Permissions, d.Msg)
 		case d.Tab == ui.TabAttacks:
-			@ui.Attacks(worldPath, d.Alliance, d.Attacks, d.Filter)
+			@ui.Attacks(worldPath, d.Alliance, d.Attacks, d.Filter, d.tick())
 		case d.Tab == ui.TabNews:
-			@ui.News(worldPath, d.Alliance)
+			@ui.News(worldPath, d.Alliance, d.tick())
 		default:
-			@ui.Overview(worldPath, d.Alliance, true)
+			@ui.Overview(worldPath, d.Alliance, true, d.online())
 	}
 }

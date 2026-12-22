@@ -27,7 +27,7 @@ func TestTrainingRendersOptionsAndBatches(t *testing.T) {
 	html := out.String()
 	for _, want := range []string{
 		`<h1>Barracks <span class="level">Level 1</span></h1>`,
-		`class="unit u1"`, `Legionnaire</a> <span class="info">(available: 3)</span>`,
+		`class="unit u1"`, `Legionnaire</a> <span class="info">(Available: 3)</span>`,
 		`name="t1"`, `(5)</a>`, `0:26:40`,
 		`class="under_progress"`, `2 Legionnaire`, `<span id="timer1">0:53:20</span>`,
 		`action="/w/build/train"`,

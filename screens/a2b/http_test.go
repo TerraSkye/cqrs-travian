@@ -6,8 +6,10 @@ import (
 	"cqrs-travian/engine/processors/troop_movement"
 	"cqrs-travian/engine/slices/active_session"
 	"cqrs-travian/engine/slices/battle_reports"
+	"cqrs-travian/engine/slices/delete_report"
 	"cqrs-travian/engine/slices/oases"
 	"cqrs-travian/engine/slices/plus_features"
+	"cqrs-travian/engine/slices/read_report"
 	"cqrs-travian/engine/slices/resolve_oasis_raid"
 	"cqrs-travian/engine/slices/send_troops"
 	"cqrs-travian/engine/slices/spawn_oasis"
@@ -67,6 +69,8 @@ func newHarness(t *testing.T) *harness {
 	cqrs.Register(commandBus, send_troops.NewCommandHandler(es))
 	cqrs.Register(commandBus, send_troops.NewReturnCommandHandler(es))
 	cqrs.Register(commandBus, spawn_oasis.NewCommandHandler(es))
+	cqrs.Register(commandBus, read_report.NewCommandHandler(es))
+	cqrs.Register(commandBus, delete_report.NewCommandHandler(es))
 	cqrs.Register(commandBus, resolve_oasis_raid.NewCommandHandler(es))
 	cqrs.Register(commandBus, troop_arrival.NewReinforceCommandHandler(es))
 	cqrs.Register(commandBus, troop_arrival.NewResolveBattleCommandHandler(es))
@@ -115,7 +119,7 @@ func newHarness(t *testing.T) *harness {
 	MakeHttpHandler(worldRouter, nil, queryBus, commandBus)
 	build.MakeHttpHandler(worldRouter, nil, queryBus, commandBus)
 	karte_detail.MakeHttpHandler(worldRouter, nil, queryBus)
-	reports.MakeHttpHandler(worldRouter, nil, queryBus)
+	reports.MakeHttpHandler(worldRouter, nil, queryBus, commandBus)
 
 	h := &harness{t: t, es: es, router: router, world: uuid.New(), sessions: make(map[string]uuid.UUID), villages: make(map[string]uuid.UUID), enRoute: enRoute}
 	h.movement = troop_movement.NewAutomation(enRoute, nil, nil, commandBus, queryBus)
@@ -405,7 +409,7 @@ func TestARaidOnAnOasisThroughToTheReport(t *testing.T) {
 	htmltest.CheckLinks(t, doc)
 	link := ""
 	for _, a := range doc.ByID("options").All("a", "") {
-		if strings.Contains(a.Text(), "Raid unoccupied oasis") {
+		if strings.Contains(a.Text(), "Raid Unoccupied oasis") {
 			link, _ = a.Attr("href")
 		}
 	}
@@ -473,28 +477,43 @@ func TestARaidOnAnOasisThroughToTheReport(t *testing.T) {
 	doc = htmltest.Parse(t, page)
 	var reportLink string
 	for _, a := range doc.All("a", "") {
-		if strings.Contains(a.Text(), "raids Unoccupied oasis") {
+		if strings.Contains(a.Text(), "attacks Unoccupied Oasis") {
 			reportLink, _ = a.Attr("href")
 		}
 	}
 	if reportLink == "" {
 		t.Fatalf("no report listed: %s", page)
 	}
+	// Unopened, the report is "(new)" and counts as unread (the header's
+	// report icon).
+	if !strings.Contains(doc.ByID("overview").Text(), "(new)") {
+		t.Errorf("the unopened report is not marked (new)")
+	}
+	if rep, _ := battle_reports.HandleQuery(t.Context(), battle_reports.Query{PlayerID: h.village("smoker").PlayerID}); rep.Unread != 1 {
+		t.Errorf("unread reports = %d, want 1", rep.Unread)
+	}
 	page = body(t, h.getPath("smoker", strings.TrimPrefix(reportLink, "/"+h.world.String())))
 	doc = htmltest.Parse(t, page)
-	sides := doc.All("table", "troop_details")
-	if len(sides) != 2 || !strings.Contains(sides[1].Text(), "Defender: Unoccupied oasis") || len(sides[1].Find(func(n htmltest.Node) bool {
+	defender := doc.All("table", "defender")
+	if doc.ByID("attacker") == nil || len(defender) != 1 || !strings.Contains(defender[0].Text(), "Nature from the village Unoccupied Oasis") || len(defender[0].Find(func(n htmltest.Node) bool {
 		c, _ := n.Attr("class")
 		return n.Data == "img" && strings.Contains(c, "unit u3")
 	})) == 0 {
 		t.Errorf("report sides: %s", page)
 	}
-	if !strings.Contains(page, "<th>Bounty</th>") {
+	if !strings.Contains(doc.ByID("attacker").Text(), "Bounty") {
 		t.Errorf("report without the bounty")
 	}
 	rep, _ := battle_reports.HandleQuery(t.Context(), battle_reports.Query{PlayerID: h.village("smoker").PlayerID})
 	if len(rep.Data) != 1 || rep.Data[0].Loot != loot || len(rep.Data[0].Defender.Losses) == 0 {
 		t.Errorf("report = %+v", rep.Data)
+	}
+	// Opened, it is read: no longer new, nothing unread.
+	if rep.Unread != 0 || !rep.Data[0].Read {
+		t.Errorf("after opening: unread = %d, read = %v", rep.Unread, rep.Data[0].Read)
+	}
+	if list := body(t, h.getPath("smoker", "/berichte")); strings.Contains(list, "(new)") {
+		t.Errorf("the opened report is still (new)")
 	}
 
 	// The tile page shows fewer animals now.
@@ -520,6 +539,25 @@ func TestARaidOnAnOasisThroughToTheReport(t *testing.T) {
 	}
 	if stock := v.Resources; stock[0] <= 750 {
 		t.Errorf("no loot in the stock: %v", stock)
+	}
+
+	// Ticked and deleted, the report leaves the list.
+	list := htmltest.Parse(t, body(t, h.getPath("smoker", "/berichte")))
+	box := list.ByID("overview").All("input", "check")
+	if len(box) != 1 {
+		t.Fatalf("checkboxes = %d", len(box))
+	}
+	id, _ := box[0].Attr("value")
+	req := httptest.NewRequest("POST", "/"+h.world.String()+"/berichte", strings.NewReader(url.Values{"n1": {id}, "del.x": {"1"}}.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if w := h.do("smoker", req); w.Code != http.StatusFound {
+		t.Fatalf("delete: %d %s", w.Code, w.Body)
+	}
+	if rep, _ := battle_reports.HandleQuery(t.Context(), battle_reports.Query{PlayerID: h.village("smoker").PlayerID}); len(rep.Data) != 0 {
+		t.Errorf("after the delete: %d reports", len(rep.Data))
+	}
+	if page := body(t, h.getPath("smoker", "/berichte")); !strings.Contains(page, "There are no reports available.") {
+		t.Errorf("the list still shows the report")
 	}
 }
 
@@ -550,6 +588,10 @@ func TestAnAttackOnAVillageReachesTheRallyPoints(t *testing.T) {
 		t.Errorf("x not prefilled from z")
 	}
 	h.send("smoker", url.Values{"b": {"1"}, "t1": {"6"}, "c": {"3"}, "x": {x}, "y": {y}})
+	// A tick later, so the reinforcement arrives after the attack: in the
+	// same tick the order of the two would decide whether the attack
+	// kills it.
+	h.tick(h.village("smoker").CurrentTick + 1)
 	h.send("smoker", url.Values{"b": {"1"}, "t1": {"2"}, "c": {"2"}, "x": {x}, "y": {y}})
 
 	page = body(t, h.getPath("victim", "/build?id=39"))
@@ -583,12 +625,19 @@ func TestAnAttackOnAVillageReachesTheRallyPoints(t *testing.T) {
 	// The reinforcement arrives: stationed on the victim's page, abroad
 	// on the sender's.
 	out := h.village("smoker").TroopsOut
-	var reinf int64
+	var attackAt, reinf int64
 	for _, m := range out {
-		if m.MovementType == support.MovementReinforce {
+		switch m.MovementType {
+		case support.MovementReinforce:
 			reinf = m.ArrivalTick
+		case support.MovementAttack:
+			attackAt = m.ArrivalTick
 		}
 	}
+	if attackAt >= reinf {
+		t.Fatalf("the attack arrives at %d, the reinforcement at %d", attackAt, reinf)
+	}
+	h.tick(attackAt)
 	h.tick(reinf)
 	page = body(t, h.getPath("victim", "/build?id=39"))
 	if !strings.Contains(page, "Troops from smoker&#39;s village</a>") || !strings.Contains(page, "<b>Send back</b></span>") {

@@ -7,6 +7,7 @@ import (
 	"cqrs-travian/engine/support"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -62,9 +63,36 @@ func allianceURL(worldPath string, id uuid.UUID) string {
 	return worldPath + "/allianz?aid=" + id.String()
 }
 
-// playerLabel is how a member is shown; the legacy linked spieler.php,
-// which has no page yet.
-func playerLabel(m alliances.Member) string { return m.Username }
+// onlineStatus is the image class and label of overview.tpl's online
+// column for a status 1-5; anything else is inactive.
+func onlineStatus(status int) (class, label string) {
+	labels := map[int]string{1: "Now online", 2: "Offline", 3: "Last 3 days", 4: "Last 7 days"}
+	if l, ok := labels[status]; ok {
+		return "online" + strconv.Itoa(status), l
+	}
+	return "online5", "inactive"
+}
+
+// profileURL is a player's profile (spieler.php?uid=).
+func profileURL(worldPath string, id uuid.UUID) string {
+	return worldPath + "/spieler?uid=" + id.String()
+}
+
+// at is when tick was, as news.tpl showed it with procMtime: "today
+// 05:50:58", counted back from current, the tick now.
+func at(tick, current int64) string {
+	now := time.Now()
+	day, clock := support.MessageTime(support.TickTime(tick, current, now), now)
+	return day + " " + clock
+}
+
+// atMinute is at to the minute, as attacks.tpl showed it ("today 05:50").
+func atMinute(tick, current int64) string {
+	now := time.Now()
+	t := support.TickTime(tick, current, now)
+	day, _ := support.MessageTime(t, now)
+	return day + " " + t.In(now.Location()).Format("15:04")
+}
 
 // titled are the members with a position, for the details column
 // (overview.tpl:76-97 skipped members without a rank).

@@ -3,10 +3,13 @@ package karte
 import (
 	"context"
 	"cqrs-travian/engine/slices/active_session"
+	"cqrs-travian/engine/slices/village_overview"
 	"cqrs-travian/engine/slices/world_map"
 	"cqrs-travian/engine/support"
 	"cqrs-travian/infra"
+	"cqrs-travian/world"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 
@@ -64,23 +67,58 @@ func makeGetKaretByCoordinate(bus *cqrs.QueryBus) endpoint.Endpoint {
 			return nil, err
 		}
 
-		tiles := make([][]Tile, len(cluster.Rows))
-
-		for i, row := range cluster.Rows {
-			tiles[i] = make([]Tile, len(row))
-
-			for j, cell := range row {
-				coordinate, _ := world.Data.GetCoordinate(cell.X, cell.Y)
-				tiles[i][j] = tileFromCell(world.Data.Id(coordinate), cell)
-			}
-
-		}
+		tiles := grid(world.Data, cluster.Rows)
 		//TODO
 		return karteResponse{
 			WorldId:  req.worldID.String(),
 			HalfAxis: world.Data.HalfAxis(),
 			Tiles:    tiles,
 		}, nil
+	}
+}
+
+// grid lays the cluster out as the legacy client indexes it: tiles[i][j]
+// is the tile i columns east and j rows north of the south-west corner
+// (m_c.ad[i][j], the a_i_j/i_i_j areas, xg()'s ng[i][j]), as mapview.tpl
+// and mapscroll.tpl listed them: x outer, y ascending inner. The cluster
+// comes as rows, the northernmost first.
+func grid(w *world.World, rows [][]world_map.MapTile) [][]Tile {
+	n := len(rows)
+	tiles := make([][]Tile, n)
+	for i := range tiles {
+		tiles[i] = make([]Tile, n)
+		for j := range tiles[i] {
+			cell := rows[n-1-j][i]
+			coordinate, _ := w.GetCoordinate(cell.X, cell.Y)
+			tiles[i][j] = tileFromCell(w.Id(coordinate), cell)
+		}
+	}
+	return tiles
+}
+
+// viewer is who looks at the map: the session's player and their active
+// village, for the side navigation and the resource bar. Both stay empty
+// for a session without a village.
+type viewer struct {
+	Username string
+	Village  *village_overview.Village
+}
+
+// loadViewer reads the session behind ctx and its active village.
+func loadViewer(bus *cqrs.QueryBus) func(ctx context.Context) viewer {
+	getSession := cqrs.NewQueryGateway[active_session.GetSessionQuery, *active_session.SessionReadModel](bus)
+	getVillage := cqrs.NewQueryGateway[village_overview.Query, *village_overview.ReadModel](bus)
+	return func(ctx context.Context) viewer {
+		var v viewer
+		session, err := getSession(ctx, active_session.GetSessionQuery{SessionID: infra.GetSessionFromContext(ctx)})
+		if err != nil {
+			return v
+		}
+		v.Username = session.Username
+		if village, err := getVillage(ctx, village_overview.Query{VillageID: session.ActiveVillageID}); err == nil {
+			v.Village = village.Data
+		}
+		return v
 	}
 }
 
@@ -94,9 +132,11 @@ func makeGerKarteByTileId(bus *cqrs.QueryBus) endpoint.Endpoint {
 
 	getWorld := cqrs.NewQueryGateway[world_map.Query, *world_map.ReadModel](bus)
 	getCluster := cqrs.NewQueryGateway[world_map.ClusterQuery, *world_map.ClusterReadModel](bus)
+	viewerOf := loadViewer(bus)
 
 	return func(ctx context.Context, request interface{}) (interface{}, error) {
 		req := request.(karteDataRequest)
+		who := viewerOf(ctx)
 
 		world, err := getWorld(ctx, world_map.Query{WorldId: req.worldID})
 
@@ -126,16 +166,7 @@ func makeGerKarteByTileId(bus *cqrs.QueryBus) endpoint.Endpoint {
 			return nil, err
 		}
 
-		tiles := make([][]Tile, len(cluster.Rows))
-
-		for i, row := range cluster.Rows {
-			tiles[i] = make([]Tile, len(row))
-
-			for j, cell := range row {
-				cellCoordinate, _ := world.Data.GetCoordinate(cell.X, cell.Y)
-				tiles[i][j] = tileFromCell(world.Data.Id(cellCoordinate), cell)
-			}
-		}
+		tiles := grid(world.Data, cluster.Rows)
 
 		return karteResponse{
 			ID:       req.tileID,
@@ -149,7 +180,8 @@ func makeGerKarteByTileId(bus *cqrs.QueryBus) endpoint.Endpoint {
 			FarSouth: world.Data.Id(world.Data.Relative(coordinate, 0, -req.zoom)),
 			FarEast:  world.Data.Id(world.Data.Relative(coordinate, req.zoom, 0)),
 			FarWest:  world.Data.Id(world.Data.Relative(coordinate, -req.zoom, 0)),
-			Username: "",
+			Username: who.Username,
+			Village:  who.Village,
 			WorldId:  req.worldID.String(),
 			HalfAxis: world.Data.HalfAxis(),
 			Tiles:    tiles,
@@ -175,6 +207,7 @@ type karteResponse struct {
 	FarWest  int
 
 	Username string
+	Village  *village_overview.Village // the viewer's active village, for the resource bar
 	WorldId  string
 	HalfAxis int
 	Tiles    [][]Tile
@@ -189,10 +222,11 @@ func makeGetKarteByActiveVillageID(bus *cqrs.QueryBus) endpoint.Endpoint {
 
 	getWorld := cqrs.NewQueryGateway[world_map.Query, *world_map.ReadModel](bus)
 	getCluster := cqrs.NewQueryGateway[world_map.ClusterQuery, *world_map.ClusterReadModel](bus)
-	getActiveVillage := cqrs.NewQueryGateway[active_session.GetSessionQuery, *active_session.SessionReadModel](bus)
+	viewerOf := loadViewer(bus)
 
 	return func(ctx context.Context, request interface{}) (interface{}, error) {
 		req := request.(karteDefaultRequest)
+		who := viewerOf(ctx)
 
 		world, err := getWorld(ctx, world_map.Query{WorldId: req.worldID})
 
@@ -201,22 +235,17 @@ func makeGetKarteByActiveVillageID(bus *cqrs.QueryBus) endpoint.Endpoint {
 			return nil, err
 		}
 
-		village, err := getActiveVillage(ctx, active_session.GetSessionQuery{SessionID: infra.GetSessionFromContext(ctx)})
-
-		if err != nil {
-			// world not found
-			return nil, err
+		// centre on the active village; the session itself knows no
+		// coordinate (SessionReadModel.Coordinate is never set)
+		if who.Village == nil {
+			return nil, errors.New("no active village")
 		}
-
-		if err != nil {
-			// world not found
-			return nil, err
-		}
+		centre := who.Village.Coordinate
 
 		cluster, err := getCluster(ctx, world_map.ClusterQuery{
 			WorldID: req.worldID,
-			X:       village.Coordinate.X(),
-			Y:       village.Coordinate.Y(),
+			X:       centre.X(),
+			Y:       centre.Y(),
 			Zoom:    req.zoom,
 		})
 		_ = cluster
@@ -224,31 +253,22 @@ func makeGetKarteByActiveVillageID(bus *cqrs.QueryBus) endpoint.Endpoint {
 			return nil, err
 		}
 
-		tiles := make([][]Tile, len(cluster.Rows))
-
-		for i, row := range cluster.Rows {
-			tiles[i] = make([]Tile, len(row))
-
-			for j, cell := range row {
-				coordinate, _ := world.Data.GetCoordinate(cell.X, cell.Y)
-				tiles[i][j] = tileFromCell(world.Data.Id(coordinate), cell)
-			}
-
-		}
+		tiles := grid(world.Data, cluster.Rows)
 
 		return karteResponse{
-			ID:       world.Data.Id(village.Coordinate),
-			X:        village.Coordinate.X(),
-			Y:        village.Coordinate.Y(),
-			North:    world.Data.Id(world.Data.Relative(village.Coordinate, 0, 1)),
-			South:    world.Data.Id(world.Data.Relative(village.Coordinate, 0, -1)),
-			East:     world.Data.Id(world.Data.Relative(village.Coordinate, 1, 0)),
-			West:     world.Data.Id(world.Data.Relative(village.Coordinate, -1, 0)),
-			FarNorth: world.Data.Id(world.Data.Relative(village.Coordinate, 0, req.zoom)),
-			FarSouth: world.Data.Id(world.Data.Relative(village.Coordinate, 0, -req.zoom)),
-			FarEast:  world.Data.Id(world.Data.Relative(village.Coordinate, req.zoom, 0)),
-			FarWest:  world.Data.Id(world.Data.Relative(village.Coordinate, -req.zoom, 0)),
-			Username: "",
+			ID:       world.Data.Id(centre),
+			X:        centre.X(),
+			Y:        centre.Y(),
+			North:    world.Data.Id(world.Data.Relative(centre, 0, 1)),
+			South:    world.Data.Id(world.Data.Relative(centre, 0, -1)),
+			East:     world.Data.Id(world.Data.Relative(centre, 1, 0)),
+			West:     world.Data.Id(world.Data.Relative(centre, -1, 0)),
+			FarNorth: world.Data.Id(world.Data.Relative(centre, 0, req.zoom)),
+			FarSouth: world.Data.Id(world.Data.Relative(centre, 0, -req.zoom)),
+			FarEast:  world.Data.Id(world.Data.Relative(centre, req.zoom, 0)),
+			FarWest:  world.Data.Id(world.Data.Relative(centre, -req.zoom, 0)),
+			Username: who.Username,
+			Village:  who.Village,
 			WorldId:  req.worldID.String(),
 			HalfAxis: world.Data.HalfAxis(),
 			Tiles:    tiles,
@@ -361,5 +381,29 @@ func tribeVid(t support.Tribe) int {
 		return 3
 	default:
 		return 0
+	}
+}
+
+// coordinateRequest is the coordinate box's submission.
+type coordinateRequest struct {
+	worldID uuid.UUID
+	x, y    int
+}
+
+// makeCentreOnCoordinate turns the coordinate box into the map URL centred
+// on that tile, as karte.php did with xp/yp.
+func makeCentreOnCoordinate(bus *cqrs.QueryBus) endpoint.Endpoint {
+	getWorld := cqrs.NewQueryGateway[world_map.Query, *world_map.ReadModel](bus)
+	return func(ctx context.Context, request interface{}) (interface{}, error) {
+		req := request.(coordinateRequest)
+		world, err := getWorld(ctx, world_map.Query{WorldId: req.worldID})
+		if err != nil {
+			return nil, err
+		}
+		coordinate, err := world.Data.GetCoordinate(req.x, req.y)
+		if err != nil {
+			return nil, err
+		}
+		return fmt.Sprintf("/%s/karte?z=%d&c=a0", req.worldID, world.Data.Id(coordinate)), nil
 	}
 }

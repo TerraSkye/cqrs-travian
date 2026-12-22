@@ -19,6 +19,7 @@ import (
 	"cqrs-travian/engine/slices/queue_building"
 	"cqrs-travian/engine/slices/queue_troops"
 	"cqrs-travian/engine/slices/send_resources"
+	sendui "cqrs-travian/engine/slices/send_resources/ui"
 	"cqrs-travian/engine/slices/send_troops"
 	"cqrs-travian/engine/slices/start_research"
 	"cqrs-travian/engine/slices/start_troop_upgrade"
@@ -32,6 +33,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	kithttp "github.com/go-kit/kit/transport/http"
 	"github.com/google/uuid"
@@ -54,6 +56,7 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 	getSession := cqrs.NewQueryGateway[active_session.GetSessionQuery, *active_session.SessionReadModel](queryBus)
 	getVillage := cqrs.NewQueryGateway[village_overview.Query, *village_overview.ReadModel](queryBus)
 	getTile := cqrs.NewQueryGateway[world_map.TileQuery, *world_map.TileReadModel](queryBus)
+	getByName := cqrs.NewQueryGateway[world_map.VillageByNameQuery, *world_map.VillageByNameReadModel](queryBus)
 	getCulture := cqrs.NewQueryGateway[culture_points.Query, *culture_points.ReadModel](queryBus)
 	getVillages := cqrs.NewQueryGateway[player_villages.Query, *player_villages.ReadModel](queryBus)
 	getMembership := cqrs.NewQueryGateway[player_alliance.Query, *player_alliance.ReadModel](queryBus)
@@ -85,6 +88,7 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			}
 			if list, err := getVillages(ctx, player_villages.Query{PlayerID: d.Village.PlayerID}); err == nil {
 				d.Culture.Villages = len(list.Data)
+				d.Villages = list.Data
 			}
 			// The player's alliance, for the Embassy page and the
 			// alliance-only offers; the invitations for the Embassy's join
@@ -116,6 +120,34 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 		}
 	}
 
+	// tradersOf lists the village's merchants on the move as 17.tpl did:
+	// those coming, its own on their way and its own returning, each with
+	// the other village, its player and when they arrive.
+	tradersOf := func(ctx context.Context, v *village_overview.Village) sendui.Traders {
+		other := func(villageID uuid.UUID, at int64, carried support.Resources) sendui.Trader {
+			tr := sendui.Trader{Seconds: support.SecondsOf(max(at-v.CurrentTick, 0)), Resources: carried}
+			if o, err := getVillage(ctx, village_overview.Query{VillageID: villageID}); err == nil {
+				tr.PlayerID, tr.Village = o.Data.PlayerID, o.Data.Name
+				if tile, err := getTile(ctx, world_map.TileQuery{WorldID: v.WorldID, X: o.Data.Coordinate.X(), Y: o.Data.Coordinate.Y()}); err == nil {
+					tr.TileID, tr.PlayerName = tile.TileID, tile.Owner
+				}
+			}
+			return tr
+		}
+		var out sendui.Traders
+		for _, sh := range v.Incoming {
+			out.Coming = append(out.Coming, other(sh.FromVillageID, sh.ArrivalTick, sh.Resources))
+		}
+		for _, sh := range v.Outgoing {
+			if sh.Delivered {
+				out.Returning = append(out.Returning, other(sh.ToVillageID, sh.ReturnTick, sh.Resources))
+			} else {
+				out.OnTheWay = append(out.OnTheWay, other(sh.ToVillageID, sh.ArrivalTick, sh.Resources))
+			}
+		}
+		return out
+	}
+
 	// loadMarket fills the Marketplace's trade tabs: the offers the
 	// village may accept, its own, and its merchants.
 	loadMarket := func(ctx context.Context, d *pageData) error {
@@ -130,6 +162,7 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			return err
 		}
 		d.Offers = offers.Offers
+		d.Traders = tradersOf(ctx, d.Village)
 		return nil
 	}
 
@@ -645,6 +678,10 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 		back(w, r, d, res)
 	})
 
+	// POST /build/send-resources: the send tab (17.tpl) in two steps. The
+	// form (ft=check) names the amounts and the target, by village name or
+	// coordinates; the check shows the target, its player, the travel time
+	// and the merchants it takes. Its OK (ft=mk1) sends them.
 	r.Methods("POST").Path("/build/send-resources").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		d, err := load(r.Context(), mux.Vars(r)["worldId"])
 		if err != nil {
@@ -652,30 +689,73 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			return
 		}
 		d.Slot, _ = strconv.Atoi(r.FormValue("id"))
-		if d.Village == nil {
+		if !isMarket(d) {
 			render(w, r, d)
 			return
 		}
+		_ = loadMarket(r.Context(), &d)
+		f := sendui.Form{DName: r.FormValue("dname"), X: r.FormValue("x"), Y: r.FormValue("y")}
 		var amounts support.Resources
 		for i := range amounts {
-			n, _ := strconv.ParseInt(r.FormValue("r"+strconv.Itoa(i+1)), 10, 64)
-			amounts[i] = n
+			f.R[i] = r.FormValue("r" + strconv.Itoa(i+1))
+			n, _ := strconv.ParseInt(f.R[i], 10, 64)
+			amounts[i] = max(n, 0)
 		}
-		x, errX := strconv.Atoi(r.FormValue("x"))
-		y, errY := strconv.Atoi(r.FormValue("y"))
-		if errX != nil || errY != nil {
-			d.Error = "No coordinates selected."
+		fail := func(reason string) {
+			f.Error = reason
+			d.Send = f
 			render(w, r, d)
+		}
+
+		// The target: the coordinates (the check carries the checked
+		// tile's), else the village's name.
+		var tile *world_map.TileReadModel
+		x, errX := strconv.Atoi(f.X)
+		y, errY := strconv.Atoi(f.Y)
+		switch {
+		case errX == nil && errY == nil:
+			tile, _ = getTile(r.Context(), world_map.TileQuery{WorldID: d.Village.WorldID, X: x, Y: y})
+		case strings.TrimSpace(f.DName) != "":
+			if at, err := getByName(r.Context(), world_map.VillageByNameQuery{WorldID: d.Village.WorldID, Name: strings.TrimSpace(f.DName)}); err == nil && at.Found {
+				tile, _ = getTile(r.Context(), world_map.TileQuery{WorldID: d.Village.WorldID, X: at.X, Y: at.Y})
+			}
+		}
+		available := int64(d.Village.MerchantsAvailable()) * d.Village.MerchantCapacity()
+		var sum int64
+		for _, a := range amounts {
+			sum += a
+		}
+		switch {
+		case tile == nil || !tile.Occupied:
+			fail(sendui.ErrNoTarget)
+			return
+		case tile.VillageID == d.Village.VillageID:
+			fail(sendui.ErrSameVillage)
+			return
+		case sum == 0:
+			fail(sendui.ErrNoResources)
+			return
+		case sum > available:
+			fail(sendui.ErrTooFew)
 			return
 		}
-		tile, err := getTile(r.Context(), world_map.TileQuery{WorldID: d.Village.WorldID, X: x, Y: y})
-		if err != nil {
-			d.Error = err.Error()
-			render(w, r, d)
-			return
-		}
-		if !tile.Occupied && !tile.IsOasis {
-			d.Error = "There is no village at these coordinates."
+		distance := world.Distance(d.Village.Coordinate, tile.Coordinate, tile.Size)
+
+		if r.FormValue("ft") != "mk1" {
+			target := &sendui.Target{
+				TileID:     tile.TileID,
+				Village:    tile.Village,
+				X:          tile.Coordinate.X(),
+				Y:          tile.Coordinate.Y(),
+				PlayerName: tile.Owner,
+				Seconds:    support.SecondsOf(support.TicksFor(send_resources.TravelSeconds(d.Village.Tribe, distance), d.Village.Speed)),
+				Merchants:  sendui.MerchantsFor(amounts, d.Village.MerchantCapacity()),
+			}
+			if v, err := getVillage(r.Context(), village_overview.Query{VillageID: tile.VillageID}); err == nil {
+				target.PlayerID = v.Data.PlayerID
+			}
+			f.Target, f.Amounts = target, amounts
+			d.Send = f
 			render(w, r, d)
 			return
 		}
@@ -685,16 +765,15 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			PlayerID:        d.Village.PlayerID,
 			ToVillageID:     tile.VillageID,
 			Resources:       amounts,
-			Distance:        world.Distance(d.Village.Coordinate, tile.Coordinate, tile.Size),
+			Distance:        distance,
 			CurrentTick:     d.Village.CurrentTick,
 			ProductionBonus: d.Village.Bonus,
 		})
 		if err != nil {
-			d.Error = rootCause(err).Error()
-			render(w, r, d)
+			fail(rootCause(err).Error())
 			return
 		}
-		back(w, r, d, res)
+		settleTrade(w, r, d, res, "")
 	})
 
 	r.Methods("POST").Path("/build/send-troops").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

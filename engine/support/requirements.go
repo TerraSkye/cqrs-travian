@@ -10,7 +10,8 @@ type LevelNeed struct {
 
 // Requirement is what a village must have before a building can be
 // constructed, ported from Building::meetRequirement and
-// Templates/Build/avaliable.tpl of the original client.
+// Templates/Build/avaliable.tpl of the original client; Needs in the order
+// Templates/Build/soon/*.tpl listed them.
 type Requirement struct {
 	Needs          []LevelNeed
 	Tribe          Tribe        // "" for every tribe
@@ -32,28 +33,28 @@ var requirements = map[BuildingType]Requirement{
 	Brickyard:           {Needs: []LevelNeed{{ClayPit, 10}, {MainBuilding, 5}}},
 	IronFoundry:         {Needs: []LevelNeed{{IronMine, 10}, {MainBuilding, 5}}},
 	GrainMill:           {Needs: []LevelNeed{{Cropland, 5}}},
-	Bakery:              {Needs: []LevelNeed{{MainBuilding, 5}, {Cropland, 10}, {GrainMill, 5}}},
-	Blacksmith:          {Needs: []LevelNeed{{Academy, 3}, {MainBuilding, 3}}},
+	Bakery:              {Needs: []LevelNeed{{Cropland, 10}, {MainBuilding, 5}, {GrainMill, 5}}},
+	Blacksmith:          {Needs: []LevelNeed{{MainBuilding, 3}, {Academy, 3}}},
 	Armoury:             {Needs: []LevelNeed{{MainBuilding, 3}, {Academy, 1}}},
 	TournamentSquare:    {Needs: []LevelNeed{{RallyPoint, 15}}},
 	Marketplace:         {Needs: []LevelNeed{{MainBuilding, 3}, {Warehouse, 1}, {Granary, 1}}},
-	Barracks:            {Needs: []LevelNeed{{MainBuilding, 3}, {RallyPoint, 1}}},
+	Barracks:            {Needs: []LevelNeed{{RallyPoint, 1}, {MainBuilding, 3}}},
 	Stable:              {Needs: []LevelNeed{{Blacksmith, 3}, {Academy, 5}}},
 	Workshop:            {Needs: []LevelNeed{{Academy, 10}, {MainBuilding, 5}}},
-	Academy:             {Needs: []LevelNeed{{MainBuilding, 3}, {Barracks, 3}}},
-	TownHall:            {Needs: []LevelNeed{{Academy, 10}, {MainBuilding, 10}}},
+	Academy:             {Needs: []LevelNeed{{Barracks, 3}, {MainBuilding, 3}}},
+	TownHall:            {Needs: []LevelNeed{{MainBuilding, 10}, {Academy, 10}}},
 	Residence:           {Needs: []LevelNeed{{MainBuilding, 5}}, Excludes: Palace},
 	Palace:              {Needs: []LevelNeed{{Embassy, 1}, {MainBuilding, 5}}, Excludes: Residence},
-	Treasury:            {Needs: []LevelNeed{{MainBuilding, 10}}},
+	Treasury:            {Needs: []LevelNeed{{MainBuilding, 10}}, Excludes: WonderOfTheWorld},
 	TradeOffice:         {Needs: []LevelNeed{{Marketplace, 20}, {Stable, 10}}},
 	GreatBarracks:       {Needs: []LevelNeed{{Barracks, 20}}, NonCapitalOnly: true},
 	GreatStable:         {Needs: []LevelNeed{{Stable, 20}}, NonCapitalOnly: true},
 	GreatWorkshop:       {Needs: []LevelNeed{{Workshop, 20}}, NonCapitalOnly: true},
-	StonemasonsLodge:    {Needs: []LevelNeed{{Palace, 3}, {MainBuilding, 5}}, CapitalOnly: true, Excludes: Residence},
-	Brewery:             {Needs: []LevelNeed{{RallyPoint, 10}, {Granary, 20}}, Tribe: Teutons, CapitalOnly: true},
+	StonemasonsLodge:    {Needs: []LevelNeed{{MainBuilding, 5}, {Palace, 3}}, CapitalOnly: true, Excludes: Residence},
+	Brewery:             {Needs: []LevelNeed{{Granary, 20}, {RallyPoint, 10}}, Tribe: Teutons, CapitalOnly: true},
 	Trapper:             {Needs: []LevelNeed{{RallyPoint, 1}}, Tribe: Gual, RepeatAt: 20},
 	HerosMansion:        {Needs: []LevelNeed{{MainBuilding, 3}, {RallyPoint, 1}}},
-	HorseDrinkingTrough: {Needs: []LevelNeed{{RallyPoint, 10}, {Stable, 20}}, Tribe: Roman},
+	HorseDrinkingTrough: {Needs: []LevelNeed{{Stable, 20}, {RallyPoint, 10}}, Tribe: Roman},
 	GreatWarehouse:      {Needs: []LevelNeed{{MainBuilding, 10}}, RepeatAt: 20, Unavailable: true},
 	GreatGranary:        {Needs: []LevelNeed{{MainBuilding, 10}}, RepeatAt: 20, Unavailable: true},
 	WonderOfTheWorld:    {Unavailable: true},
@@ -86,15 +87,60 @@ func IsTownBuilding(buildingType BuildingType) bool {
 	return ok
 }
 
-// TownBuildings lists every town building type, in the order of the enum.
+// townBuildingOrder is the order Templates/Build/avaliable.tpl listed the
+// buildings on an empty site in: the basics first, then roughly as the
+// requirements unlock them.
+var townBuildingOrder = []BuildingType{
+	MainBuilding, Cranny, Granary, CityWall, EarthWall, Palisade, Warehouse,
+	GreatWarehouse, GreatGranary, Trapper, RallyPoint, Embassy, HerosMansion,
+	Barracks, Armoury, GrainMill, Marketplace, Residence, Academy, Palace,
+	Blacksmith, StonemasonsLodge, Stable, Treasury, Brickyard, Sawmill,
+	IronFoundry, Workshop, TournamentSquare, Bakery, TownHall, TradeOffice,
+	HorseDrinkingTrough, Brewery, GreatBarracks, GreatStable, GreatWorkshop,
+}
+
+// TownBuildings lists every town building type, in the order the build
+// page of an empty site lists them (townBuildingOrder), any the original
+// did not list after those.
 func TownBuildings() []BuildingType {
 	var out []BuildingType
-	for t := Sawmill; t <= Palisade; t++ {
+	listed := map[BuildingType]bool{}
+	for _, t := range townBuildingOrder {
 		if IsTownBuilding(t) {
+			out = append(out, t)
+			listed[t] = true
+		}
+	}
+	for t := Sawmill; t <= Palisade; t++ {
+		if IsTownBuilding(t) && !listed[t] {
 			out = append(out, t)
 		}
 	}
 	return out
+}
+
+// RequirementOf is what a village must have before buildingType can be
+// constructed; the zero Requirement for a type without any.
+func RequirementOf(buildingType BuildingType) Requirement {
+	return requirements[buildingType]
+}
+
+// Blocked reports whether a new buildingType can never be started in the
+// village as it stands, whatever it builds or upgrades next: it is not
+// offered to tribe or here, it is already built (and cannot be built
+// twice yet), it is barred by the capital rule, or by the building it
+// excludes.
+func Blocked(buildingType BuildingType, v VillageBuildings, tribe Tribe, capital bool) bool {
+	req, known := requirements[buildingType]
+	switch {
+	case !known || req.Unavailable || (req.Tribe != "" && req.Tribe != tribe):
+		return true
+	case req.CapitalOnly && !capital, req.NonCapitalOnly && capital:
+		return true
+	case v.HasType(buildingType) && !(req.RepeatAt > 0 && v.TypeLevel(buildingType) >= req.RepeatAt):
+		return true
+	}
+	return req.Excludes != 0 && v.HasType(req.Excludes)
 }
 
 // VillageBuildings is what the requirement check reads from a village.

@@ -44,7 +44,7 @@ func Shop(worldPath string) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<table class=\"rate_details lang_ltr lang_de\" cellpadding=\"1\" cellspacing=\"1\"><thead><tr><th colspan=\"2\">Gold Shop</th></tr></thead> <tbody><tr><td class=\"pic\"><img src=\"/assets/img/x.gif\" style=\"width: 99px; height:99px;\" alt=\"Gold Shop\"><div>Gold Shop</div></td><td class=\"desc\">Basically, we reserve the ordered amount of gold immediately after the payment. On this server a package is credited at once when you click buy: there is no payment.<br><br><b>Username<br>Payment Method<br>Ordered Package<br>Date and time</b><br><br>We strive to ensure speedy processing!<br></td></tr></tbody></table><div id=\"products\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<table class=\"rate_details lang_ltr lang_de\" cellpadding=\"1\" cellspacing=\"1\"><thead><tr><th colspan=\"2\">Gold Shop</th></tr></thead> <tbody><tr><td class=\"pic\"><img src=\"/assets/img/x.gif\" style=\"width: 99px; height:99px;\" alt=\"Package A\"><div>Gold Shop</div></td><td class=\"desc\">Basically, we reserve the ordered amount of gold immediately after the payment. On this server a package is credited at once when you click buy: there is no payment.<br><br><b>Username<br>Payment Method<br>Ordered Package<br>Date and time</b><br><br>We strive to ensure speedy processing!<br></td></tr></tbody></table><div id=\"products\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

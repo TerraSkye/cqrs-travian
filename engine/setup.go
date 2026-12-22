@@ -41,6 +41,7 @@ import (
 	"cqrs-travian/engine/slices/create_village"
 	"cqrs-travian/engine/slices/create_world"
 	"cqrs-travian/engine/slices/culture_points"
+	"cqrs-travian/engine/slices/delete_report"
 	"cqrs-travian/engine/slices/demolish_building"
 	"cqrs-travian/engine/slices/demolitions_in_progress"
 	"cqrs-travian/engine/slices/destroy_building"
@@ -64,6 +65,7 @@ import (
 	preffered_quadrant "cqrs-travian/engine/slices/preferred_quadrant"
 	"cqrs-travian/engine/slices/queue_building"
 	"cqrs-travian/engine/slices/queue_troops"
+	"cqrs-travian/engine/slices/read_report"
 	"cqrs-travian/engine/slices/research_in_progress"
 	"cqrs-travian/engine/slices/resolve_oasis_raid"
 	"cqrs-travian/engine/slices/respond_to_invitation"
@@ -109,6 +111,7 @@ import (
 	"cqrs-travian/screens/plus"
 	"cqrs-travian/screens/reports"
 	"cqrs-travian/screens/signup"
+	"cqrs-travian/screens/spieler"
 	"cqrs-travian/screens/statistiken"
 	"cqrs-travian/screens/switch_village"
 	"cqrs-travian/screens/tutorial"
@@ -288,6 +291,8 @@ func (s *Setup) RegisterCommandHandlers(commandBus *cqrs.CommandBus, eventStore 
 	cqrs.Register(commandBus, complete_troop_upgrade.NewCommandHandler(eventStore))
 	cqrs.Register(commandBus, send_message.NewCommandHandler(eventStore))
 	cqrs.Register(commandBus, send_message.NewReadCommandHandler(eventStore))
+	cqrs.Register(commandBus, read_report.NewCommandHandler(eventStore))
+	cqrs.Register(commandBus, delete_report.NewCommandHandler(eventStore))
 	cqrs.Register(commandBus, send_message.NewDeleteCommandHandler(eventStore))
 	cqrs.Register(commandBus, send_message.NewSendIGMCommandHandler(eventStore))
 	cqrs.Register(commandBus, buy_gold.NewCommandHandler(eventStore))
@@ -344,15 +349,16 @@ func (s *Setup) RegisterScreens(queryBus *cqrs.QueryBus, commandBus *cqrs.Comman
 	login.MakeHttpHandler(router, serverOpts, commandBus)
 	discord_auth.MakeHttpHandler(router, discordCfg, queryBus, commandBus)
 
-	auth.Use(layout.UnreadMiddleware(queryBus))
+	auth.Use(layout.ChromeMiddleware(queryBus))
 	dorf1.MakeHttpHandler(auth, serverOpts, queryBus)
 	dorf2.MakeHttpHandler(auth, serverOpts, queryBus)
 	build.MakeHttpHandler(auth, serverOpts, queryBus, commandBus)
 	switch_village.MakeHttpHandler(auth, serverOpts, queryBus, commandBus)
-	reports.MakeHttpHandler(auth, serverOpts, queryBus)
+	reports.MakeHttpHandler(auth, serverOpts, queryBus, commandBus)
 	messages_screen.MakeHttpHandler(auth, serverOpts, queryBus, commandBus)
 	plus.MakeHttpHandler(auth, serverOpts, queryBus, commandBus)
 	statistiken.MakeHttpHandler(auth, serverOpts, queryBus)
+	spieler.MakeHttpHandler(auth, serverOpts, queryBus)
 	allianz.MakeHttpHandler(auth, serverOpts, queryBus, commandBus)
 	karte_detail.MakeHttpHandler(auth, serverOpts, queryBus)
 	a2b.MakeHttpHandler(auth, serverOpts, queryBus, commandBus)
@@ -427,6 +433,8 @@ func (s *Setup) RegisterDebug(queryBus *cqrs.QueryBus, router *mux.Router, serve
 		debug_console2.RegisterCommand(registry, "complete_research.Command", complete_research.NewCommandHandler(eventStore))
 		debug_console2.RegisterCommand(registry, "send_message.Command", send_message.NewCommandHandler(eventStore))
 		debug_console2.RegisterCommand(registry, "send_message.ReadCommand", send_message.NewReadCommandHandler(eventStore))
+		debug_console2.RegisterCommand(registry, "read_report.Command", read_report.NewCommandHandler(eventStore))
+		debug_console2.RegisterCommand(registry, "delete_report.Command", delete_report.NewCommandHandler(eventStore))
 		debug_console2.RegisterCommand(registry, "send_message.DeleteCommand", send_message.NewDeleteCommandHandler(eventStore))
 		debug_console2.RegisterCommand(registry, "send_message.SendIGMCommand", send_message.NewSendIGMCommandHandler(eventStore))
 		debug_console2.RegisterCommand(registry, "buy_gold.Command", buy_gold.NewCommandHandler(eventStore))

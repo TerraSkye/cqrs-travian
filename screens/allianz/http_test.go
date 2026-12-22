@@ -18,10 +18,12 @@ import (
 	"cqrs-travian/engine/slices/village_overview"
 	"cqrs-travian/engine/support"
 	"cqrs-travian/infra"
+	"cqrs-travian/screens/layout"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -105,6 +107,7 @@ func newHarness(t *testing.T) *harness {
 	router := mux.NewRouter()
 	worldRouter := router.PathPrefix("/{worldId}").Subrouter()
 	worldRouter.Use(infra.Session)
+	worldRouter.Use(layout.ChromeMiddleware(queryBus))
 	MakeHttpHandler(worldRouter, nil, queryBus, commandBus)
 
 	return &harness{t: t, es: es, router: router, world: uuid.New(), sessions: make(map[string]uuid.UUID)}
@@ -212,6 +215,8 @@ func TestAllianz(t *testing.T) {
 		t.Fatalf("found: %d %s", w.Code, w.Body.String())
 	}
 	overview := h.page("Alice", "")
+	// Alice's own requests make her "Now online" (infra/activity).
+	expect(t, overview, `<img class="online1" src="/assets/img/x.gif" title="Now online" alt="Now online">`)
 	expect(t, overview, "<h1>LEG - Legion</h1>", `id="textmenu"`, `id="profile"`, `id="member"`, "Alliance founder", ">Alice<", "<th>Rank</th><td>1.</td>")
 	// A second alliance with the same tag is refused; Dave founds his own.
 	expect(t, h.post("Dave", "/allianz/found", url.Values{"ally1": {"LEG"}, "ally2": {"Other"}}).Body.String(), "tag taken")
@@ -254,7 +259,7 @@ func TestAllianz(t *testing.T) {
 	expect(t, w.Body.String(), `id="rights"`, `name="e2"`, "Name:</th><td>Bob")
 	w = h.post("Alice", "/allianz", url.Values{"s": {"5"}, "o": {"1"}, "a": {"1"}, "a_user": {bob.String()}, "a_titel": {"Bouncer"}, "e2": {"1"}, "e4": {"1"}})
 	expect(t, w.Body.String(), "Permissions updated", `value="Bouncer"`, `name="e2" value="1" checked`)
-	expect(t, h.page("Alice", ""), "<th>Bouncer</th><td>Bob</td>")
+	expect(t, h.page("Alice", ""), `<th>Bouncer</th><td><a href="/`+h.world.String()+`/spieler?uid=`+bob.String()+`">Bob</a></td>`)
 	expect(t, h.page("Bob", "?s=5"), `value="2"`, `value="4"`)
 
 	// Description and name.
@@ -283,7 +288,9 @@ func TestAllianz(t *testing.T) {
 	w = h.post("Dave", "/allianz", url.Values{"s": {"5"}, "o": {"103"}, "id": {offer}})
 	expect(t, w.Body.String(), `id="existing"`, `value="104"`)
 	expect(t, h.post("Alice", "/allianz", url.Values{"s": {"5"}, "o": {"6"}}).Body.String(), `id="existing"`, ">HRD<")
-	expect(t, h.page("Alice", "?s=4"), `id="events"`, "Horde accepted the non-aggression pact of The Legion.", "Alice has invited Bob into the alliance.", "The alliance has been founded by Alice.")
+	// The news links the players and alliances it names.
+	expect(t, stripTags(h.page("Alice", "?s=4")), "Horde accepted the non-aggression pact of The Legion.", "Alice has invited Bob into the alliance.", "The alliance has been founded by Alice.")
+	expect(t, h.page("Alice", "?s=4"), `id="events"`, `/spieler?uid=`+bob.String()+`">Bob</a> into the alliance.`, `/allianz?aid=`+h.allianceID(t, "HRD")+`">Horde</a> accepted`)
 
 	// Another alliance's overview has no menu; the attacks tab is empty.
 	foreign := h.page("Alice", "?aid="+h.allianceID(t, "HRD"))
@@ -313,4 +320,9 @@ func (h *harness) allianceID(t *testing.T, tag string) string {
 		t.Fatal(err)
 	}
 	return rm.Data.AllianceID.String()
+}
+
+// stripTags is the page's text: the markup between its words removed.
+func stripTags(page string) string {
+	return regexp.MustCompile(`<[^>]*>`).ReplaceAllString(page, "")
 }

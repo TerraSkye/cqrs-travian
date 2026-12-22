@@ -29,6 +29,7 @@ var (
 	ErrSlotOccupied          = errors.New("another building stands in this slot")
 	ErrWrongSlot             = errors.New("this building cannot stand in this slot")
 	ErrRequirementsNotMet    = errors.New("the village does not meet the building's requirements")
+	ErrNotEnoughFood         = errors.New("not enough food: expand the cropland")
 )
 
 var _ cqrs.Command = (*Command)(nil)
@@ -133,6 +134,21 @@ func (s *state) lower(slot, level int) {
 	if level == 0 && slot > resourceFieldMaxSlot {
 		delete(s.slotTypes, slot)
 	}
+}
+
+// queuedPop is how many people the jobs in the queue bring when done: the
+// level after the slot's current one, as Building::canBuild counted it.
+func (s state) queuedPop() int {
+	pop := 0
+	for _, slot := range s.queued {
+		pop += levelPop(s.slotTypes[slot], s.buildingLevels[slot]+1)
+	}
+	return pop
+}
+
+// levelPop is how many people level of buildingType adds.
+func levelPop(buildingType support.BuildingType, level int) int {
+	return support.Population(buildingType, level) - support.Population(buildingType, level-1)
 }
 
 // queuedPerTrack counts the jobs in the queue for the resource fields and
@@ -251,6 +267,12 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 	// The stock as of now, the production since the last event settled
 	// with the player's Plus bonus (wood=0, clay=1, iron=2, crop=3).
 	s.village.Bonus = cmd.ProductionBonus
+
+	// The crop must feed the people the queued jobs and this level bring,
+	// unless it is cropland that is built.
+	if cmd.BuildingType != support.Cropland && !s.village.FeedsMore(s.queuedPop()+levelPop(cmd.BuildingType, currentLevel+1)) {
+		return nil, ErrNotEnoughFood
+	}
 	if !s.village.CanAfford(cost, cmd.CurrentTick) {
 		return nil, ErrInsufficientResources
 	}

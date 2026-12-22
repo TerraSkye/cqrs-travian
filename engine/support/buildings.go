@@ -1039,6 +1039,19 @@ func ResourceFieldLayout(layoutID int) [18]BuildingType {
 	return resourceFieldLayouts[3]
 }
 
+// ResourceFieldLayoutID is the layout (1-12) whose field types the 18
+// resource fields have, 3 (the default ResourceFieldLayout falls back to)
+// when none matches. Fields never change type, so a village's types name
+// its layout for good.
+func ResourceFieldLayoutID(types [18]BuildingType) int {
+	for id, layout := range resourceFieldLayouts {
+		if layout == types {
+			return id
+		}
+	}
+	return 3
+}
+
 // mainBuildingSpeed is the build time factor per Main Building level 1-20,
 // in percent, ported from buidata.php bid15 'attri'. Without a Main
 // Building, building takes five times as long (Database::getBuildingTime).

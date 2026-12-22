@@ -62,8 +62,10 @@ sender sent in the last minute (messages.ReadModel.SentLastMinute).
     (WelcomeMessageID). The players_due_welcome todo list and the
     welcome_message processor send it on PlayerJoinedWorld.
 
-Left out on purpose: BBCode and the [message]/[player]/[coor]/[report]
-tag numbering, the word censor, Plus archive and notes, the address book
+Bodies are stored as written; the messages ui renders their BBCode
+(GameEngine/BBCode.php: [b] [i] [u], units, resources, smilies) when
+shown. Left out on purpose: the [player]/[alliance]/[coor]/[report] tag
+numbering and links (their text shows unlinked), the word censor, Plus archive and notes, the address book
 and friends list, "send as Support/Multihunter", and the alliance
 circular ("[ally]" recipient, sendAMessage) which waits for alliances.
 

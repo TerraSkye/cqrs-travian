@@ -15,6 +15,9 @@ type pageData struct {
 	Village  *village_overview.Village
 	Villages []player_villages.Village
 	Gold     int // the player's gold, for "finish now"
+	// ShowLevels shows the building levels over the map: the player
+	// switched them on (unx.js's vil_levels_toggle keeps that in cookie t3l).
+	ShowLevels bool
 }
 
 templ page(d pageData) {
@@ -47,23 +50,14 @@ templ page(d pageData) {
 				<div id="dynamic_header"></div>
 				@layout.TopNav(worldPath)
 				<div id="mid">
-					@layout.SideNavi(d.Username)
+					@layout.SideNavi(worldPath)
 					<div id="content" class="village2">
 						if d.Village != nil {
-							<h1>{ d.Village.Name }</h1>
-							<div id="cap" align="left">
-								if d.Village.IsCapital {
-									<font color="gray">(Capital)</font>
-								}
-							</div>
-							@villageui.VillageCentre(worldPath, d.Village)
-							<div id="map_details">
-								<br/><br/>
-								@villageui.BuildQueue(worldPath, d.Village, timers)
-							if len(d.Village.Queue) > 0 {
+							@villageui.Heading(d.Village)
+							@villageui.VillageCentre(worldPath, d.Village, d.ShowLevels)
+							@villageui.BuildQueue(worldPath, d.Village, timers) {
 								@finishui.FinishNow(worldPath, d.Gold, "dorf2")
 							}
-							</div>
 						} else {
 							<h1>Village centre</h1>
 							<p><em>No active village.</em></p>
@@ -78,7 +72,9 @@ templ page(d pageData) {
 				</div>
 				@layout.Footer()
 				if d.Village != nil {
-					@villageui.ResourceBar(d.Village)
+					@villageui.ResourceBar(d.Village) {
+						@layout.Gold()
+					}
 				}
 				@layout.ServerTime()
 			</div>

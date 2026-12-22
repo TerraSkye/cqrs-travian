@@ -1,0 +1,119 @@
+--- php
++++ go
+ div.wrapper
+-  img#msfilter
+   div#dynamic_header
+   div#header
+     div#mtop
+  …
+       p
+         a → /
+           "Homepage"
+-        a → #
+-          "Manual"
+         a → spieler?uid
+           "Profile"
+-        a → logout
+-          "Logout"
+       p
+         a → allianz?s
+           "Forum"
+       p
+         a → plus?id
++          "Travian"
+-          "TravianZ"
+           b
+             span.plus_g
+               "P"
+  …
+               "u"
+             span.plus_o
+               "s"
+-        a → spieler?uid
+-          "Support"
+     div#content.village1
+       h1
+         "Golden's village"
+  …
+         area → dorf2 title="Village centre"
+       div#village_map.f3
+         img.level0_active.reslevel.rf1 alt="Woodcutter Level # (upgrade in progress)"
++        img.level0.reslevel.rf2 alt="Cropland Level #"
++        img.level0.reslevel.rf3 alt="Woodcutter Level #"
++        img.level0.reslevel.rf4 alt="Iron Mine Level #"
++        img.level0.reslevel.rf5 alt="Clay Pit Level #"
++        img.level0.reslevel.rf6 alt="Clay Pit Level #"
++        img.level0.reslevel.rf7 alt="Iron Mine Level #"
++        img.level0.reslevel.rf8 alt="Cropland Level #"
++        img.level0.reslevel.rf9 alt="Cropland Level #"
++        img.level0.reslevel.rf10 alt="Iron Mine Level #"
++        img.level0.reslevel.rf11 alt="Iron Mine Level #"
++        img.level0.reslevel.rf12 alt="Cropland Level #"
++        img.level0.reslevel.rf13 alt="Cropland Level #"
++        img.level0.reslevel.rf14 alt="Woodcutter Level #"
++        img.level0.reslevel.rf15 alt="Cropland Level #"
++        img.level0.reslevel.rf16 alt="Clay Pit Level #"
++        img.level0.reslevel.rf17 alt="Woodcutter Level #"
++        img.level0.reslevel.rf18 alt="Clay Pit Level #"
+-        img.level0.reslevel.rf2 alt="Clay Pit Level #"
+-        img.level0.reslevel.rf3 alt="Iron Mine Level #"
+-        img.level0.reslevel.rf4 alt="Cropland Level #"
+-        img.level0.reslevel.rf5 alt="#"
+-        img.level0.reslevel.rf6 alt="#"
+-        img.level0.reslevel.rf7 alt="#"
+-        img.level0.reslevel.rf8 alt="#"
+-        img.level0.reslevel.rf9 alt="#"
+-        img.level0.reslevel.rf10 alt="#"
+-        img.level0.reslevel.rf11 alt="#"
+-        img.level0.reslevel.rf12 alt="#"
+-        img.level0.reslevel.rf13 alt="#"
+-        img.level0.reslevel.rf14 alt="#"
+-        img.level0.reslevel.rf15 alt="#"
+-        img.level0.reslevel.rf16 alt="#"
+-        img.level0.reslevel.rf17 alt="#"
+-        img.level0.reslevel.rf18 alt="#"
+         img#resfeld
+       div#map_details
+         table#production
+  …
+         tbody
+           tr
+             td.ico
++              form.build_form
++                input
++                a → #
++                  img.del alt="cancel" title="cancel"
+-              a → /?a&c&d
+-                img.del alt="cancel" title="cancel"
+             td
+               "Woodcutter (Level #)"
+             td
+  …
+             td
+               "done at #:#"
+     div#side_info
+-      div#anm
+-      div#qge
+-        img alt="To the task" title="To the task"
+     div.clear
+   div.footer-stopper
+   div.clear
+  …
+       div.footer-menu
+         center
+           div.copyright
++            "© # - # Travian All rights reserved"
+-            "© # - # Golden All rights reserved"
+-          div.copyright
+-            "Server running on:"
+-            a → version
+-              b
+-                font
+-                  "v.#.#.#"
+     div#cfoot
+   div#res
+     div#resWrap
+  …
+         span#tp1.b
+           "#:#:#"
+   div#ce

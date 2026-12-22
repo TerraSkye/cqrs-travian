@@ -5,6 +5,7 @@ package karte_detail
 import (
 	"cqrs-travian/engine/slices/active_session"
 	"cqrs-travian/engine/slices/alliances"
+	"cqrs-travian/engine/slices/battle_reports"
 	"cqrs-travian/engine/slices/culture_points"
 	"cqrs-travian/engine/slices/oases"
 	"cqrs-travian/engine/slices/player_alliance"
@@ -35,6 +36,7 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, bus *cqrs.Qu
 	getMembership := cqrs.NewQueryGateway[player_alliance.Query, *player_alliance.ReadModel](bus)
 	getAlliance := cqrs.NewQueryGateway[alliances.Query, *alliances.ReadModel](bus)
 	getOasis := cqrs.NewQueryGateway[oases.Query, *oases.ReadModel](bus)
+	getReports := cqrs.NewQueryGateway[battle_reports.Query, *battle_reports.ReadModel](bus)
 
 	r.Methods("GET").Path("/karte").Queries("d", "{\\d+}", "c", "{[a-z]\\d}").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		worldID, err := uuid.Parse(mux.Vars(r)["worldId"])
@@ -78,6 +80,11 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, bus *cqrs.Qu
 								d.Alliance = a.Data
 							}
 						}
+					}
+				}
+				if tile.Occupied && d.Village != nil {
+					if list, err := getReports(r.Context(), battle_reports.Query{PlayerID: d.Village.PlayerID}); err == nil {
+						d.Reports = reportsOn(list.Data, tile.VillageID, d.Target != nil && d.Target.PlayerID == d.Village.PlayerID)
 					}
 				}
 				if tile.IsOasis {

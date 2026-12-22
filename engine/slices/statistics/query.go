@@ -168,6 +168,9 @@ func (q PlayerQuery) ID() []byte { return []byte(q.WorldID.String() + "|" + q.Pl
 type PlayerReadModel struct {
 	Found bool
 	Data  Player
+	// Villages are the player's villages, most inhabitants first
+	// (getProfileVillages: ORDER BY pop DESC).
+	Villages []Village
 }
 
 func HandlePlayerQuery(ctx context.Context, query PlayerQuery) (*PlayerReadModel, error) {
@@ -185,7 +188,13 @@ func HandlePlayerQuery(ctx context.Context, query PlayerQuery) (*PlayerReadModel
 	if !ok || !p.joined {
 		return &PlayerReadModel{}, nil
 	}
-	return &PlayerReadModel{Found: true, Data: p.Player}, nil
+	rm := &PlayerReadModel{Found: true, Data: p.Player}
+	for _, id := range w.villagesByPopulation {
+		if v := w.villages[id]; v.PlayerID == query.PlayerID {
+			rm.Villages = append(rm.Villages, v.Village)
+		}
+	}
+	return rm, nil
 }
 
 // Top10Query asks for the top-10 boxes (Templates/Ranking/player_top10.tpl).

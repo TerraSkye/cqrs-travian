@@ -7,9 +7,11 @@ package ui
 import (
 	"cqrs-travian/engine/slices/messages"
 	"cqrs-travian/engine/slices/send_message"
+	"cqrs-travian/engine/support"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // PageSize is how many messages a list shows (inbox.tpl: $s to $s+10).
@@ -22,6 +24,7 @@ type Listing struct {
 	Messages []messages.Message
 	Offset   int
 	Asc      bool
+	Tick     int64 // the current tick, to date the messages by
 }
 
 // page is the slice of the box on this page, in the chosen order.
@@ -123,6 +126,16 @@ func lines(body string) []string {
 	return strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
 }
 
-func tick(t int64) string { return "tick " + strconv.FormatInt(t, 10) }
+// sentAt is when a message sent at tick was sent, as the original's
+// procMtime: "today 05:50:58"; current is the tick now.
+func sentAt(tick, current int64) (day, clock string) {
+	now := time.Now()
+	return support.MessageTime(support.TickTime(tick, current, now), now)
+}
+
+func sentAtText(tick, current int64) string {
+	day, clock := sentAt(tick, current)
+	return day + " " + clock
+}
 
 func name(i int) string { return "n" + strconv.Itoa(i+1) }

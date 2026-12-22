@@ -33,7 +33,15 @@ type pageData struct {
 }
 
 func (d pageData) listing(list []messages.Message) ui.Listing {
-	return ui.Listing{Messages: list, Offset: d.Offset, Asc: d.Asc}
+	return ui.Listing{Messages: list, Offset: d.Offset, Asc: d.Asc, Tick: d.tick()}
+}
+
+// tick is the current tick, to date the messages by.
+func (d pageData) tick() int64 {
+	if d.Village != nil {
+		return d.Village.CurrentTick
+	}
+	return 0
 }
 
 func (d pageData) menuTab() string {
@@ -77,7 +85,7 @@ func page(d pageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = layout.SideNavi(d.Username).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = layout.SideNavi(worldPath).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -91,7 +99,7 @@ func page(d pageData) templ.Component {
 		}
 		switch {
 		case d.Message != nil:
-			templ_7745c5c3_Err = ui.Read(worldPath, *d.Message, d.Message.RecipientID == d.PlayerID && d.Tab != "2a").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = ui.Read(worldPath, *d.Message, d.Message.RecipientID == d.PlayerID && d.Tab != "2a", d.tick()).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -116,7 +124,15 @@ func page(d pageData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div><div class=\"clear\"></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = layout.SideInfo(worldPath).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"clear\"></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -125,7 +141,25 @@ func page(d pageData) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if d.Village != nil {
-			templ_7745c5c3_Err = villageui.ResourceBar(d.Village).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+				templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+				templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+				if !templ_7745c5c3_IsBuffer {
+					defer func() {
+						templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+						if templ_7745c5c3_Err == nil {
+							templ_7745c5c3_Err = templ_7745c5c3_BufErr
+						}
+					}()
+				}
+				ctx = templ.InitializeContext(ctx)
+				templ_7745c5c3_Err = layout.Gold().Render(ctx, templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				return nil
+			})
+			templ_7745c5c3_Err = villageui.ResourceBar(d.Village).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -134,7 +168,7 @@ func page(d pageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</div></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</div></body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

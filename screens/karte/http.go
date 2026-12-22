@@ -5,6 +5,7 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
+	"errors"
 	"html/template"
 	"net/http"
 	"strconv"
@@ -14,9 +15,6 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/terraskye/eventsourcing"
 )
-
-//go:embed small.html
-var smallTemplateFS embed.FS
 
 //go:embed large.html
 var largeTemplateFS embed.FS
@@ -34,7 +32,6 @@ var templateFuncs = template.FuncMap{
 	},
 }
 
-var small = template.Must(template.New("small.html").Funcs(templateFuncs).ParseFS(smallTemplateFS, "small.html"))
 var large = template.Must(template.New("large.html").Funcs(templateFuncs).ParseFS(largeTemplateFS, "large.html"))
 
 func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, bus *eventsourcing.QueryBus) http.Handler {
@@ -65,6 +62,16 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, bus *eventso
 			makeGerKarteByTileId(bus),
 			decoder(13),
 			encodeLargeMapResponse,
+			options...,
+		),
+	)
+
+	// the coordinate box (xp|yp) centres the map on that tile
+	r.Methods("POST").Path("/karte").Handler(
+		kithttp.NewServer(
+			makeCentreOnCoordinate(bus),
+			decodeCoordinateForm,
+			encodeRedirect,
 			options...,
 		),
 	)
@@ -160,17 +167,34 @@ func encodeLargeMapResponse(ctx context.Context, w http.ResponseWriter, response
 
 }
 
+// encodeSmallMapResponse renders the small map as a templ page inside the
+// shared page chrome.
 func encodeSmallMapResponse(ctx context.Context, w http.ResponseWriter, response interface{}) error {
-
-	var buf bytes.Buffer
-	if err := small.Execute(&buf, response); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return nil
-	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, err := buf.WriteTo(w)
-	return err
+	return page(response.(karteResponse)).Render(ctx, w)
+}
 
+// decodeCoordinateForm reads the map's coordinate box (mapview.tpl's
+// xp/yp).
+func decodeCoordinateForm(_ context.Context, r *http.Request) (interface{}, error) {
+	worldID, err := uuid.Parse(mux.Vars(r)["worldId"])
+	if err != nil {
+		return nil, err
+	}
+	x, errX := strconv.Atoi(r.FormValue("xp"))
+	y, errY := strconv.Atoi(r.FormValue("yp"))
+	if errX != nil || errY != nil {
+		return nil, errors.New("no coordinates")
+	}
+	return coordinateRequest{worldID: worldID, x: x, y: y}, nil
+}
+
+// encodeRedirect sends the player to the map centred on the tile the
+// endpoint found.
+func encodeRedirect(ctx context.Context, w http.ResponseWriter, response interface{}) error {
+	w.Header().Set("Location", response.(string))
+	w.WriteHeader(http.StatusFound)
+	return nil
 }
 
 // encodeJsonMap serves the ajax.php?f=k7 map-scroll response as the same

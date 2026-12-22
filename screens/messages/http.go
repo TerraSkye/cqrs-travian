@@ -14,6 +14,7 @@ import (
 	"cqrs-travian/engine/slices/village_overview"
 	"cqrs-travian/engine/support"
 	"cqrs-travian/infra"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -141,6 +142,12 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 					d.Write = ui.Reply(one.Message)
 				}
 			}
+			// Writing to a player from the profile: the recipient filled in.
+			if to, err := uuid.Parse(q.Get("id")); err == nil && d.Write.Recipient == "" {
+				if p, err := getPlayer(r.Context(), messages.PlayerQuery{PlayerID: to}); err == nil && p.Found {
+					d.Write.Recipient = p.Username
+				}
+			}
 			d.Write.Circular = circular(r.Context(), d.PlayerID) != nil
 		case messageID != uuid.Nil && (d.Tab == "" || d.Tab == "2a"):
 			if err := open(r.Context(), &d, messageID); err != nil {
@@ -154,6 +161,18 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			}
 		}
 		render(w, r, d)
+	})
+
+	// The write form's preview (new.js BBEditor.fetchPreview posts the
+	// text to ajax.php?f=bb, relative to the page): the body as the read
+	// page would show it, as JSON. The legacy's ajax.php had no such case,
+	// so its preview never worked.
+	r.Methods("POST").Path("/ajax.php").Queries("f", "bb").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(struct {
+			Error bool   `json:"error"`
+			Text  string `json:"text"`
+		}{Text: ui.BBCode(r.PostFormValue("text"))})
 	})
 
 	r.Methods("POST").Path("/nachrichten").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

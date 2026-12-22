@@ -4,6 +4,7 @@ import (
 	"context"
 	"cqrs-travian/engine/events"
 	"cqrs-travian/engine/support"
+	"cqrs-travian/world"
 	"testing"
 
 	"github.com/google/uuid"
@@ -39,7 +40,7 @@ func TestBothPlayersGetTheReport(t *testing.T) {
 		t.Fatalf("mine %+v theirs %+v", mine.Data, theirs.Data)
 	}
 	r := mine.Data[0]
-	if r.Title() != "Rome raids Gaulia" || r.Attacker.Losses[support.Legionnaire] != 3 || r.Defender.Losses[support.Phalanx] != 5 || r.Loot[0] != 100 {
+	if r.Title() != "Rome attacks Gaulia" || r.Attacker.Losses[support.Legionnaire] != 3 || r.Defender.Losses[support.Phalanx] != 5 || r.Loot[0] != 100 {
 		t.Errorf("report = %+v", r)
 	}
 }
@@ -133,7 +134,7 @@ func TestARaidOnAnOasisReportsToTheAttackerOnly(t *testing.T) {
 		t.Fatalf("reports = %v, %v", rm, err)
 	}
 	r := rm.Data[0]
-	if r.Title() != "Raiders raids "+support.OasisName || r.Defender.Losses[support.Rat] != 5 || r.Loot[0] != 100 || !r.AttackerSide {
+	if r.Title() != "Raiders attacks "+OasisName || r.Defender.Losses[support.Rat] != 5 || r.Loot[0] != 100 || !r.AttackerSide {
 		t.Errorf("report = %+v", r)
 	}
 	total := 0
@@ -144,5 +145,44 @@ func TestARaidOnAnOasisReportsToTheAttackerOnly(t *testing.T) {
 	mu.RUnlock()
 	if total != 1 {
 		t.Errorf("%d reports filed, want the attacker's only", total)
+	}
+}
+
+// A report names both players and links both villages; the defender's
+// table holds its own tribe's troops, every other tribe's stationed
+// troops a reinforcement table of their own; the bounty's limit is what
+// the attacker's survivors carry, the wall line starts at its level.
+func TestReportSidesAsTheTablesShowThem(t *testing.T) {
+	_, apply := setup(t)
+	w, a, b, pa, pb := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	grid := world.NewWorld(21)
+	ca, _ := grid.GetCoordinate(-1, 3)
+	cb, _ := grid.GetCoordinate(2, -2)
+	apply(
+		&events.WorldCreated{WorldID: w, MapSize: 10},
+		&events.PlayerJoinedWorld{WorldID: w, PlayerID: pa, Username: "Rufus"},
+		&events.PlayerJoinedWorld{WorldID: w, PlayerID: pb, Username: "Vercin"},
+		&events.VillageCreated{WorldID: w, VillageID: a, PlayerID: pa, Name: "Rome", Tribe: support.Roman, Coordinate: ca},
+		&events.VillageCreated{WorldID: w, VillageID: b, PlayerID: pb, Name: "Gaulia", Tribe: support.Gual, Coordinate: cb},
+		&events.BuildingCompleted{VillageID: b, Slot: support.WallSlot, BuildingType: support.Palisade, NewLevel: 3},
+		&events.BattleResolved{WorldID: w, BattleID: uuid.New(), AttackerVillage: a, AttackerPlayer: pa, DefenderVillage: b,
+			AttackerTroopsBefore: support.Troops{support.Legionnaire: 10, support.RomanRam: 2}, AttackerTroopsAfter: support.Troops{support.Legionnaire: 6, support.RomanRam: 2},
+			DefenderTroopsBefore: support.Troops{support.Phalanx: 5, support.Clubswinger: 4, support.Praetorian: 3}, DefenderTroopsAfter: support.Troops{support.Clubswinger: 1, support.Praetorian: 3},
+			AttackerWon: true, WallDamage: 1},
+	)
+	list, _ := HandleQuery(t.Context(), Query{PlayerID: pa})
+	r := list.Data[0]
+	if r.Attacker.PlayerName != "Rufus" || r.Defender.PlayerName != "Vercin" || r.Attacker.TileID != grid.Id(ca) || r.Defender.TileID != grid.Id(cb) {
+		t.Errorf("sides = %+v / %+v", r.Attacker, r.Defender)
+	}
+	if r.Attacker.FirstUnit != support.Legionnaire || r.Defender.FirstUnit != support.Phalanx || len(r.Defender.Troops) != 1 || r.Defender.Losses[support.Phalanx] != 5 {
+		t.Errorf("defender = %+v", r.Defender)
+	}
+	if len(r.Reinforcements) != 2 || r.Reinforcements[0].FirstUnit != support.Legionnaire || r.Reinforcements[0].Troops[support.Praetorian] != 3 ||
+		r.Reinforcements[1].FirstUnit != support.Clubswinger || r.Reinforcements[1].Losses[support.Clubswinger] != 3 {
+		t.Errorf("reinforcements = %+v", r.Reinforcements)
+	}
+	if r.Carry != 6*50 || r.WallFrom != 3 {
+		t.Errorf("carry %d, wall from %d", r.Carry, r.WallFrom)
 	}
 }

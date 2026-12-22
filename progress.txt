@@ -832,3 +832,17 @@ Started: zo 17 mei 2026 17:46:41 CEST
 **Live smoke:** the earlier Python driver (old scratchpad, wiped) ran the karte/a2b link and prefill checks green but never got its village setup right (it queued the Barracks on an occupied slot); replaced by the Go screen test above, which covers the whole flow in-process. The user's IDE server needs a restart to pick the changes up.
 
 **Not done / deferred:** sending a stationed reinforcement back (no release command: "Send back" and `a2b?w=`/`?r=` say so); the combat simulator page (menu link inert); oasis conquest by hero, raids on an oasis a village holds (10% of the owner's stock), the hero column of the grids, beginner protection notes on the confirmation, the 90-second cancel of a movement (16_walking.tpl:89-92); scouting an oasis (refused: raid only); the regrowth's per-type random cap and roll are averaged (deterministic calculation per the brief).
+---
+>>> Iteration 39
+
+## 2026-12-12 - map page on the shared chrome - ~N/A tokens
+
+**User report:** the karte header differed from dorf1/dorf2 (it still rendered its own html/template header with a hardcoded unread icon and a placeholder resource bar).
+
+**What changed:**
+- `screens/karte` small map is a templ page composing `layout.TopNav/SideNavi/Footer/ServerTime` and `villageui.ResourceBar` of the viewer's active village; the 49 overlay polygons live in `helpers.go` (`hotspots`), the `m_c.*` script for unx.js is built in Go and emitted as one component (`mapScriptTag`), since templ does not expand components inside `<script>`. `small.html` removed; `large.html` (the karte2 popup, which has no chrome in the original) stays on html/template
+- The coordinate box (xp|yp) now works: `POST /karte` centres the map on that tile
+- `screens/karte/template_test.go`: structure test with `infra/htmltest` (chrome ids, player name, resource bar figures, 49 tiles + 53 areas, links, script payload)
+
+**Learnings:**
+- `encoding/json` escapes `&` as `&` inside the tile tuples; JavaScript reads it back as `&`, exactly as the html/template `json` func did

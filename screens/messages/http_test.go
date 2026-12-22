@@ -171,13 +171,16 @@ func TestNachrichten(t *testing.T) {
 	}
 	expect(t, w.Body.String(), "Name does not exist.", `value="nobody"`)
 
+	// The profile's "Write message" opens the form addressed to the player.
+	expect(t, h.get("Alice", "?t=1&id="+bob.String()), `name="an" id="receiver" value="Bob"`)
+
 	// Alice writes Bob (by name, any case).
 	w = h.post("Alice", url.Values{"ft": {"m2"}, "an": {"bob"}, "be": {""}, "message": {"hello\nthere"}})
 	if w.Code != http.StatusFound || !strings.HasSuffix(w.Header().Get("Location"), "/nachrichten?t=2") {
 		t.Fatalf("send: %d %s", w.Code, w.Header().Get("Location"))
 	}
 	sent := h.get("Alice", "?t=2")
-	expect(t, sent, send_message.NoSubject, "(unread)", `<td class="send">Bob</td>`)
+	expect(t, sent, send_message.NoSubject, "(unread)", "/spieler?uid="+bob.String()+`">Bob</a></td>`)
 	box, _ := messages.HandleQuery(t.Context(), messages.Query{PlayerID: alice})
 	if len(box.Sent) != 1 {
 		t.Fatalf("alice's sent = %+v", box.Sent)
@@ -185,9 +188,9 @@ func TestNachrichten(t *testing.T) {
 	id := box.Sent[0].MessageID.String()
 
 	// Bob sees it new, reads it, and it is new no more on either side.
-	expect(t, h.get("Bob", ""), "(new)", `<td class="send">Alice</td>`, "?id="+id)
+	expect(t, h.get("Bob", ""), "(new)", "/spieler?uid="+alice.String()+`">Alice</a></td>`, "?id="+id)
 	read := h.get("Bob", "?id="+id)
-	expect(t, read, `id="read_content"`, "hello<br> there", `id="btn_reply"`, `value="m1"`)
+	expect(t, read, `id="read_content"`, "hello<br />\nthere", `id="btn_reply"`, `value="m1"`)
 	refuse(t, h.get("Bob", ""), "(new)")
 	refuse(t, h.get("Alice", "?t=2"), "(unread)")
 
@@ -254,4 +257,22 @@ func TestPagingAndFlood(t *testing.T) {
 		t.Fatalf("flood: %d", w.Code)
 	}
 	expect(t, w.Body.String(), send_message.ErrTooManyMessages.Error())
+}
+
+// TestBBCode reads a message written with BBCode, and previews one.
+func TestBBCode(t *testing.T) {
+	h := newHarness(t)
+	alice := h.join("Alice")
+	h.join("Bob")
+	// BBCode: tags become markup, what the player wrote stays text.
+	h.post("Alice", url.Values{"ft": {"m2"}, "an": {"Bob"}, "be": {"bb"}, "message": {"[b]100[/b][i] :) <script>"}})
+	box, _ := messages.HandleQuery(t.Context(), messages.Query{PlayerID: alice})
+	bb := h.get("Bob", "?id="+box.Sent[0].MessageID.String())
+	expect(t, bb, `<b>100</b><img src="/assets/img/x.gif" class="r3" title="Iron" alt="Iron"> <img class="smiley happy"`, "&lt;script&gt;")
+	refuse(t, bb, "<script>")
+	// The write form's preview renders the same.
+	req := httptest.NewRequest("POST", "/"+h.world.String()+"/ajax.php?f=bb", strings.NewReader(url.Values{"text": {"[u]x[/u]<b>"}}.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	expect(t, h.do("Alice", req).Body.String(), `"text":"\u003cu\u003ex\u003c/u\u003e\u0026lt;b\u0026gt;"`)
+
 }

@@ -1,0 +1,302 @@
+--- php
++++ go
+ div.wrapper
+-  img#msfilter
+   div#dynamic_header
+   div#header
+     div#mtop
+  …
+       p
+         a → /
+           "Homepage"
+-        a → #
+-          "Manual"
+         a → spieler?uid
+           "Profile"
+-        a → logout
+-          "Logout"
+       p
+         a → allianz?s
+           "Forum"
+       p
+         a → plus?id
++          "Travian"
+-          "TravianZ"
+           b
+             span.plus_g
+               "P"
+  …
+               "u"
+             span.plus_o
+               "s"
+-        a → spieler?uid
+-          "Support"
+     div#content.build
+       div#build.gid0
+         h1
+  …
+                 "#:#:#"
+             tr
+               td.link
++                form.build_form
++                  input
++                  input
++                  a.build → #
++                    "Construct building."
+-                a.build → dorf2?a&c&id
+-                  "Construct building."
+         h2
+           "Granary"
+         table.new_building
+  …
+                 "#:#:#"
+             tr
+               td.link
++                form.build_form
++                  input
++                  input
++                  a.build → #
++                    "Construct building."
+-                a.build → dorf2?a&c&id
+-                  "Construct building."
+         h2
+-          "City Wall"
+-        table.new_building
+-          tbody
+-            tr
+-              td.desc
+-                "By building a City Wall you can protect your village against the barbarian hordes of your enemies. The higher the wall's level, the higher the bonus given to your forces' defence."
+-              td.bimg
+-            tr
+-              td.res
+-                img.r1 alt="Lumber" title="Lumber"
+-                "# |"
+-                img.r2 alt="Clay" title="Clay"
+-                "# |"
+-                img.r3 alt="Iron" title="Iron"
+-                "# |"
+-                img.r4 alt="Crop" title="Crop"
+-                "# |"
+-                img.r5 alt="Crop consumption" title="Crop consumption"
+-                "# |"
+-                img.clock alt="duration" title="duration"
+-                "#:#:#"
+-            tr
+-              td.link
+-                a.build → dorf2?a&c&id
+-                  "Construct building."
+-        h2
+           "Warehouse"
+         table.new_building
+           tbody
+  …
+                 "#:#:#"
+             tr
+               td.link
++                form.build_form
++                  input
++                  input
++                  a.build → #
++                    "Construct building."
+-                a.build → dorf2?a&c&id
+-                  "Construct building."
+         h2
+-          "Rally point"
+-        table.new_building
+-          tbody
+-            tr
+-              td.desc
+-                "Your village's troops meet here. From here you can send them out to conquer, raid or reinforce other villages."
+-              td.bimg
+-                a → #
+-                  img.g16 alt="Rally point" title="Rally point"
+-            tr
+-              td.res
+-                img.r1 alt="Lumber" title="Lumber"
+-                "# |"
+-                img.r2 alt="Clay" title="Clay"
+-                "# |"
+-                img.r3 alt="Iron" title="Iron"
+-                "# |"
+-                img.r4 alt="Crop" title="Crop"
+-                "# |"
+-                img.r5 alt="Crop consumption" title="Crop consumption"
+-                "# |"
+-                img.clock alt="duration" title="duration"
+-                "#:#:#"
+-            tr
+-              td.link
+-                a.build → dorf2?a&c&id
+-                  "Construct building."
+-        h2
+           "Embassy"
+         table.new_building
+           tbody
+  …
+                 "#:#:#"
+             tr
+               td.link
++                form.build_form
++                  input
++                  input
++                  a.build → #
++                    "Construct building."
+-                a.build → dorf2?a&c&id
+-                  "Construct building."
+         p.switch
+           a#soon_link → #
+             "show soon available buildings"
+  …
+                   ","
+                   a → #
+                     strike
++                      "Wonder of the World"
+-                      "Wonder Of The World"
+           h2
+             "Brickyard"
+           table.new_building
+  …
+                   span title="+#"
+                     "Level #"
+     div#side_info
+-      div#anm
+-      div#qge
+-        img alt="To the task" title="To the task"
+     div.clear
++  div.footer-stopper
++  div.clear
++  div#footer
++    div#mfoot
++      div.footer-menu
++        center
++          div.copyright
++            "© # - # Travian All rights reserved"
++    div#cfoot
++  div#res
++    div#resWrap
++      table
++        tbody
++          tr
++            td
++              img.r1 alt="Lumber" title="Lumber"
++            td#l4 title="#"
++              "#/#"
++            td
++              img.r2 alt="Clay" title="Clay"
++            td#l3 title="#"
++              "#/#"
++            td
++              img.r3 alt="Iron" title="Iron"
++            td#l2 title="#"
++              "#/#"
++            td
++              img.r4 alt="Crop" title="Crop"
++            td#l1 title="#"
++              "#/#"
++            td
++              img.r5 alt="Crop consumption" title="Crop consumption"
++            td
++              "#/#"
++      table
++        tbody
++          tr
++            td
++            td
++            td
++            td
++            td
++            td
++              font
++                img alt="Remaining gold" title="You currently have: # gold"
++                "#"
++                span
++                  span
++                    "G"
++                  span
++                    "o"
++                  span
++                    "l"
+-    div.footer-stopper
+-    div.clear
+-    div#footer
+-      div#mfoot
+-        div.footer-menu
+-          center
+-            div.copyright
+-              "© # - # Golden All rights reserved"
+-            div.copyright
+-              "Server running on:"
+-              a → version
+-                b
+-                  font
+-                    "v.#.#.#"
+-      div#cfoot
+-    div#res
+-      div#resWrap
+-        table
+-          tbody
+-            tr
+-              td
+-                img.r1 alt="Lumber" title="Lumber"
+-              td#l4 title="#"
+-                "#/#"
+-              td
+-                img.r2 alt="Clay" title="Clay"
+-              td#l3 title="#"
+-                "#/#"
+-              td
+-                img.r3 alt="Iron" title="Iron"
+-              td#l2 title="#"
+-                "#/#"
+-              td
+-                img.r4 alt="Crop" title="Crop"
+-              td#l1 title="#"
+-                "#/#"
+-              td
+-                img.r5 alt="Crop consumption" title="Crop consumption"
+-              td
+-                "#/#"
+-        table
+-          tbody
+-            tr
+-              td
+-              td
+-              td
+-              td
+-              td
+-              td
+-                font
+-                  img alt="Remaining gold" title="You currently have: # gold"
+-                  "#"
+                   span
++                    "d"
++  div#stime
++    div#ltime
++      div#ltimeWrap
++        "Calculated in"
++        b
++          "#"
++        "ms"
++        "Server time:"
++        span#tp1.b
++          "#:#:#"
++  div#ce
+-                    span
+-                      "G"
+-                    span
+-                      "o"
+-                    span
+-                      "l"
+-                    span
+-                      "d"
+-    div#stime
+-      div#ltime
+-        div#ltimeWrap
+-          "Calculated in"
+-          b
+-            "#"
+-          "ms"
+-          "Server time:"
+-          span#tp1.b
+-            "#:#:#"
+-    div#ce

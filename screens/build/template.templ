@@ -5,6 +5,9 @@ import (
 	alliancesui "cqrs-travian/engine/slices/alliances/ui"
 	"cqrs-travian/engine/slices/trade_offers"
 	tradeui "cqrs-travian/engine/slices/trade_offers/ui"
+	sendui "cqrs-travian/engine/slices/send_resources/ui"
+	"cqrs-travian/engine/slices/player_villages"
+	villagesui "cqrs-travian/engine/slices/player_villages/ui"
 	"cqrs-travian/engine/slices/village_overview"
 	villageui "cqrs-travian/engine/slices/village_overview/ui"
 	"cqrs-travian/engine/support"
@@ -20,12 +23,17 @@ type pageData struct {
 	Slot     int
 	Error    string
 	Culture  villageui.Culture
+	Villages []player_villages.Village
 
 	// The Marketplace's trade tabs (build.php?id=<slot>&t=1|2).
 	Tab       int
 	Offers    []trade_offers.Listing
 	Own       []trade_offers.Offer
 	Merchants tradeui.Merchants
+	// The send tab (17.tpl): the form as filled in, or the check of its
+	// target, and the merchants on the move.
+	Send    sendui.Form
+	Traders sendui.Traders
 
 	// The player's alliance, for the Embassy page and the offers.
 	AllianceID  uuid.UUID
@@ -57,7 +65,7 @@ templ marketTabs(worldPath string, d pageData, t *villageui.Timers) {
 		case tradeui.TabOffer:
 			@tradeui.OfferForm(worldPath, d.Slot, d.Merchants, d.Own, d.Error)
 		default:
-			@villageui.Market(worldPath, d.Village, d.Slot, t)
+			@sendui.Send(worldPath, d.Slot, sendui.Market{Available: d.Village.MerchantsAvailable(), Total: d.Village.Merchants(), Carry: d.Village.MerchantCapacity()}, d.Send, d.Traders, t)
 	}
 }
 
@@ -91,7 +99,7 @@ templ page(d pageData) {
 				<div id="dynamic_header"></div>
 				@layout.TopNav(worldPath)
 				<div id="mid">
-					@layout.SideNavi(d.Username)
+					@layout.SideNavi(worldPath)
 					<div id="content" class="build">
 						if d.Village != nil && d.Slot >= 1 && d.Slot <= village_overview.MaxSlot {
 							@villageui.BuildingDetails(worldPath, d.Village, d.Slot, d.Error, timers, d.Culture, extrasOf(worldPath, d, timers))
@@ -100,11 +108,18 @@ templ page(d pageData) {
 							<p><em>No such building site.</em></p>
 						}
 					</div>
+					if d.Village != nil {
+						<div id="side_info">
+							@villagesui.VillageList(worldPath, d.Villages, d.Village.VillageID)
+						</div>
+					}
 					<div class="clear"></div>
 				</div>
 				@layout.Footer()
 				if d.Village != nil {
-					@villageui.ResourceBar(d.Village)
+					@villageui.ResourceBar(d.Village) {
+						@layout.Gold()
+					}
 				}
 				@layout.ServerTime()
 			</div>

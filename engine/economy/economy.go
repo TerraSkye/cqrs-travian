@@ -110,6 +110,17 @@ func (v *Village) FieldProduction() support.Resources {
 	return rate
 }
 
+// FeedsMore reports whether the crop the fields grow, with the processing
+// buildings and the Plus bonus but before anyone eats, feeds pop more
+// people than live in the village with more than 1 to spare: a building
+// that would leave less is refused, as Building::canBuild did
+// ($village->allcrop - pop - soonPop - the level's pop <= 1, code 4). The
+// troops' upkeep does not count there.
+func (v *Village) FeedsMore(pop int) bool {
+	crop := v.FieldProduction()[3] * int64(100+v.Bonus[3]) / 100
+	return crop-int64(v.Population())-int64(pop) > 1
+}
+
 // CropConsumption is what the population and the troops eat per hour.
 func (v *Village) CropConsumption() int64 {
 	return int64(v.Population()) + support.TroopUpkeep(v.Troops) + support.TroopUpkeep(v.Guests)

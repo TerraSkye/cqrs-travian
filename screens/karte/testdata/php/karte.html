@@ -1,0 +1,357 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html>
+<head>
+	<title>Golden - World Map</title>
+	<link rel="shortcut icon" href="favicon.ico"/>
+	<meta http-equiv="cache-control" content="max-age=0" />
+	<meta http-equiv="pragma" content="no-cache" />
+	<meta http-equiv="expires" content="0" />
+	<meta http-equiv="imagetoolbar" content="no" />
+	<meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+
+	<script src="mt-full.js?0ac37" type="text/javascript"></script>
+	<script src="unx.js?f4b7i" type="text/javascript"></script>
+	<script src="new.js?0ac37" type="text/javascript"></script>
+	<link href="gpack/travian_default/lang/en/lang.css?f4b7d" rel="stylesheet" type="text/css" />
+	<link href="gpack/travian_default/lang/en/compact.css?f4b7i" rel="stylesheet" type="text/css" />
+	
+	<link href='gpack/travian_default/travian.css?e21d2' rel='stylesheet' type='text/css' />
+	<link href='gpack/travian_default/lang/en/lang.css?e21d2' rel='stylesheet' type='text/css' />	<script type="text/javascript">
+
+		window.addEvent('domready', start);
+	</script>
+</head>
+
+
+<body class="v35 ie ie8">
+<div class="wrapper">
+<img style="filter:chroma();" src="img/x.gif" id="msfilter" alt="" />
+<div id="dynamic_header">
+	</div>
+
+<div id="header">
+    <div id="mtop">
+        <a href="dorf1.php" id="n1" accesskey="1"><img src="img/x.gif" title="Village overview" alt="Village overview" /></a>
+        <a href="dorf2.php" id="n2" accesskey="2"><img src="img/x.gif" title="Village centre" alt="Village centre" /></a>
+        <a href="karte.php" id="n3" accesskey="3"><img src="img/x.gif" title="Map" alt="Map" /></a>
+        <a href="statistiken.php" id="n4" accesskey="4"><img src="img/x.gif" title="Statistics" alt="Statistics" /></a>
+                  <div id="n5" class="i2">
+            <a href="berichte.php" accesskey="5"><img src="img/x.gif" class="l" title="Reports" alt="Reports"/></a>
+            <a href="nachrichten.php" accesskey="6"><img src="img/x.gif" class="r" title="Messages" alt="Messages" /></a>
+        </div>
+
+		        <a href="plus.php" id="plus">
+        <span class="plus_text">
+            <span class="plus_g">P</span>
+            <span class="plus_o">l</span>
+            <span class="plus_g">u</span>
+            <span class="plus_o">s</span>
+       </span><img src="img/x.gif" id="btn_plus" class="inactive" title="Plus menu" alt="Plus menu" /></a>
+       <style>
+
+.day_image {
+    background-image: url("../gpack/travian_default/img/l/day.gif");
+width: 18px;
+height:18px;
+}
+.night_image {
+      background-image: url("../gpack/travian_default/img/l/night.gif");
+width: 18px;
+height:18px;
+}
+  #container {
+    width: 30px;
+    height: 60px;
+    position: relative;
+  }
+  #wrapper > #container {
+    display: table;
+    position: static;
+  }
+  #container div {
+    position: absolute;
+    top: 50%;
+  }
+  #container div div {
+    position: relative;
+    top: -50%;
+  }
+  #container > div {
+    display: table-cell;
+    vertical-align: middle;
+    position: static;
+  }
+</style>
+<div id="wrapper">
+  <div id="container">
+ <div><div><p><img src="img/x.gif" style="display: block; margin: 0 auto; vertical-align:middle;" class="day_image"  /></p></div></div>
+  </div>
+</div>
+        <div class="clear"></div>
+    </div>
+</div>
+<div id="mid">
+
+    <div id="side_navi">
+        <a id="logo" href="http://127.0.0.1:8088/" name="logo"><img src="img/x.gif"  alt="Travian"></a>
+
+
+        <p><a href="http://127.0.0.1:8088/">Homepage</a> <a href="#" onclick="return Popup(0,0,1);">Manual</a> <a href="spieler.php?uid=6">Profile</a>   <a href="logout.php">Logout</a></p>
+        <p>
+            <a href="allianz.php?s=2">Forum</a>
+        </p>
+        <p>
+		    			<a href="plus.php?id=3"><!--Golden-->TravianZ <b><span class="plus_g">P</span><span class="plus_o">l</span><span class="plus_g">u</span><span class="plus_o">s</span></b></a>
+                        <a href="spieler.php?uid=1">Support</a>
+                    </p>
+		    </div></body>
+</html>
+<div id="content"  class="map">
+	<h1>Map(<span id="x">-1</span>|<span id="y">0</span>)</h1>
+	<div id="map">
+		<script type="text/javascript">
+			var text_k = {}
+			text_k.details = 'Details';
+			text_k.spieler = 'Player';
+			text_k.einwohner = 'Population';
+			text_k.allianz = 'Alliance';
+			text_k.verlassenes_tal = 'Abandoned valley';
+			text_k.besetztes_tal = 'Occupied oasis';
+			text_k.freie_oase = 'Unoccupied oasis';
+			var text_x = {}
+			text_x.r1 = 'Lumber';
+			text_x.r2 = 'Clay';
+			text_x.r3 = 'Iron';
+			text_x.r4 = 'Crop';
+		</script>
+		<div id="map_content"><div id='i_0_0' class='t5'></div><div id='i_0_1' class='t2'></div><div id='i_0_2' class='t4'></div><div id='i_0_3' class='t7'></div><div id='i_0_4' class='t3'></div><div id='i_0_5' class='t2'></div><div id='i_0_6' class='t3'></div><div id='i_1_0' class='t0'></div><div id='i_1_1' class='t3'></div><div id='i_1_2' class='t2'></div><div id='i_1_3' class='t0'></div><div id='i_1_4' class='t7'></div><div id='i_1_5' class='t4'></div><div id='i_1_6' class='t3'></div><div id='i_2_0' class='t3'></div><div id='i_2_1' class='t1'></div><div id='i_2_2' class='t5'></div><div id='i_2_3' class='t8'></div><div id='i_2_4' class='t7'></div><div id='i_2_5' class='t6'></div><div id='i_2_6' class='t2'></div><div id='i_3_0' class='t8'></div><div id='i_3_1' class='t8'></div><div id='i_3_2' class='t1'></div><div id='i_3_3' class='b00'></div><div id='i_3_4' class='t5'></div><div id='i_3_5' class='t3'></div><div id='i_3_6' class='t1'></div><div id='i_4_0' class='t0'></div><div id='i_4_1' class='t3'></div><div id='i_4_2' class='t8'></div><div id='i_4_3' class='b04'></div><div id='i_4_4' class='t2'></div><div id='i_4_5' class='t5'></div><div id='i_4_6' class='t4'></div><div id='i_5_0' class='t5'></div><div id='i_5_1' class='t1'></div><div id='i_5_2' class='t3'></div><div id='i_5_3' class='t7'></div><div id='i_5_4' class='t7'></div><div id='i_5_5' class='t4'></div><div id='i_5_6' class='t5'></div><div id='i_6_0' class='t7'></div><div id='i_6_1' class='o3'></div><div id='i_6_2' class='t5'></div><div id='i_6_3' class='t0'></div><div id='i_6_4' class='t6'></div><div id='i_6_5' class='t5'></div><div id='i_6_6' class='o8'></div></div>
+		<div id="map_rulers"><div id="mx0">-4</div>
+<div id="my0">-3</div>
+<div id="mx1">-3</div>
+<div id="my1">-2</div>
+<div id="mx2">-2</div>
+<div id="my2">-1</div>
+<div id="mx3">-1</div>
+<div id="my3">0</div>
+<div id="mx4">0</div>
+<div id="my4">1</div>
+<div id="mx5">1</div>
+<div id="my5">2</div>
+<div id="mx6">2</div>
+<div id="my6">3</div>
+		</div>
+		<map id="map_overlay" name="map_overlay">
+			<area id='a_0_0' shape='poly' coords='53, 137, 90, 157, 53, 177, 16, 157' title='' href='karte.php?d=20800&c=6c' />
+<area id='a_0_1' shape='poly' coords='89, 117, 126, 137, 89, 157, 52, 137' title='' href='karte.php?d=20599&c=39' />
+<area id='a_0_2' shape='poly' coords='125, 97, 162, 117, 125, 137, 88, 117' title='' href='karte.php?d=20398&c=f1' />
+<area id='a_0_3' shape='poly' coords='161, 77, 198, 97, 161, 117, 124, 97' title='' href='karte.php?d=20197&c=9b' />
+<area id='a_0_4' shape='poly' coords='197, 57, 234, 77, 197, 97, 160, 77' title='' href='karte.php?d=19996&c=e9' />
+<area id='a_0_5' shape='poly' coords='233, 37, 270, 57, 233, 77, 196, 57' title='' href='karte.php?d=19795&c=4a' />
+<area id='a_0_6' shape='poly' coords='269, 17, 306, 37, 269, 57, 232, 37' title='' href='karte.php?d=19594&c=92' />
+<area id='a_1_0' shape='poly' coords='90, 157, 127, 177, 90, 197, 53, 177' title='' href='karte.php?d=20801&c=a7' />
+<area id='a_1_1' shape='poly' coords='126, 137, 163, 157, 126, 177, 89, 157' title='' href='karte.php?d=20600&c=b3' />
+<area id='a_1_2' shape='poly' coords='162, 117, 199, 137, 162, 157, 125, 137' title='' href='karte.php?d=20399&c=ad' />
+<area id='a_1_3' shape='poly' coords='198, 97, 235, 117, 198, 137, 161, 117' title='' href='karte.php?d=20198&c=07' />
+<area id='a_1_4' shape='poly' coords='234, 77, 271, 97, 234, 117, 197, 97' title='' href='karte.php?d=19997&c=2b' />
+<area id='a_1_5' shape='poly' coords='270, 57, 307, 77, 270, 97, 233, 77' title='' href='karte.php?d=19796&c=14' />
+<area id='a_1_6' shape='poly' coords='306, 37, 343, 57, 306, 77, 269, 57' title='' href='karte.php?d=19595&c=43' />
+<area id='a_2_0' shape='poly' coords='127, 177, 164, 197, 127, 217, 90, 197' title='' href='karte.php?d=20802&c=c2' />
+<area id='a_2_1' shape='poly' coords='163, 157, 200, 177, 163, 197, 126, 177' title='' href='karte.php?d=20601&c=6a' />
+<area id='a_2_2' shape='poly' coords='199, 137, 236, 157, 199, 177, 162, 157' title='' href='karte.php?d=20400&c=08' />
+<area id='a_2_3' shape='poly' coords='235, 117, 272, 137, 235, 157, 198, 137' title='' href='karte.php?d=20199&c=4f' />
+<area id='a_2_4' shape='poly' coords='271, 97, 308, 117, 271, 137, 234, 117' title='' href='karte.php?d=19998&c=14' />
+<area id='a_2_5' shape='poly' coords='307, 77, 344, 97, 307, 117, 270, 97' title='' href='karte.php?d=19797&c=73' />
+<area id='a_2_6' shape='poly' coords='343, 57, 380, 77, 343, 97, 306, 77' title='' href='karte.php?d=19596&c=36' />
+<area id='a_3_0' shape='poly' coords='164, 197, 201, 217, 164, 237, 127, 217' title='' href='karte.php?d=20803&c=0a' />
+<area id='a_3_1' shape='poly' coords='200, 177, 237, 197, 200, 217, 163, 197' title='' href='karte.php?d=20602&c=b3' />
+<area id='a_3_2' shape='poly' coords='236, 157, 273, 177, 236, 197, 199, 177' title='' href='karte.php?d=20401&c=e9' />
+<area id='a_3_3' shape='poly' coords='272, 137, 309, 157, 272, 177, 235, 157' title='Golden's village ' href='karte.php?d=20200&c=27' />
+<area id='a_3_4' shape='poly' coords='308, 117, 345, 137, 308, 157, 271, 137' title='' href='karte.php?d=19999&c=63' />
+<area id='a_3_5' shape='poly' coords='344, 97, 381, 117, 344, 137, 307, 117' title='' href='karte.php?d=19798&c=53' />
+<area id='a_3_6' shape='poly' coords='380, 77, 417, 97, 380, 117, 343, 97' title='' href='karte.php?d=19597&c=b1' />
+<area id='a_4_0' shape='poly' coords='201, 217, 238, 237, 201, 257, 164, 237' title='' href='karte.php?d=20804&c=f5' />
+<area id='a_4_1' shape='poly' coords='237, 197, 274, 217, 237, 237, 200, 217' title='' href='karte.php?d=20603&c=2c' />
+<area id='a_4_2' shape='poly' coords='273, 177, 310, 197, 273, 217, 236, 197' title='' href='karte.php?d=20402&c=70' />
+<area id='a_4_3' shape='poly' coords='309, 157, 346, 177, 309, 197, 272, 177' title='Multihunter's village ' href='karte.php?d=20201&c=33' />
+<area id='a_4_4' shape='poly' coords='345, 137, 382, 157, 345, 177, 308, 157' title='' href='karte.php?d=20000&c=cd' />
+<area id='a_4_5' shape='poly' coords='381, 117, 418, 137, 381, 157, 344, 137' title='' href='karte.php?d=19799&c=8d' />
+<area id='a_4_6' shape='poly' coords='417, 97, 454, 117, 417, 137, 380, 117' title='' href='karte.php?d=19598&c=ba' />
+<area id='a_5_0' shape='poly' coords='238, 237, 275, 257, 238, 277, 201, 257' title='' href='karte.php?d=20805&c=6a' />
+<area id='a_5_1' shape='poly' coords='274, 217, 311, 237, 274, 257, 237, 237' title='' href='karte.php?d=20604&c=a6' />
+<area id='a_5_2' shape='poly' coords='310, 197, 347, 217, 310, 237, 273, 217' title='' href='karte.php?d=20403&c=9b' />
+<area id='a_5_3' shape='poly' coords='346, 177, 383, 197, 346, 217, 309, 197' title='' href='karte.php?d=20202&c=78' />
+<area id='a_5_4' shape='poly' coords='382, 157, 419, 177, 382, 197, 345, 177' title='' href='karte.php?d=20001&c=7d' />
+<area id='a_5_5' shape='poly' coords='418, 137, 455, 157, 418, 177, 381, 157' title='' href='karte.php?d=19800&c=07' />
+<area id='a_5_6' shape='poly' coords='454, 117, 491, 137, 454, 157, 417, 137' title='' href='karte.php?d=19599&c=f1' />
+<area id='a_6_0' shape='poly' coords='275, 257, 312, 277, 275, 297, 238, 277' title='' href='karte.php?d=20806&c=8e' />
+<area id='a_6_1' shape='poly' coords='311, 237, 348, 257, 311, 277, 274, 257' title='' href='karte.php?d=20605&c=77' />
+<area id='a_6_2' shape='poly' coords='347, 217, 384, 237, 347, 257, 310, 237' title='' href='karte.php?d=20404&c=4a' />
+<area id='a_6_3' shape='poly' coords='383, 197, 420, 217, 383, 237, 346, 217' title='' href='karte.php?d=20203&c=7b' />
+<area id='a_6_4' shape='poly' coords='419, 177, 456, 197, 419, 217, 382, 197' title='' href='karte.php?d=20002&c=43' />
+<area id='a_6_5' shape='poly' coords='455, 157, 492, 177, 455, 197, 418, 177' title='' href='karte.php?d=19801&c=73' />
+<area id='a_6_6' shape='poly' coords='491, 137, 528, 157, 491, 177, 454, 157' title='' href='karte.php?d=19600&c=44' />
+			<area id="ma_n1" href="karte.php?z=19999" coords="422,67,25" shape="circle" title="North"/>
+			<area id="ma_n2" href="karte.php?z=20201" coords="427,254,25" shape="circle" title="East"/>
+			<area id="ma_n3" href="karte.php?z=20401" coords="119,255,25" shape="circle" title="South"/>
+			<area id="ma_n4" href="karte.php?z=20199" coords="114,63,25" shape="circle" title="West"/>
+		</map>
+		<img id="map_links" src="img/x.gif" usemap="#map_overlay" />
+		<script type="text/javascript">
+			m_c.az = {"n1":19999,"n1p7":18793,"n2":20201,"n2p7":20193,"n3":20401,"n3p7":21607,"n4":20199,"n4p7":20207};
+			m_c.ad = [[[-4,-3,4,0,"d=20800&c=6c","t5",""]
+,[-4,-2,8,0,"d=20599&c=39","t2",""]
+,[-4,-1,10,0,"d=20398&c=f1","t4",""]
+,[-4,0,12,0,"d=20197&c=9b","t7",""]
+,[-4,1,12,0,"d=19996&c=e9","t3",""]
+,[-4,2,3,0,"d=19795&c=4a","t2",""]
+,[-4,3,4,0,"d=19594&c=92","t3",""]
+],
+[[-3,-3,5,0,"d=20801&c=a7","t0",""]
+,[-3,-2,9,0,"d=20600&c=b3","t3",""]
+,[-3,-1,3,0,"d=20399&c=ad","t2",""]
+,[-3,0,5,0,"d=20198&c=07","t0",""]
+,[-3,1,3,0,"d=19997&c=2b","t7",""]
+,[-3,2,10,0,"d=19796&c=14","t4",""]
+,[-3,3,5,0,"d=19595&c=43","t3",""]
+],
+[[-2,-3,5,0,"d=20802&c=c2","t3",""]
+,[-2,-2,12,0,"d=20601&c=6a","t1",""]
+,[-2,-1,5,0,"d=20400&c=08","t5",""]
+,[-2,0,12,0,"d=20199&c=4f","t8",""]
+,[-2,1,10,0,"d=19998&c=14","t7",""]
+,[-2,2,4,0,"d=19797&c=73","t6",""]
+,[-2,3,5,0,"d=19596&c=36","t2",""]
+],
+[[-1,-3,9,0,"d=20803&c=0a","t8",""]
+,[-1,-2,3,0,"d=20602&c=b3","t8",""]
+,[-1,-1,8,0,"d=20401&c=e9","t1",""]
+,[-1,0,3,0,"d=20200&c=27","b00","","Golden's village ","Golden","2","","1"]
+,[-1,1,3,0,"d=19999&c=63","t5",""]
+,[-1,2,2,0,"d=19798&c=53","t3",""]
+,[-1,3,2,0,"d=19597&c=b1","t1",""]
+],
+[[0,-3,5,0,"d=20804&c=f5","t0",""]
+,[0,-2,2,0,"d=20603&c=2c","t3",""]
+,[0,-1,12,0,"d=20402&c=70","t8",""]
+,[0,0,3,0,"d=20201&c=33","b04","","Multihunter's village ","Multihunter","2","","1"]
+,[0,1,3,0,"d=20000&c=cd","t2",""]
+,[0,2,5,0,"d=19799&c=8d","t5",""]
+,[0,3,11,0,"d=19598&c=ba","t4",""]
+],
+[[1,-3,11,0,"d=20805&c=6a","t5",""]
+,[1,-2,10,0,"d=20604&c=a6","t1",""]
+,[1,-1,3,0,"d=20403&c=9b","t3",""]
+,[1,0,5,0,"d=20202&c=78","t7",""]
+,[1,1,10,0,"d=20001&c=7d","t7",""]
+,[1,2,4,0,"d=19800&c=07","t4",""]
+,[1,3,1,0,"d=19599&c=f1","t5",""]
+],
+[[2,-3,5,0,"d=20806&c=8e","t7",""]
+,[2,-2,0,3,"d=20605&c=77","o3",""],[2,-1,3,0,"d=20404&c=4a","t5",""]
+,[2,0,5,0,"d=20203&c=7b","t0",""]
+,[2,1,2,0,"d=20002&c=43","t6",""]
+,[2,2,3,0,"d=19801&c=73","t5",""]
+,[2,3,0,8,"d=19600&c=44","o8",""]]
+];
+			m_c.z = {"x":-1,"y":0};
+			m_c.size = 7;
+			m_c.world_max = 100;
+			var mdim = {"x":7,"y":7,"rad":3}
+			var mmode = 0;
+			function init_local(){map_init();}
+		</script>		<img id="map_navibox" src="img/x.gif" usemap="#map_navibox"/>
+		<map name="map_navibox">
+			<area id="ma_n1p7" href="karte.php?z=18793" coords="51,15,73,3,95,15,73,27" shape="poly" title="North"/>
+			<area id="ma_n2p7" href="karte.php?z=20193" coords="51,41,73,29,95,41,73,53" shape="poly" title="East"/>
+			<area id="ma_n3p7" href="karte.php?z=21607" coords="4,41,26,29,48,41,26,53" shape="poly" title="South"/>
+			<area id="ma_n4p7" href="karte.php?z=20207" coords="4,15,26,3,48,15,26,27" shape="poly" title="West"/>
+		</map>
+		<div id="map_coords">
+			<form name="map_coords" method="post" action="karte.php">
+				<span>x </span><input id="mcx" class="text" name="xp" value="-1" maxlength="4"/>
+				<span>y </span><input id="mcy" class="text" name="yp" value="0" maxlength="4"/>
+				<input type="image" id="btn_ok" class="dynamic_img" value="ok" name="s1" src="img/x.gif" alt="OK" /><br /><br />
+							</form>
+		</div>
+		<table cellpadding="1" cellspacing="1" id="map_infobox" class="default"><thead><tr><th colspan="2">Details</th></tr></thead><tbody><tr><th>Player</th><td>-</td></tr><tr><th>Population</th><td>-</td></tr><tr><th>Alliance</th><td></td></tr></tbody></table>
+	</div>            
+</div>
+<br /><br /><br /><br /><div id="side_info">
+<div id="anm" style="width:120px; height:140px; visibility:hidden;"></div>
+<div id="qge">
+        <img onclick="qst_handle();" src="gpack/travian_default/img/q/l1g.jpg" title="To the task" style="height:174px" alt="To the task" />
+    </div>
+<script type="text/javascript">
+      quest.number=null;
+                      quest.last = 30;
+                  cache_preload = new Image();
+ cache_preload.src = "img/x.gif";
+ cache_preload.className = "wood";
+</script>                        
+<br><br><br><br></div>
+<div class="clear"></div>
+</div>
+<div class="footer-stopper"></div>
+<div class="clear"></div>
+
+
+<div id="footer">
+    <div id="mfoot">
+        <div class="footer-menu">
+            <center><br />
+            <div class="copyright">&copy; 2010 - 2026 Golden All rights reserved</div>
+            <div class="copyright">Server running on: <a href="version.php"><b><font color="Red">v.8.3.5</font></b></a>
+            </div>
+        </div>
+    </div></center>
+    <div id="cfoot">
+    </div>
+</div>
+
+
+<div id="res">
+<div id="resWrap">
+
+	<table cellpadding="1" cellspacing="1">
+		<tr>
+							<td><img src="img/x.gif" class="r1" alt="Lumber" title="Lumber" /></td>
+				<td id="l4" title="8">778/800</td>
+							<td><img src="img/x.gif" class="r2" alt="Clay" title="Clay" /></td>
+				<td id="l3" title="8">778/800</td>
+							<td><img src="img/x.gif" class="r3" alt="Iron" title="Iron" /></td>
+				<td id="l2" title="8">778/800</td>
+							<td><img src="img/x.gif" class="r4" alt="Crop" title="Crop" /></td>
+											<td id="l1" title="10">785/800</td>
+														<td><img src="img/x.gif" class="r5" alt="Crop consumption" title="Crop consumption" /></td>
+			<td>2/12</td>
+		</tr>
+	</table>
+	<table cellpadding="1" cellspacing="1">
+		<tr>
+
+				<td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
+                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
+                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
+                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
+        <td></td>
+			<td><font color="#B3B3B3"><img src="gpack/travian_default/img/a/gold_g.gif" alt="Remaining gold" title="You currently have: 0 gold"/> 0 <span><span>G</span><span>o</span><span>l</span><span>d</span></span></font>			</td>
+
+
+
+
+		</tr>
+	</table>
+    </div>
+</div>
+<div id="stime">
+<div id="ltime">
+<div id="ltimeWrap">
+Calculated in <b>19</b> ms
+
+<br />Server time: <span id="tp1" class="b">09:22:01</span>
+</div>
+	</div>
+</div>
+<div id="ce"></div>
+</body>
+</html>

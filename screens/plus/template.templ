@@ -93,7 +93,7 @@ templ page(d pageData) {
 				<div id="dynamic_header"></div>
 				@layout.TopNav(worldPath)
 				<div id="mid">
-					@layout.SideNavi(d.Username)
+					@layout.SideNavi(worldPath)
 					if d.Tab == tabNPC {
 						<div id="content" class="build">
 							if d.Village != nil {
@@ -107,11 +107,14 @@ templ page(d pageData) {
 							@tabs(d)
 						}
 					}
+					@layout.SideInfo(worldPath)
 					<div class="clear"></div>
 				</div>
 				@layout.Footer()
 				if d.Village != nil {
-					@villageui.ResourceBar(d.Village)
+					@villageui.ResourceBar(d.Village) {
+						@layout.Gold()
+					}
 				}
 				@layout.ServerTime()
 			</div>

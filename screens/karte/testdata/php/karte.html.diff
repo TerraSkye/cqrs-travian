@@ -1,0 +1,305 @@
+--- php
++++ go
+ div.wrapper
+-  img#msfilter
+   div#dynamic_header
+   div#header
+     div#mtop
+  …
+       p
+         a → /
+           "Homepage"
+-        a → #
+-          "Manual"
+         a → spieler?uid
+           "Profile"
+-        a → logout
+-          "Logout"
+       p
+         a → allianz?s
+           "Forum"
+       p
+         a → plus?id
++          "Travian"
+-          "TravianZ"
+           b
+             span.plus_g
+               "P"
+  …
+               "u"
+             span.plus_o
+               "s"
+-        a → spieler?uid
+-          "Support"
+     div#content.map
+       h1
++        "Map ("
+-        "Map("
+         span#x
++          "#"
+-          "-#"
+         "|"
+         span#y
+           "#"
+         ")"
+       div#map
+         div#map_content
++          div#i_0_0.t3
++          div#i_0_1.t3
++          div#i_0_2.t3
++          div#i_0_3.t3
+-          div#i_0_0.t5
+-          div#i_0_1.t2
+-          div#i_0_2.t4
+-          div#i_0_3.t7
+           div#i_0_4.t3
++          div#i_0_5.t3
+-          div#i_0_5.t2
+           div#i_0_6.t3
++          div#i_1_0.t3
+-          div#i_1_0.t0
+           div#i_1_1.t3
++          div#i_1_2.t3
++          div#i_1_3.t3
++          div#i_1_4.t3
++          div#i_1_5.t3
+-          div#i_1_2.t2
+-          div#i_1_3.t0
+-          div#i_1_4.t7
+-          div#i_1_5.t4
+           div#i_1_6.t3
+           div#i_2_0.t3
++          div#i_2_1.t3
++          div#i_2_2.t3
++          div#i_2_3.t3
++          div#i_2_4.t3
++          div#i_2_5.t3
++          div#i_2_6.t3
++          div#i_3_0.t3
++          div#i_3_1.t3
++          div#i_3_2.t3
+-          div#i_2_1.t1
+-          div#i_2_2.t5
+-          div#i_2_3.t8
+-          div#i_2_4.t7
+-          div#i_2_5.t6
+-          div#i_2_6.t2
+-          div#i_3_0.t8
+-          div#i_3_1.t8
+-          div#i_3_2.t1
+           div#i_3_3.b00
++          div#i_3_4.t3
+-          div#i_3_4.t5
+           div#i_3_5.t3
++          div#i_3_6.t3
++          div#i_4_0.t3
+-          div#i_3_6.t1
+-          div#i_4_0.t0
+           div#i_4_1.t3
++          div#i_4_2.t3
++          div#i_4_3.t3
++          div#i_4_4.t3
++          div#i_4_5.t3
++          div#i_4_6.t3
++          div#i_5_0.t3
++          div#i_5_1.t3
+-          div#i_4_2.t8
+-          div#i_4_3.b04
+-          div#i_4_4.t2
+-          div#i_4_5.t5
+-          div#i_4_6.t4
+-          div#i_5_0.t5
+-          div#i_5_1.t1
+           div#i_5_2.t3
++          div#i_5_3.t3
++          div#i_5_4.t3
++          div#i_5_5.t3
++          div#i_5_6.t3
++          div#i_6_0.t3
++          div#i_6_1.t3
++          div#i_6_2.t3
++          div#i_6_3.t3
++          div#i_6_4.t3
++          div#i_6_5.t3
++          div#i_6_6.t3
+-          div#i_5_3.t7
+-          div#i_5_4.t7
+-          div#i_5_5.t4
+-          div#i_5_6.t5
+-          div#i_6_0.t7
+-          div#i_6_1.o3
+-          div#i_6_2.t5
+-          div#i_6_3.t0
+-          div#i_6_4.t6
+-          div#i_6_5.t5
+-          div#i_6_6.o8
+         div#map_rulers
+           div#mx0
+             "-#"
+  …
+           div#my2
+             "-#"
+           div#mx3
++            "#"
+-            "-#"
+           div#my3
+             "#"
+           div#mx4
+  …
+           div#my6
+             "#"
+         map#map_overlay
++          area#a_0_0 → karte?c&d title="#"
++          area#a_0_1 → karte?c&d title="#"
++          area#a_0_2 → karte?c&d title="#"
++          area#a_0_3 → karte?c&d title="#"
++          area#a_0_4 → karte?c&d title="#"
++          area#a_0_5 → karte?c&d title="#"
++          area#a_0_6 → karte?c&d title="#"
++          area#a_1_0 → karte?c&d title="#"
++          area#a_1_1 → karte?c&d title="#"
++          area#a_1_2 → karte?c&d title="#"
++          area#a_1_3 → karte?c&d title="#"
++          area#a_1_4 → karte?c&d title="#"
++          area#a_1_5 → karte?c&d title="#"
++          area#a_1_6 → karte?c&d title="#"
++          area#a_2_0 → karte?c&d title="#"
++          area#a_2_1 → karte?c&d title="#"
++          area#a_2_2 → karte?c&d title="#"
++          area#a_2_3 → karte?c&d title="#"
++          area#a_2_4 → karte?c&d title="#"
++          area#a_2_5 → karte?c&d title="#"
++          area#a_2_6 → karte?c&d title="#"
++          area#a_3_0 → karte?c&d title="#"
++          area#a_3_1 → karte?c&d title="#"
++          area#a_3_2 → karte?c&d title="#"
++          area#a_3_3 → karte?c&d title="#"
++          area#a_3_4 → karte?c&d title="#"
++          area#a_3_5 → karte?c&d title="#"
++          area#a_3_6 → karte?c&d title="#"
++          area#a_4_0 → karte?c&d title="#"
++          area#a_4_1 → karte?c&d title="#"
++          area#a_4_2 → karte?c&d title="#"
++          area#a_4_3 → karte?c&d title="#"
++          area#a_4_4 → karte?c&d title="#"
++          area#a_4_5 → karte?c&d title="#"
++          area#a_4_6 → karte?c&d title="#"
++          area#a_5_0 → karte?c&d title="#"
++          area#a_5_1 → karte?c&d title="#"
++          area#a_5_2 → karte?c&d title="#"
++          area#a_5_3 → karte?c&d title="#"
++          area#a_5_4 → karte?c&d title="#"
++          area#a_5_5 → karte?c&d title="#"
++          area#a_5_6 → karte?c&d title="#"
++          area#a_6_0 → karte?c&d title="#"
++          area#a_6_1 → karte?c&d title="#"
++          area#a_6_2 → karte?c&d title="#"
++          area#a_6_3 → karte?c&d title="#"
++          area#a_6_4 → karte?c&d title="#"
++          area#a_6_5 → karte?c&d title="#"
++          area#a_6_6 → karte?c&d title="#"
++          area#ma_n1 → karte?c&z title="North"
++          area#ma_n2 → karte?c&z title="East"
++          area#ma_n3 → karte?c&z title="South"
++          area#ma_n4 → karte?c&z title="West"
+-          area#a_0_0 → karte?c&d
+-          area#a_0_1 → karte?c&d
+-          area#a_0_2 → karte?c&d
+-          area#a_0_3 → karte?c&d
+-          area#a_0_4 → karte?c&d
+-          area#a_0_5 → karte?c&d
+-          area#a_0_6 → karte?c&d
+-          area#a_1_0 → karte?c&d
+-          area#a_1_1 → karte?c&d
+-          area#a_1_2 → karte?c&d
+-          area#a_1_3 → karte?c&d
+-          area#a_1_4 → karte?c&d
+-          area#a_1_5 → karte?c&d
+-          area#a_1_6 → karte?c&d
+-          area#a_2_0 → karte?c&d
+-          area#a_2_1 → karte?c&d
+-          area#a_2_2 → karte?c&d
+-          area#a_2_3 → karte?c&d
+-          area#a_2_4 → karte?c&d
+-          area#a_2_5 → karte?c&d
+-          area#a_2_6 → karte?c&d
+-          area#a_3_0 → karte?c&d
+-          area#a_3_1 → karte?c&d
+-          area#a_3_2 → karte?c&d
+-          area#a_3_3 → karte?c&d title="Golden"
+-          area#a_3_4 → karte?c&d
+-          area#a_3_5 → karte?c&d
+-          area#a_3_6 → karte?c&d
+-          area#a_4_0 → karte?c&d
+-          area#a_4_1 → karte?c&d
+-          area#a_4_2 → karte?c&d
+-          area#a_4_3 → karte?c&d title="Multihunter"
+-          area#a_4_4 → karte?c&d
+-          area#a_4_5 → karte?c&d
+-          area#a_4_6 → karte?c&d
+-          area#a_5_0 → karte?c&d
+-          area#a_5_1 → karte?c&d
+-          area#a_5_2 → karte?c&d
+-          area#a_5_3 → karte?c&d
+-          area#a_5_4 → karte?c&d
+-          area#a_5_5 → karte?c&d
+-          area#a_5_6 → karte?c&d
+-          area#a_6_0 → karte?c&d
+-          area#a_6_1 → karte?c&d
+-          area#a_6_2 → karte?c&d
+-          area#a_6_3 → karte?c&d
+-          area#a_6_4 → karte?c&d
+-          area#a_6_5 → karte?c&d
+-          area#a_6_6 → karte?c&d
+-          area#ma_n1 → karte?z title="North"
+-          area#ma_n2 → karte?z title="East"
+-          area#ma_n3 → karte?z title="South"
+-          area#ma_n4 → karte?z title="West"
+         img#map_links
++        a#map_makelarge → #
++          img.ml alt="large map" title="Large Map"
+         img#map_navibox
+         map
++          area#ma_n1p7 → karte?c&z title="North"
++          area#ma_n2p7 → karte?c&z title="East"
++          area#ma_n3p7 → karte?c&z title="South"
++          area#ma_n4p7 → karte?c&z title="West"
+-          area#ma_n1p7 → karte?z title="North"
+-          area#ma_n2p7 → karte?z title="East"
+-          area#ma_n3p7 → karte?z title="South"
+-          area#ma_n4p7 → karte?z title="West"
+         div#map_coords
+           form
+             span
+  …
+               th
+                 "Alliance"
+               td
++                "-"
+     div#side_info
+-      div#anm
+-      div#qge
+-        img alt="To the task" title="To the task"
+     div.clear
+   div.footer-stopper
+   div.clear
+  …
+       div.footer-menu
+         center
+           div.copyright
++            "© # - # Travian All rights reserved"
+-            "© # - # Golden All rights reserved"
+-          div.copyright
+-            "Server running on:"
+-            a → version
+-              b
+-                font
+-                  "v.#.#.#"
+     div#cfoot
+   div#res
+     div#resWrap
+  …
+         span#tp1.b
+           "#:#:#"
+   div#ce
++  div#ce

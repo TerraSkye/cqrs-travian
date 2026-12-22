@@ -1,0 +1,208 @@
+--- php
++++ go
+ div.wrapper
+-  img#msfilter
+   div#dynamic_header
+   div#header
+     div#mtop
+  …
+       p
+         a → /
+           "Homepage"
+-        a → #
+-          "Manual"
+         a → spieler?uid
+           "Profile"
+-        a → logout
+-          "Logout"
+       p
+         a → allianz?s
+           "Forum"
+       p
+         a → plus?id
++          "Travian"
+-          "TravianZ"
+           b
+             span.plus_g
+               "P"
+  …
+               "u"
+             span.plus_o
+               "s"
+-        a → spieler?uid
+-          "Support"
+     div#content.messages
+       h1
+         "Messages"
+  …
+       div#write_head.msg_head
+       div#write_content.msg_content
+         form
+-          input
+-          input
+           img#label.send
+           div#heading
+             input#receiver.text
+             input#subject.text
+-          a#adbook → #
+-            img alt="Addressbook" title="Addressbook"
+           div.clear
+           div.line
+           div#message_container
+  …
+             input
+             button#btn_save.trav_buttons
+               "Send"
+-        div#adressbook.hide
+-          h2
+-            "Addressbook"
+-          form
+-            input
+-            input
+-            table#friendlist
+-              tbody
+-                tr
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                  td
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                tr
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                  td
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                tr
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                  td
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                tr
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                  td
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                tr
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                  td
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                tr
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                  td
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                tr
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                  td
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                tr
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                  td
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                tr
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                  td
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                tr
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-                  td
+-                  td.end
+-                  td.pla
+-                    input.text
+-                  td.on
+-            p.btn
+-              input#btn_save.dynamic_img alt="save"
+-          a → #
+-            img#close alt="close adressbook" title="close adressbook"
+       div#write_foot.msg_foot
+       span
+         b
+  …
+           "[/message]"
+         "in your message because it can cause problem with bbcode system."
+     div#side_info
+-      div#anm
+-      div#qge
+-        img alt="To the task" title="To the task"
+     div.clear
+   div.footer-stopper
+   div.clear
+  …
+       div.footer-menu
+         center
+           div.copyright
++            "© # - # Travian All rights reserved"
+-            "© # - # Golden All rights reserved"
+-          div.copyright
+-            "Server running on:"
+-            a → version
+-              b
+-                font
+-                  "v.#.#.#"
+     div#cfoot
+   div#res
+     div#resWrap
+  …
+               "#/#"
+             td
+               img.r4 alt="Crop" title="Crop"
++            td#l1 title="#"
+-            td#l1 title="-#"
+               "#/#"
+             td
+               img.r5 alt="Crop consumption" title="Crop consumption"
+  …
+         span#tp1.b
+           "#:#:#"
+   div#ce

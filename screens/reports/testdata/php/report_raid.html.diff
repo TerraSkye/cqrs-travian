@@ -1,0 +1,96 @@
+--- php
++++ go
+ div.wrapper
+-  img#msfilter
+   div#dynamic_header
+   div#header
+     div#mtop
+  …
+         img alt="Map" title="Map"
+       a#n4 → statistiken
+         img alt="Statistics" title="Statistics"
++      div#n5.i2
+-      div#n5.i1
+         a → berichte
+           img.l alt="Reports" title="Reports"
+         a → nachrichten
+  …
+       p
+         a → /
+           "Homepage"
+-        a → #
+-          "Manual"
+         a → spieler?uid
+           "Profile"
+-        a → logout
+-          "Logout"
+       p
+         a → allianz?s
+           "Forum"
+       p
+         a → plus?id
++          "Travian"
+-          "TravianZ"
+           b
+             span.plus_g
+               "P"
+  …
+               "u"
+             span.plus_o
+               "s"
+-        a → spieler?uid
+-          "Support"
+     div#content.reports
+       h1
+         "Reports"
+  …
+                     td.role
+                       "Attacker"
+                     td
++                      "Golden from the village"
+-                      a → spieler?uid
+-                        "Golden"
+-                      "from the village"
+                       a → karte?c&d
+                         "Golden's village"
+                 tbody.units
+  …
+                     td.role
+                       "Defender"
+                     td
++                      "Nature from the village"
+-                      a → spieler?uid
+-                        "Nature"
+-                      "from the village"
+                       a → karte?c&d
+                         "Unoccupied Oasis"
+                 tbody.units
+  …
+                     td.none
+                       "#"
+     div#side_info
+-      div#anm
+-      div#qge
+-        img alt="To the task" title="To the task"
+     div.clear
+   div.footer-stopper
+   div.clear
+  …
+       div.footer-menu
+         center
+           div.copyright
++            "© # - # Travian All rights reserved"
+-            "© # - # Golden All rights reserved"
+-          div.copyright
+-            "Server running on:"
+-            a → version
+-              b
+-                font
+-                  "v.#.#.#"
+     div#cfoot
+   div#res
+     div#resWrap
+  …
+         span#tp1.b
+           "#:#:#"
+   div#ce

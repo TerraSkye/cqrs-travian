@@ -32,6 +32,9 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 		}
 
 		d := pageData{WorldID: mux.Vars(r)["worldId"], Username: session.Username}
+		if _, err := r.Cookie("t3l"); err == nil {
+			d.ShowLevels = true
+		}
 		village, err := getVillage(r.Context(), village_overview.Query{VillageID: session.ActiveVillageID})
 		switch {
 		case err == nil:

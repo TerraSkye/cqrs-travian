@@ -80,7 +80,7 @@ templ page(d pageData) {
 				<div id="dynamic_header"></div>
 				@layout.TopNav(worldPath)
 				<div id="mid">
-					@layout.SideNavi(d.Username)
+					@layout.SideNavi(worldPath)
 					<div id="content" class="statistics">
 						<h1>Statistics</h1>
 						<div id="textmenu">
@@ -89,7 +89,9 @@ templ page(d pageData) {
 							| <a href={ templ.URL(worldPath + "/statistiken?id=2") } class={ templ.KV("selected ", d.Tab == statsui.TabVillages) }>Villages</a>
 							| <a href={ templ.URL(worldPath + "/statistiken?id=8") } class={ templ.KV("selected ", d.Tab == statsui.TabHeroes) }>Heroes</a>
 							| <a href={ templ.URL(worldPath + "/statistiken?id=0") } class={ templ.KV("selected ", d.Tab == statsui.TabGeneral) }>General</a>
-							| <a href={ templ.URL(worldPath + "/statistiken?id=99") } class={ templ.KV("selected ", d.Tab == statsui.TabWW) }>WW</a>
+							// statistiken.php labels the WW tab only on a server with the
+							// Wonders of the World (WW), which this port has not yet.
+							<a href={ templ.URL(worldPath + "/statistiken?id=99") } class={ templ.KV("selected ", d.Tab == statsui.TabWW) }></a>
 						</div>
 						switch {
 							case d.Page != nil:
@@ -108,11 +110,14 @@ templ page(d pageData) {
 								@statsui.WonderOfTheWorld()
 						}
 					</div>
+					@layout.SideInfo(worldPath)
 					<div class="clear"></div>
 				</div>
 				@layout.Footer()
 				if d.Village != nil {
-					@villageui.ResourceBar(d.Village)
+					@villageui.ResourceBar(d.Village) {
+						@layout.Gold()
+					}
 				}
 				@layout.ServerTime()
 			</div>

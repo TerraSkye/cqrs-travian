@@ -5,10 +5,13 @@ package reports
 import (
 	"cqrs-travian/engine/slices/active_session"
 	"cqrs-travian/engine/slices/battle_reports"
+	"cqrs-travian/engine/slices/delete_report"
+	"cqrs-travian/engine/slices/read_report"
 	"cqrs-travian/engine/slices/village_overview"
 	"cqrs-travian/infra"
 	"errors"
 	"net/http"
+	"strconv"
 
 	kithttp "github.com/go-kit/kit/transport/http"
 	"github.com/google/uuid"
@@ -16,7 +19,7 @@ import (
 	cqrs "github.com/terraskye/eventsourcing"
 )
 
-func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cqrs.QueryBus) http.Handler {
+func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cqrs.QueryBus, commandBus *cqrs.CommandBus) http.Handler {
 	getSession := cqrs.NewQueryGateway[active_session.GetSessionQuery, *active_session.SessionReadModel](queryBus)
 	getVillage := cqrs.NewQueryGateway[village_overview.Query, *village_overview.ReadModel](queryBus)
 	getReports := cqrs.NewQueryGateway[battle_reports.Query, *battle_reports.ReadModel](queryBus)
@@ -27,7 +30,12 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		d := pageData{WorldID: mux.Vars(r)["worldId"], Username: session.Username}
+		q := r.URL.Query()
+		d := pageData{WorldID: mux.Vars(r)["worldId"], Username: session.Username, Tab: q.Get("t"), Asc: q.Get("o") == "1"}
+		d.Offset, _ = strconv.Atoi(q.Get("s"))
+		if _, ok := categories[d.Tab]; !ok {
+			d.Tab = ""
+		}
 		village, err := getVillage(r.Context(), village_overview.Query{VillageID: session.ActiveVillageID})
 		switch {
 		case err == nil:
@@ -42,6 +50,20 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			if err == nil {
 				if reportID != uuid.Nil && len(list.Data) == 1 {
 					d.Detail = &list.Data[0]
+					// Opening a report of the player's list marks it read
+					// (Message::getReadNotice); the list query vouches it
+					// is theirs (read_report rule 2).
+					if !d.Detail.Read {
+						res, err := commandBus.Dispatch(r.Context(), read_report.Command{WorldID: d.Detail.WorldID, ReportID: reportID, PlayerID: d.Village.PlayerID, CurrentTick: d.Village.CurrentTick})
+						if err == nil {
+							err = infra.WaitForProjectionAt(r.Context(), battle_reports.ProjectionName, res.GlobalPosition)
+						}
+						if err != nil {
+							http.Error(w, err.Error(), http.StatusInternalServerError)
+							return
+						}
+						d.Detail.Read = true
+					}
 				} else {
 					d.Reports = list.Data
 				}
@@ -51,6 +73,53 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 		if err := page(d).Render(r.Context(), w); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
+	})
+	// The list's delete: the reports ticked (n1..n10, Message::
+	// removeNotice) that are in the player's list, then back to the list
+	// as it was.
+	r.Methods("POST").Path("/berichte").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		session, err := getSession(r.Context(), active_session.GetSessionQuery{SessionID: infra.GetSessionFromContext(r.Context())})
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		village, err := getVillage(r.Context(), village_overview.Query{VillageID: session.ActiveVillageID})
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		list, err := getReports(r.Context(), battle_reports.Query{PlayerID: village.Data.PlayerID})
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		ticked := map[uuid.UUID]bool{}
+		for i := 1; i <= perPage; i++ {
+			if id, err := uuid.Parse(r.PostForm.Get("n" + strconv.Itoa(i))); err == nil {
+				ticked[id] = true
+			}
+		}
+		var last uint64
+		for _, rep := range list.Data {
+			if !ticked[rep.ReportID] {
+				continue
+			}
+			res, err := commandBus.Dispatch(r.Context(), delete_report.Command{WorldID: rep.WorldID, ReportID: rep.ReportID, PlayerID: village.Data.PlayerID})
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			last = max(last, res.GlobalPosition)
+		}
+		if err := infra.WaitForProjectionAt(r.Context(), battle_reports.ProjectionName, last); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(w, r, r.URL.RequestURI(), http.StatusFound)
 	})
 	return r
 }

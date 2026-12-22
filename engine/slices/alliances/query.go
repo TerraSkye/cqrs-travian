@@ -64,8 +64,17 @@ func (r Relation) OtherTag(me uuid.UUID) string {
 
 // NewsEntry is one line of the alliance's events (news.tpl).
 type NewsEntry struct {
-	Tick int64
-	Text string
+	Tick  int64
+	Text  string     // the line as plain text
+	Parts []NewsPart // the line in pieces, its players and alliances marked
+}
+
+// NewsPart is a piece of a news line: text, or the name of a player or an
+// alliance (PlayerID / AllianceID set) that the page links.
+type NewsPart struct {
+	Text       string
+	PlayerID   uuid.UUID
+	AllianceID uuid.UUID
 }
 
 // Alliance is one alliance in full.

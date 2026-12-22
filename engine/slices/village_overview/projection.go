@@ -32,6 +32,25 @@ const (
 type Slot = economy.Slot
 
 // QueueItem is a building job in progress.
+// QueuedPop is how many people the jobs in the queue bring when done.
+func (v *Village) QueuedPop() int {
+	pop := 0
+	for _, q := range v.Queue {
+		pop += support.Population(q.BuildingType, q.ToLevel) - support.Population(q.BuildingType, q.ToLevel-1)
+	}
+	return pop
+}
+
+// FeedsBuilding reports whether the crop feeds the people a level of
+// buildingType adds on top of the queued jobs' (economy.Village.FeedsMore);
+// cropland is never refused.
+func (v *Village) FeedsBuilding(buildingType support.BuildingType, level int) bool {
+	if buildingType == support.Cropland {
+		return true
+	}
+	return v.FeedsMore(v.QueuedPop() + support.Population(buildingType, level) - support.Population(buildingType, level-1))
+}
+
 type QueueItem struct {
 	QueueID      uuid.UUID
 	Slot         int
@@ -91,6 +110,20 @@ type ResearchOption struct {
 	Cost    support.Resources
 	Seconds int
 	Reason  string // empty when it can be started
+
+	// Locked is a unit whose buildings are not there yet: the Academy
+	// lists it apart, under its Prerequisites, with every requirement and
+	// the levels missing (22_<tribe>.tpl).
+	Locked   bool
+	Requires []Requirement
+}
+
+// Requirement is a building level something needs, and how many levels
+// the village still lacks (0 when it is met).
+type Requirement struct {
+	Building support.BuildingType
+	Level    int
+	Missing  int
 }
 
 // SmithyOption is a unit's next weapon or armour level at a smithy.
@@ -1022,12 +1055,24 @@ func (v *Village) ResearchOptions() []ResearchOption {
 		if !ok {
 			continue
 		}
+		// The unit in research shows only as such (isResearch).
+		if v.Research != nil && v.Research.TroopType == t {
+			continue
+		}
 		cost, seconds, _ := support.ResearchCost(t)
 		o := ResearchOption{Type: t, Cost: cost, Seconds: support.SecondsOf(support.TicksFor(seconds, v.Speed))}
+		o.Requires = append(o.Requires, Requirement{Building: support.Academy, Level: req.AcademyLevel, Missing: max(req.AcademyLevel-academy, 0)})
+		if req.SecondaryBuilding != 0 {
+			have := v.TypeLevel(req.SecondaryBuilding)
+			o.Requires = append(o.Requires, Requirement{Building: req.SecondaryBuilding, Level: req.SecondaryLevel, Missing: max(req.SecondaryLevel-have, 0)})
+			// The catapults and the chiefs name the other building first.
+			if support.IsCatapult(t) || support.IsChief(t) {
+				o.Requires[0], o.Requires[1] = o.Requires[1], o.Requires[0]
+			}
+		}
 		switch {
-		case v.Research != nil && v.Research.TroopType == t:
-			o.Reason = "Research in progress"
 		case academy < req.AcademyLevel || v.TypeLevel(req.SecondaryBuilding) < req.SecondaryLevel:
+			o.Locked = true
 			o.Reason = "Requires: Academy level " + strconv.Itoa(req.AcademyLevel)
 			if req.SecondaryBuilding != 0 {
 				o.Reason += ", " + req.SecondaryBuilding.Name() + " level " + strconv.Itoa(req.SecondaryLevel)
@@ -1279,8 +1324,8 @@ type BuildOption struct {
 
 // BuildOptions lists what may be constructed on the empty slot: first what
 // can be built now, then what is missing requirements, as the original
-// client's "available" and "soon available" lists did. Buildings this port
-// cannot offer at all are left out.
+// client's "available" and "soon available" lists did. Buildings the
+// village can never start as it stands (support.Blocked) are left out.
 func (v *Village) BuildOptions(slot int) (available, soon []BuildOption) {
 	if !validSlot(slot) || slot <= ResourceFieldSlots || v.Slots[slot].Type != 0 {
 		return nil, nil
@@ -1289,10 +1334,10 @@ func (v *Village) BuildOptions(slot int) (available, soon []BuildOption) {
 		if !support.FitsSlot(t, slot) {
 			continue
 		}
-		missing, ok := support.Constructible(t, v, v.Tribe, v.IsCapital)
-		if !ok && (len(missing) == 1 && (missing[0] == "not available" || missing[0] == "already built")) {
+		if support.Blocked(t, v, v.Tribe, v.IsCapital) {
 			continue
 		}
+		missing, ok := support.Constructible(t, v, v.Tribe, v.IsCapital)
 		cost, _, _ := support.BuildingCost(t, 0)
 		seconds, _ := support.BuildDuration(t, 0, v.TypeLevel(support.MainBuilding))
 		o := BuildOption{Type: t, Cost: cost, Seconds: support.SecondsOf(support.TicksFor(seconds, v.Speed)), Missing: missing}

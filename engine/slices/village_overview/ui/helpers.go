@@ -23,15 +23,18 @@ func levelClass(level int, upgrading bool) string {
 // with one the tribe's wall as dorf2.tpl chose it: "d2_11" for the City
 // Wall, "d2_12" for the Earth Wall, "d2_1" for the Palisade.
 func centreClass(v *village_overview.Village) string {
-	switch v.Slots[support.WallSlot].Type {
-	case support.CityWall:
-		return "d2_11"
-	case support.EarthWall:
-		return "d2_12"
-	case support.Palisade:
-		return "d2_1"
+	// dorf2.tpl draws the wall of the player's tribe once there is one or
+	// one is being built: Roman d2_11, Teuton d2_12, Gaul d2_1.
+	if v.Slots[support.WallSlot].Type == 0 && !v.Upgrading(support.WallSlot) {
+		return "d2_0"
 	}
-	return "d2_0"
+	switch v.Tribe {
+	case support.Roman:
+		return "d2_11"
+	case support.Teutons:
+		return "d2_12"
+	}
+	return "d2_1"
 }
 
 func ticksLeft(v *village_overview.Village, job village_overview.QueueItem) int64 {
@@ -95,11 +98,21 @@ func upgradeOf(v *village_overview.Village, slot int) (upgrade, bool) {
 		Pop:     support.Population(s.Type, from+1) - support.Population(s.Type, from),
 		Seconds: support.SecondsOf(support.TicksFor(seconds, v.Speed)),
 	}
+	// Building::canBuild's order: more jobs than the workers take, then
+	// the food, the resources, then the workers on this kind of slot,
+	// which a resource field words as a "waiting loop" (code 3) and a
+	// building does not (code 2).
 	switch {
-	case v.Upgrading(slot) || v.QueueFull(slot):
+	case len(v.Queue) > 1:
 		u.Reason = "The workers are already at work."
+	case !v.FeedsBuilding(s.Type, from+1):
+		u.Reason = notEnoughFood
 	case !v.CanAfford(cost):
 		u.Reason = resourceReason(v, cost)
+	case (v.Upgrading(slot) || v.QueueFull(slot)) && slot <= village_overview.ResourceFieldSlots:
+		u.Reason = "The workers are already at work. (waiting loop)"
+	case v.Upgrading(slot) || v.QueueFull(slot):
+		u.Reason = "The workers are already at work."
 	}
 	return u, true
 }
@@ -111,6 +124,8 @@ func optionStatus(v *village_overview.Village, slot int, o village_overview.Buil
 	switch {
 	case len(o.Missing) > 0:
 		return "Requires: " + strings.Join(o.Missing, ", ")
+	case !v.FeedsBuilding(o.Type, 1):
+		return notEnoughFood
 	case v.QueueFull(slot):
 		return "The workers are already at work."
 	case !v.CanAfford(o.Cost):
@@ -118,6 +133,10 @@ func optionStatus(v *village_overview.Village, slot int, o village_overview.Buil
 	}
 	return ""
 }
+
+// notEnoughFood is the refusal when the crop would not feed the building's
+// people (ENOUGH_FOOD_EXPAND_CROPLAND).
+const notEnoughFood = "Not enough food. Expand cropland."
 
 // resourceReason says why cost cannot be paid, as upgrade.tpl did: the
 // storage is too small, the crop production is negative, or when the
@@ -175,9 +194,9 @@ func demolitionTicksLeft(v *village_overview.Village) int64 {
 // storageUnits names what a storage building holds.
 func storageUnits(buildingType support.BuildingType) string {
 	if buildingType == support.Granary || buildingType == support.GreatGranary {
-		return "crop units"
+		return "Crop units"
 	}
-	return "resource units"
+	return "Resource units"
 }
 
 func batchTicksLeft(v *village_overview.Village, b village_overview.TrainingBatch) int64 {
@@ -194,36 +213,40 @@ func ticksUntil(v *village_overview.Village, endTick int64) int64 {
 	return 0
 }
 
-// attributeLabel names a building's attribute and its unit, as the
-// original build pages did.
-func attributeLabel(buildingType support.BuildingType) (label, unit string, ok bool) {
+// attributeLabels are a building's attribute rows as its
+// Templates/Build/<gid>.tpl labelled them (the language file's CURRENT_* and
+// *_LEVEL texts): the label of the current value, the one of the value at
+// the next level (followed by the level), and the unit.
+type attributeLabels struct{ Now, AtLevel, Unit string }
+
+func attributeLabel(buildingType support.BuildingType) (attributeLabels, bool) {
 	switch buildingType {
 	case support.Sawmill:
-		return "lumber bonus", "percent", true
+		return attributeLabels{"Current wood bonus:", "Wood bonus at level", "Percent"}, true
 	case support.Brickyard:
-		return "clay bonus", "percent", true
+		return attributeLabels{"Current clay bonus:", "Clay bonus at level", "Percent"}, true
 	case support.IronFoundry:
-		return "iron bonus", "percent", true
+		return attributeLabels{"Current iron bonus:", "Iron bonus at level", "Percent"}, true
 	case support.GrainMill, support.Bakery:
-		return "crop bonus", "percent", true
+		return attributeLabels{"Current crop bonus:", "Crop bonus at level", "Percent"}, true
 	case support.TournamentSquare:
-		return "speed bonus", "percent", true
+		return attributeLabels{"Current speed bonus:", "Speed bonus at level", "Percent"}, true
 	case support.Cranny:
-		return "hidden units", "units", true
+		return attributeLabels{"Currently hidden units per resource:", "Hidden units per resource at level", "units"}, true
 	case support.CityWall, support.EarthWall, support.Palisade:
-		return "defence bonus", "percent", true
+		return attributeLabels{"Defence Bonus now:", "Defence Bonus at level", "Percent"}, true
 	case support.StonemasonsLodge:
-		return "durability", "percent", true
+		return attributeLabels{"Current stability bonus:", "Stability bonus at level", "Percent"}, true
 	case support.Brewery:
-		return "attack bonus", "percent", true
+		return attributeLabels{"Current bonus:", "Bonus at level", "Percent"}, true
 	case support.Trapper:
-		return "traps", "traps", true
+		return attributeLabels{"Current maximum traps to train:", "Maximum traps to train at level", "Traps"}, true
 	case support.GreatWorkshop:
-		return "training time", "percent", true
+		return attributeLabels{"Current training time:", "Training time at level", "Percent"}, true
 	case support.TradeOffice:
-		return "merchant capacity", "percent", true
+		return attributeLabels{"Current merchant load:", "Merchant load at level", "Percent"}, true
 	}
-	return "", "", false
+	return attributeLabels{}, false
 }
 
 func fmtAttr(v float64) string {
@@ -231,13 +254,6 @@ func fmtAttr(v float64) string {
 		return strconv.FormatInt(int64(v), 10)
 	}
 	return strconv.FormatFloat(v, 'f', 2, 64)
-}
-
-func capitalize(s string) string {
-	if s == "" {
-		return s
-	}
-	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 // Culture is what the Residence page shows of the player's culture points:
@@ -522,4 +538,63 @@ func secondTargetName(m village_overview.TroopMovement) string {
 		return "-"
 	}
 	return targetName(m.CatapultTarget2)
+}
+
+// fieldLayoutClass is the class of dorf1's village map, "f1".."f12" by the
+// village's resource field layout (field.tpl's "f<vtype>"), which picks the
+// background the fields are drawn on.
+func fieldLayoutClass(v *village_overview.Village) string {
+	var types [village_overview.ResourceFieldSlots]support.BuildingType
+	for i := range types {
+		types[i] = v.Slots[i+1].Type
+	}
+	return "f" + itoa(support.ResourceFieldLayoutID(types))
+}
+
+// optionSprite is the picture of a building on the new building list and
+// its build page's logo: avaliable/rallypoint.tpl and Build/16.tpl drew
+// the rally point without the building class the others have.
+func optionSprite(buildingType support.BuildingType) string {
+	if buildingType == support.RallyPoint {
+		return spriteClass(buildingType, false)
+	}
+	return "building " + spriteClass(buildingType, false)
+}
+
+// splitResearch parts the Academy's units into those it can research now
+// and those still waiting for buildings (the Prerequisites table).
+func splitResearch(options []village_overview.ResearchOption) (available, locked []village_overview.ResearchOption) {
+	for _, o := range options {
+		if o.Locked {
+			locked = append(locked, o)
+		} else {
+			available = append(available, o)
+		}
+	}
+	return available, locked
+}
+
+// researchBusy marks a unit the Academy cannot start while another
+// research runs (RESEARCH_IN_PROGRESS).
+const researchBusy = "busy"
+
+// researchHint is what 22_<tribe>.tpl said of a research it could not
+// start: a note under the costs and the action cell's words (markup, from
+// the language file). Both are empty when it can start.
+func researchHint(v *village_overview.Village, o village_overview.ResearchOption) (note, act string) {
+	capacity := v.Capacity()
+	switch {
+	case o.Cost[0] > capacity[0] || o.Cost[1] > capacity[1] || o.Cost[2] > capacity[2]:
+		return "Expand warehouse", "Expand<br>warehouse"
+	case o.Cost[3] > capacity[3]:
+		return "Expand granary", "Expand<br>granary"
+	case !v.CanAfford(o.Cost):
+		if v.Production()[3] <= 0 {
+			return "Your crop production is negative, you'll neaver reach the amount of requested resources.", "Too few<br>resources"
+		}
+		return strings.Replace(resourceReason(v, o.Cost), "Enough resources in ", "Enough resources ", 1), "Too few<br>resources"
+	case v.Research != nil:
+		return "", researchBusy
+	}
+	return "", ""
 }

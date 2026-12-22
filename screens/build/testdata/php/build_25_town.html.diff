@@ -1,0 +1,181 @@
+--- php
++++ go
+ div.wrapper
+-  img#msfilter
+   div#dynamic_header
+   div#header
+     div#mtop
+  …
+       p
+         a → /
+           "Homepage"
+-        a → #
+-          "Manual"
+         a → spieler?uid
+           "Profile"
+-        a → logout
+-          "Logout"
+       p
+         a → allianz?s
+           "Forum"
+       p
+         a → plus?id
++          "Travian"
+-          "TravianZ"
+           b
+             span.plus_g
+               "P"
+  …
+               "u"
+             span.plus_o
+               "s"
+-        a → spieler?uid
+-          "Support"
+     div#content.build
+       div#build.gid23
+         a.build_logo → #
+  …
+           span.none
+             "Not enough food. Expand cropland."
+     div#side_info
+-      div#anm
+-      div#qge
+-        img alt="To the task" title="To the task"
+     div.clear
++  div.footer-stopper
++  div.clear
++  div#footer
++    div#mfoot
++      div.footer-menu
++        center
++          div.copyright
++            "© # - # Travian All rights reserved"
++    div#cfoot
++  div#res
++    div#resWrap
++      table
++        tbody
++          tr
++            td
++              img.r1 alt="Lumber" title="Lumber"
++            td#l4 title="#"
++              "#/#"
++            td
++              img.r2 alt="Clay" title="Clay"
++            td#l3 title="#"
++              "#/#"
++            td
++              img.r3 alt="Iron" title="Iron"
++            td#l2 title="#"
++              "#/#"
++            td
++              img.r4 alt="Crop" title="Crop"
++            td#l1 title="-#"
++              "#/#"
++            td
++              img.r5 alt="Crop consumption" title="Crop consumption"
++            td
++              "#/#"
++      table
++        tbody
++          tr
++            td
++            td
++            td
++            td
++            td
++            td
++              font
++                img alt="Remaining gold" title="You currently have: # gold"
++                "#"
++                span
++                  span
++                    "G"
++                  span
++                    "o"
++                  span
++                    "l"
+-    div.footer-stopper
+-    div.clear
+-    div#footer
+-      div#mfoot
+-        div.footer-menu
+-          center
+-            div.copyright
+-              "© # - # Golden All rights reserved"
+-            div.copyright
+-              "Server running on:"
+-              a → version
+-                b
+-                  font
+-                    "v.#.#.#"
+-      div#cfoot
+-    div#res
+-      div#resWrap
+-        table
+-          tbody
+-            tr
+-              td
+-                img.r1 alt="Lumber" title="Lumber"
+-              td#l4 title="#"
+-                "#/#"
+-              td
+-                img.r2 alt="Clay" title="Clay"
+-              td#l3 title="#"
+-                "#/#"
+-              td
+-                img.r3 alt="Iron" title="Iron"
+-              td#l2 title="#"
+-                "#/#"
+-              td
+-                img.r4 alt="Crop" title="Crop"
+-              td#l1 title="-#"
+-                "#/#"
+-              td
+-                img.r5 alt="Crop consumption" title="Crop consumption"
+-              td
+-                "#/#"
+-        table
+-          tbody
+-            tr
+-              td
+-              td
+-              td
+-              td
+-              td
+-              td
+-                font
+-                  img alt="Remaining gold" title="You currently have: # gold"
+-                  "#"
+                   span
++                    "d"
++  div#stime
++    div#ltime
++      div#ltimeWrap
++        "Calculated in"
++        b
++          "#"
++        "ms"
++        "Server time:"
++        span#tp1.b
++          "#:#:#"
++  div#ce
+-                    span
+-                      "G"
+-                    span
+-                      "o"
+-                    span
+-                      "l"
+-                    span
+-                      "d"
+-    div#stime
+-      div#ltime
+-        div#ltimeWrap
+-          "Calculated in"
+-          b
+-            "#"
+-          "ms"
+-          "Server time:"
+-          span#tp1.b
+-            "#:#:#"
+-    div#ce

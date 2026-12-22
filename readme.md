@@ -65,7 +65,6 @@ A Travian 3.5 clone built with CQRS and Event Sourcing in Go.
 | `ResourcesTransferredEvent` | Sends resources via merchants to another village | Player sends resources through marketplace |
 | `ResourcesReceivedEvent` | Receives resources from trade or raid return | Merchants arrive with traded/raided goods |
 | `ResourcesRaidedEvent` | Resources stolen by attacking troops | Successful raid calculates loot based on carry capacity |
-| `ResourcesOverflowEvent` | Resources lost due to storage capacity limit | Production exceeds warehouse/granary capacity |
 
 ### Troop Training Events
 

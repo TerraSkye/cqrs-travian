@@ -5,26 +5,23 @@ package ui
 
 import (
 	"cqrs-travian/engine/support"
-	"strconv"
 )
 
-// FinishNow renders the link under the build queue that completes every
-// job for gold, or "too little gold" when the player cannot pay. The
-// integrator places it below village_overview/ui's BuildQueue; back
-// ("dorf1" or "dorf2") is the page the player lands on afterwards, empty
-// for the Plus menu.
+// confirmFinish is the legacy's question before paying (FINISH_GOLD).
+const confirmFinish = "Finish all construction and research orders in this village immediately for 2 Gold?"
+
+// FinishNow renders the clock in the build queue's heading that completes
+// every job for gold (Building.tpl's buildingFinish link), after asking;
+// nothing when the player cannot pay. The integrator passes it as
+// village_overview/ui's BuildQueue children; back ("dorf1" or "dorf2") is
+// the page the player lands on afterwards.
 templ FinishNow(worldPath string, gold int, back string) {
-	<p class="gold_finish">
-		if gold >= support.FinishConstructionPrice {
-			<form method="post" action={ templ.URL(worldPath + "/plus/finish") } class="build_form">
-				if back != "" {
-					<input type="hidden" name="back" value={ back }/>
-				}
-				<a class="build" href="#" onclick="this.closest('form').submit(); return false;">Complete all construction orders now</a>
-				<span class="none">(costs: <img src="/assets/img/x.gif" class="gold_g" alt="Gold" title="Gold"/><b>{ strconv.Itoa(support.FinishConstructionPrice) }</b>)</span>
-			</form>
-		} else {
-			<span class="none">Complete all construction orders now (costs: <img src="/assets/img/x.gif" class="gold" alt="Gold" title="Gold"/><b>{ strconv.Itoa(support.FinishConstructionPrice) }</b>, too little gold)</span>
-		}
-	</p>
+	if gold >= support.FinishConstructionPrice {
+		<form method="post" action={ templ.URL(worldPath + "/plus/finish") } class="build_form">
+			if back != "" {
+				<input type="hidden" name="back" value={ back }/>
+			}
+			<a href="#" onclick={ templ.JSUnsafeFuncCall("if (confirm('" + confirmFinish + "')) this.closest('form').submit(); return false;") } title={ confirmFinish }><img class="clock" alt={ confirmFinish } src="/assets/img/x.gif"/></a>
+		</form>
+	}
 }

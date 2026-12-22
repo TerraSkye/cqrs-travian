@@ -1,0 +1,375 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html>
+<head>
+	<title>Golden - Messages</title>
+   <link rel="shortcut icon" href="favicon.ico"/>
+	<meta http-equiv="cache-control" content="max-age=0" />
+	<meta http-equiv="pragma" content="no-cache" />
+	<meta http-equiv="expires" content="0" />
+	<meta http-equiv="imagetoolbar" content="no" />
+	<meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+	<meta name="X-UA-Compatible" content="IE=8" />
+	<script src="mt-full.js?f4b7d" type="text/javascript"></script>
+	<script src="unx.js?f4b7d" type="text/javascript"></script>
+	<script src="new.js?f4b7d" type="text/javascript"></script>
+	<link href="gpack/travian_default/lang/en/lang.css?f4b7d" rel="stylesheet" type="text/css" />
+	<link href="gpack/travian_default/lang/en/compact.css?f4b7i" rel="stylesheet" type="text/css" />
+	
+	<link href='gpack/travian_default/travian.css?e21d2' rel='stylesheet' type='text/css' />
+	<link href='gpack/travian_default/lang/en/lang.css?e21d2' rel='stylesheet' type='text/css' />	<script type="text/javascript">
+
+		window.addEvent('domready', start);
+	</script>
+</head>
+
+
+<body class="v35 ie ie8">
+<div class="wrapper">
+<img style="filter:chroma();" src="img/x.gif" id="msfilter" alt="" />
+<div id="dynamic_header">
+	</div>
+
+<div id="header">
+    <div id="mtop">
+        <a href="dorf1.php" id="n1" accesskey="1"><img src="img/x.gif" title="Village overview" alt="Village overview" /></a>
+        <a href="dorf2.php" id="n2" accesskey="2"><img src="img/x.gif" title="Village centre" alt="Village centre" /></a>
+        <a href="karte.php" id="n3" accesskey="3"><img src="img/x.gif" title="Map" alt="Map" /></a>
+        <a href="statistiken.php" id="n4" accesskey="4"><img src="img/x.gif" title="Statistics" alt="Statistics" /></a>
+                  <div id="n5" class="i2">
+            <a href="berichte.php" accesskey="5"><img src="img/x.gif" class="l" title="Reports" alt="Reports"/></a>
+            <a href="nachrichten.php" accesskey="6"><img src="img/x.gif" class="r" title="Messages" alt="Messages" /></a>
+        </div>
+
+		        <a href="plus.php" id="plus">
+        <span class="plus_text">
+            <span class="plus_g">P</span>
+            <span class="plus_o">l</span>
+            <span class="plus_g">u</span>
+            <span class="plus_o">s</span>
+       </span><img src="img/x.gif" id="btn_plus" class="inactive" title="Plus menu" alt="Plus menu" /></a>
+       <style>
+
+.day_image {
+    background-image: url("../gpack/travian_default/img/l/day.gif");
+width: 18px;
+height:18px;
+}
+.night_image {
+      background-image: url("../gpack/travian_default/img/l/night.gif");
+width: 18px;
+height:18px;
+}
+  #container {
+    width: 30px;
+    height: 60px;
+    position: relative;
+  }
+  #wrapper > #container {
+    display: table;
+    position: static;
+  }
+  #container div {
+    position: absolute;
+    top: 50%;
+  }
+  #container div div {
+    position: relative;
+    top: -50%;
+  }
+  #container > div {
+    display: table-cell;
+    vertical-align: middle;
+    position: static;
+  }
+</style>
+<div id="wrapper">
+  <div id="container">
+ <div><div><p><img src="img/x.gif" style="display: block; margin: 0 auto; vertical-align:middle;" class="day_image"  /></p></div></div>
+  </div>
+</div>
+        <div class="clear"></div>
+    </div>
+</div>
+
+<div id="mid">
+
+    <div id="side_navi">
+        <a id="logo" href="http://127.0.0.1:8088/" name="logo"><img src="img/x.gif"  alt="Travian"></a>
+
+
+        <p><a href="http://127.0.0.1:8088/">Homepage</a> <a href="#" onclick="return Popup(0,0,1);">Manual</a> <a href="spieler.php?uid=6">Profile</a>   <a href="logout.php">Logout</a></p>
+        <p>
+            <a href="allianz.php?s=2">Forum</a>
+        </p>
+        <p>
+		    			<a href="plus.php?id=3"><!--Golden-->TravianZ <b><span class="plus_g">P</span><span class="plus_o">l</span><span class="plus_g">u</span><span class="plus_o">s</span></b></a>
+                        <a href="spieler.php?uid=1">Support</a>
+                    </p>
+		    </div></body>
+</html>
+<div id="content"  class="messages">
+<h1>Messages</h1>
+<div id="textmenu">
+   <a href="nachrichten.php" >Inbox</a>
+ | <a href="nachrichten.php?t=1" class="selected" >Write</a>
+ | <a href="nachrichten.php?t=2"  >Sent</a>
+ </div><script language="JavaScript" type="text/javascript">
+		function setReceiver(name) {
+			document.getElementById('receiver').value = name;
+			copyElement('receiver');
+		}
+
+		function closeFriendsList() {
+			document.getElementById('adressbook').className = 'hide';
+		}
+
+		function toggleFriendsList() {
+			var book = document.getElementById('adressbook');
+			if (book.className == 'hide')
+				book.className = '';
+			else
+				book.className = 'hide';
+		}
+
+		function copyElement(element) {
+			/*if (element == 'receiver') {
+				document.getElementById('copy_receiver').value = document.getElementById('receiver').value;
+			} else if (element == 'subject') {
+				document.getElementById('copy_subject').value = document.getElementById('subject').value;
+			} else if (element == 'body') {
+				document.getElementById('copy_img').value = document.getElementById('message').value;
+			}*/
+		}
+
+		function submitDefault (type,uid) {
+			var book = document.abform;
+			book.sbmtype.value = type;
+			book.sbmvalue.value = uid;
+			book.submit();
+		}
+
+	</script>
+<div id="write_head" class="msg_head"></div>
+<div id="write_content" class="msg_content">
+	<form method="post" action="nachrichten.php" accept-charset="UTF-8" name="msg">
+	<input type="hidden" name="c" value="3e9" />
+	<input type="hidden" name="p" value="" />
+		<img src="img/x.gif" id="label" class="send" alt="" />
+	<div id="heading">
+		<input class="text" type="text" name="an" id="receiver" value="" maxlength="20" onkeyup="copyElement('receiver')" tabindex=1; /><br />
+<input class="text" type="text" name="be" id="subject" value="" maxlength="35" onkeyup="copyElement('subject')" tabindex=2/>
+	</div>
+<a id="adbook" href="#" onclick="toggleFriendsList(); return false;"><img src="img/x.gif" alt="Addressbook" title="Addressbook" /></a>
+<div class="clear"></div>
+<div class="line"></div>
+
+			<div bbArea="message" id="message_container" name="message_container">
+				<div id="message_toolbar" name="message_toolbar">
+					<a href="javascript:void(0);" bbType="d" bbTag="b" ><div title="bold" alt="bold" class="bbButton bbBold"></div></a>
+					<a href="javascript:void(0);" bbType="d" bbTag="i" ><div title="italic" alt="italic" class="bbButton bbItalic"></div></a>
+					<a href="javascript:void(0);" bbType="d" bbTag="u" ><div title="underline" alt="underline" class="bbButton bbUnderscore"></div></a>
+					<a href="javascript:void(0);" bbType="d" bbTag="alliance0" ><div title="alliance" alt="alliance" class="bbButton bbAlliance"></div></a>
+					<a href="javascript:void(0);" bbType="d" bbTag="player0" ><div title="player" alt="player" class="bbButton bbPlayer"></div></a>
+					<a href="javascript:void(0);" bbType="d" bbTag="coor0" ><div title="coordinates" alt="coordinates" class="bbButton bbCoordinate" onclick="this.form.submit(); window.location.href = '?t=1&coor=1';"></div></a>
+					<a href="javascript:void(0);" bbType="d" bbTag="report0" ><div title="report" alt="report" class="bbButton bbReport"></div></a>
+					<a href="javascript:void(0);" bbWin="resources" id="message_resourceButton"><div title="resources" alt="resources" class="bbButton bbResource"></div></a>
+					<a href="javascript:void(0);" bbWin="smilies" id="message_smilieButton"><div title="smilies" alt="smilies" class="bbButton bbSmilie"></div></a>
+					<a href="javascript:void(0);" bbWin="troops" id="message_troopButton"><div title="troops" alt="troops" class="bbButton bbTroop"></div></a>
+					<a href="javascript:void(0);" id="message_previewButton" bbArea="message">
+					<div title="preview" alt="preview" class="bbButton bbPreview"></div>
+					</a>
+					<div class="clear"></div>
+					<div id="message_toolbarWindows">
+						<div id="message_resources" name="message_resources"><a href="javascript:void(0);" bbType="o" bbTag="l" ><img src="img/x.gif" class="r1" title="Lumber" alt="Lumber" /></a><a href="javascript:void(0);" bbType="o" bbTag="cl" ><img src="img/x.gif" class="r2" title="Clay" alt="Clay" /></a><a href="javascript:void(0);" bbType="o" bbTag="i" ><img src="img/x.gif" class="r3" title="Iron" alt="Iron" /></a><a href="javascript:void(0);" bbType="o" bbTag="c" ><img src="img/x.gif" class="r4" title="Crop" alt="Crop" /></a></div>
+						<div id="message_smilies" name="message_smilies"><a href="javascript:void(0);"  bbType="s" bbTag="*aha*" ><img class="smiley aha" src="img/x.gif" alt="*aha*" title="*aha*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*angry*" ><img class="smiley angry" src="img/x.gif" alt="*angry*" title="*angry*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*cool*" ><img class="smiley cool" src="img/x.gif" alt="*cool*" title="*cool*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*cry*" ><img class="smiley cry" src="img/x.gif" alt="*cry*" title="*cry*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*cute*" ><img class="smiley cute" src="img/x.gif" alt="*cute*" title="*cute*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*depressed*" ><img class="smiley depressed" src="img/x.gif" alt="*depressed*" title="*depressed*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*eek*" ><img class="smiley eek" src="img/x.gif" alt="*eek*" title="*eek*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*ehem*" ><img class="smiley ehem" src="img/x.gif" alt="*ehem*" title="*ehem*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*emotional*" ><img class="smiley emotional" src="img/x.gif" alt="*emotional*" title="*emotional*" /></a><a href="javascript:void(0);"  bbType="s" bbTag=":D" ><img class="smiley grin" src="img/x.gif" alt=":D" title=":D" /></a><a href="javascript:void(0);"  bbType="s" bbTag=":)" ><img class="smiley happy" src="img/x.gif" alt=":)" title=":)" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*hit*" ><img class="smiley hit" src="img/x.gif" alt="*hit*" title="*hit*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*hmm*" ><img class="smiley hmm" src="img/x.gif" alt="*hmm*" title="*hmm*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*hmpf*" ><img class="smiley hmpf" src="img/x.gif" alt="*hmpf*" title="*hmpf*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*hrhr*" ><img class="smiley hrhr" src="img/x.gif" alt="*hrhr*" title="*hrhr*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*huh*" ><img class="smiley huh" src="img/x.gif" alt="*huh*" title="*huh*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*lazy*" ><img class="smiley lazy" src="img/x.gif" alt="*lazy*" title="*lazy*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*love*" ><img class="smiley love" src="img/x.gif" alt="*love*" title="*love*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*nocomment*" ><img class="smiley nocomment" src="img/x.gif" alt="*nocomment*" title="*nocomment*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*noemotion*" ><img class="smiley noemotion" src="img/x.gif" alt="*noemotion*" title="*noemotion*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*notamused*" ><img class="smiley notamused" src="img/x.gif" alt="*notamused*" title="*notamused*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*pout*" ><img class="smiley pout" src="img/x.gif" alt="*pout*" title="*pout*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*redface*" ><img class="smiley redface" src="img/x.gif" alt="*redface*" title="*redface*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*rolleyes*" ><img class="smiley rolleyes" src="img/x.gif" alt="*rolleyes*" title="*rolleyes*" /></a><a href="javascript:void(0);"  bbType="s" bbTag=":(" ><img class="smiley sad" src="img/x.gif" alt=":(" title=":(" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*shy*" ><img class="smiley shy" src="img/x.gif" alt="*shy*" title="*shy*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*smile*" ><img class="smiley smile" src="img/x.gif" alt="*smile*" title="*smile*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*tongue*" ><img class="smiley tongue" src="img/x.gif" alt="*tongue*" title="*tongue*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*veryangry*" ><img class="smiley veryangry" src="img/x.gif" alt="*veryangry*" title="*veryangry*" /></a><a href="javascript:void(0);"  bbType="s" bbTag="*veryhappy*" ><img class="smiley veryhappy" src="img/x.gif" alt="*veryhappy*" title="*veryhappy*" /></a><a href="javascript:void(0);"  bbType="s" bbTag=";)" ><img class="smiley wink" src="img/x.gif" alt=";)" title=";)" /></a></div>
+						<div id="message_troops" name="message_troops"><a href="javascript:void(0);" bbType="o" bbTag="tid1" ><img class="unit u1" src="img/x.gif"  title="Legionnaire" alt="Legionnaire" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid2" ><img class="unit u2" src="img/x.gif"  title="Praetorian" alt="Praetorian" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid3" ><img class="unit u3" src="img/x.gif"  title="Imperian" alt="Imperian" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid4" ><img class="unit u4" src="img/x.gif"  title="Equites Legati" alt="Equites Legati" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid5" ><img class="unit u5" src="img/x.gif"  title="Equites Imperatoris" alt="Equites Imperatoris" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid6" ><img class="unit u6" src="img/x.gif"  title="Equites Caesaris" alt="Equites Caesaris" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid7" ><img class="unit u7" src="img/x.gif"  title="Battering Ram" alt="Battering Ram" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid8" ><img class="unit u8" src="img/x.gif"  title="Fire Catapult" alt="Fire Catapult" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid9" ><img class="unit u9" src="img/x.gif"  title="Senator" alt="Senator" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid10" ><img class="unit u10" src="img/x.gif"  title="Settler" alt="Settler" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid11" ><img class="unit u11" src="img/x.gif"  title="Clubswinger" alt="Clubswinger" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid12" ><img class="unit u12" src="img/x.gif"  title="Spearman" alt="Spearman" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid13" ><img class="unit u13" src="img/x.gif"  title="Axeman" alt="Axeman" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid14" ><img class="unit u14" src="img/x.gif"  title="Scout" alt="Scout" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid15" ><img class="unit u15" src="img/x.gif"  title="Paladin" alt="Paladin" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid16" ><img class="unit u16" src="img/x.gif"  title="Teutonic Knight" alt="Teutonic Knight" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid17" ><img class="unit u17" src="img/x.gif"  title="Ram" alt="Ram" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid18" ><img class="unit u18" src="img/x.gif"  title="Catapult" alt="Catapult" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid19" ><img class="unit u19" src="img/x.gif"  title="Chief" alt="Chief" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid20" ><img class="unit u20" src="img/x.gif"  title="Settler" alt="Settler" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid21" ><img class="unit u21" src="img/x.gif"  title="Phalanx" alt="Phalanx" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid22" ><img class="unit u22" src="img/x.gif"  title="Swordsman" alt="Swordsman" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid23" ><img class="unit u23" src="img/x.gif"  title="Pathfinder" alt="Pathfinder" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid24" ><img class="unit u24" src="img/x.gif"  title="Theutates Thunder" alt="Theutates Thunder" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid25" ><img class="unit u25" src="img/x.gif"  title="Druidrider" alt="Druidrider" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid26" ><img class="unit u26" src="img/x.gif"  title="Haeduan" alt="Haeduan" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid27" ><img class="unit u27" src="img/x.gif"  title="Ram" alt="Ram" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid28" ><img class="unit u28" src="img/x.gif"  title="Trebuchet" alt="Trebuchet" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid29" ><img class="unit u29" src="img/x.gif"  title="Chieftain" alt="Chieftain" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid30" ><img class="unit u30" src="img/x.gif"  title="Settler" alt="Settler" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid31" ><img class="unit u31" src="img/x.gif"  title="Rat" alt="Rat" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid32" ><img class="unit u32" src="img/x.gif"  title="Spider" alt="Spider" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid33" ><img class="unit u33" src="img/x.gif"  title="Snake" alt="Snake" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid34" ><img class="unit u34" src="img/x.gif"  title="Bat" alt="Bat" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid35" ><img class="unit u35" src="img/x.gif"  title="Wild Boar" alt="Wild Boar" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid36" ><img class="unit u36" src="img/x.gif"  title="Wolf" alt="Wolf" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid37" ><img class="unit u37" src="img/x.gif"  title="Bear" alt="Bear" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid38" ><img class="unit u38" src="img/x.gif"  title="Crocodile" alt="Crocodile" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid39" ><img class="unit u39" src="img/x.gif"  title="Tiger" alt="Tiger" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid40" ><img class="unit u40" src="img/x.gif"  title="Elephant" alt="Elephant" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid41" ><img class="unit u41" src="img/x.gif"  title="Pikeman" alt="Pikeman" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid42" ><img class="unit u42" src="img/x.gif"  title="Thorned Warrior" alt="Thorned Warrior" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid43" ><img class="unit u43" src="img/x.gif"  title="Guardsman" alt="Guardsman" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid44" ><img class="unit u44" src="img/x.gif"  title="Birds Of Prey" alt="Birds Of Prey" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid45" ><img class="unit u45" src="img/x.gif"  title="Axerider" alt="Axerider" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid46" ><img class="unit u46" src="img/x.gif"  title="Natarian Knight" alt="Natarian Knight" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid47" ><img class="unit u47" src="img/x.gif"  title="War Elephant" alt="War Elephant" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid48" ><img class="unit u48" src="img/x.gif"  title="Ballista" alt="Ballista" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid49" ><img class="unit u49" src="img/x.gif"  title="Natarian Emperor" alt="Natarian Emperor" /></a><a href="javascript:void(0);" bbType="o" bbTag="tid50" ><img class="unit u50" src="img/x.gif"  title="Settler" alt="Settler" /></a><a href="javascript:void(0);" bbType="o" bbTag="hero" ><img class="unit uhero" src="img/x.gif" title="Hero" alt="Hero" /></a></div>
+					</div>
+				</div>
+				<div class="line bbLine"></div>
+	
+				<textarea id="message" name="message" onkeyup="copyElement('body')" tabindex="3" class="textarea write message"></textarea>
+				<div id="message_preview" name="message_preview" class="message"></div>
+			</div>
+			
+				<script>
+				var bbEditor = new BBEditor("message");
+			</script>
+					<p class="btn">
+		<input type="hidden" name="ft" value="m2" />
+		<button name="delmsg" value="" id="btn_save" class="trav_buttons" onclick="this.disabled=true;this.form.submit();" tabindex="4">Send</button>
+			</p>
+	</form>
+	<div id="adressbook" class="hide"><h2>Addressbook</h2>
+    <form method="post" action="nachrichten.php">
+	<input type="hidden" name="ft" value="m7" />
+	<input type="hidden" name="myid" value="6" />
+ <table cellpadding="1" cellspacing="1" id="friendlist">
+<tr><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends0" value="" maxlength="20" />
+  </td>
+  <td class="on"></td><td></td><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends1" value="" maxlength="20" />
+  </td>
+  <td class="on"></td></tr><tr><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends2" value="" maxlength="20" />
+  </td>
+  <td class="on"></td><td></td><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends3" value="" maxlength="20" />
+  </td>
+  <td class="on"></td></tr><tr><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends4" value="" maxlength="20" />
+  </td>
+  <td class="on"></td><td></td><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends5" value="" maxlength="20" />
+  </td>
+  <td class="on"></td></tr><tr><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends6" value="" maxlength="20" />
+  </td>
+  <td class="on"></td><td></td><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends7" value="" maxlength="20" />
+  </td>
+  <td class="on"></td></tr><tr><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends8" value="" maxlength="20" />
+  </td>
+  <td class="on"></td><td></td><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends9" value="" maxlength="20" />
+  </td>
+  <td class="on"></td></tr><tr><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends10" value="" maxlength="20" />
+  </td>
+  <td class="on"></td><td></td><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends11" value="" maxlength="20" />
+  </td>
+  <td class="on"></td></tr><tr><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends12" value="" maxlength="20" />
+  </td>
+  <td class="on"></td><td></td><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends13" value="" maxlength="20" />
+  </td>
+  <td class="on"></td></tr><tr><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends14" value="" maxlength="20" />
+  </td>
+  <td class="on"></td><td></td><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends15" value="" maxlength="20" />
+  </td>
+  <td class="on"></td></tr><tr><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends16" value="" maxlength="20" />
+  </td>
+  <td class="on"></td><td></td><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends17" value="" maxlength="20" />
+  </td>
+  <td class="on"></td></tr><tr><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends18" value="" maxlength="20" />
+  </td>
+  <td class="on"></td><td></td><td class="end"></td>
+  <td class="pla">
+    <input class="text" type="text" name="addfriends19" value="" maxlength="20" />
+  </td>
+  <td class="on"></td></tr>  </tr></table>
+  <p class="btn">
+  <input type="image" value="" name="s1" id="btn_save" class="dynamic_img" src="img/x.gif" alt="save" />  
+  </p>
+  </form><a href="#" onclick="closeFriendsList(); return false;"><img src="img/x.gif" id="close" alt="close adressbook" title="close adressbook"/></a></div></div>
+<div id="write_foot" class="msg_foot">
+</div>
+<br />
+<span style="color: #DD0000"><b>Warning:</b> you can't use the values <b>[message]</b> or <b>[/message]</b> in your message because it can cause problem with bbcode system.</span>
+</div>
+
+<br /><br /><br /><br /><div id="side_info">
+<div id="anm" style="width:120px; height:140px; visibility:hidden;"></div>
+<div id="qge">
+        <img onclick="qst_handle();" src="gpack/travian_default/img/q/l1g.jpg" title="To the task" style="height:174px" alt="To the task" />
+    </div>
+<script type="text/javascript">
+      quest.number=null;
+                      quest.last = 30;
+                  cache_preload = new Image();
+ cache_preload.src = "img/x.gif";
+ cache_preload.className = "wood";
+</script>                        
+<br><br><br><br></div>
+<div class="clear"></div>
+</div>
+<div class="footer-stopper"></div>
+<div class="clear"></div>
+
+<div id="footer">
+    <div id="mfoot">
+        <div class="footer-menu">
+            <center><br />
+            <div class="copyright">&copy; 2010 - 2026 Golden All rights reserved</div>
+            <div class="copyright">Server running on: <a href="version.php"><b><font color="Red">v.8.3.5</font></b></a>
+            </div>
+        </div>
+    </div></center>
+    <div id="cfoot">
+    </div>
+</div>
+
+
+<div id="res">
+<div id="resWrap">
+
+	<table cellpadding="1" cellspacing="1">
+		<tr>
+							<td><img src="img/x.gif" class="r1" alt="Lumber" title="Lumber" /></td>
+				<td id="l4" title="8">788/1200</td>
+							<td><img src="img/x.gif" class="r2" alt="Clay" title="Clay" /></td>
+				<td id="l3" title="8">788/1200</td>
+							<td><img src="img/x.gif" class="r3" alt="Iron" title="Iron" /></td>
+				<td id="l2" title="8">788/1200</td>
+							<td><img src="img/x.gif" class="r4" alt="Crop" title="Crop" /></td>
+											<td id="l1" title="-20">654/1200</td>
+														<td><img src="img/x.gif" class="r5" alt="Crop consumption" title="Crop consumption" /></td>
+			<td>32/12</td>
+		</tr>
+	</table>
+	<table cellpadding="1" cellspacing="1">
+		<tr>
+
+				<td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
+                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
+                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
+                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
+        <td></td>
+			<td><font color="#B3B3B3"><img src="gpack/travian_default/img/a/gold_g.gif" alt="Remaining gold" title="You currently have: 0 gold"/> 0 <span><span>G</span><span>o</span><span>l</span><span>d</span></span></font>			</td>
+
+
+
+
+		</tr>
+	</table>
+    </div>
+</div>
+<div id="stime">
+<div id="ltime">
+<div id="ltimeWrap">
+Calculated in <b>18</b> ms
+
+<br />Server time: <span id="tp1" class="b">15:54:08</span>
+</div>
+	</div>
+</div>
+<div id="ce"></div>
+</body>
+</html>

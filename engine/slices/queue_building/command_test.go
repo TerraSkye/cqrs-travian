@@ -16,13 +16,15 @@ var (
 	otherPlayerID = uuid.MustParse("00000000-0000-0000-0000-000000000004")
 )
 
-// villageCreatedEvent returns a VillageCreated event for a given tribe.
+// villageCreatedEvent returns a VillageCreated event for a given tribe,
+// with the 4-4-4-6 fields, whose crop feeds the first buildings.
 func villageCreatedEvent(tribe support.Tribe) *events.VillageCreated {
 	return &events.VillageCreated{
-		WorldID:   testWorldID,
-		VillageID: testVillageID,
-		PlayerID:  testPlayerID,
-		Tribe:     tribe,
+		WorldID:             testWorldID,
+		VillageID:           testVillageID,
+		PlayerID:            testPlayerID,
+		Tribe:               tribe,
+		ResourceFieldLayout: support.ResourceFieldLayout(3),
 	}
 }
 
@@ -221,7 +223,7 @@ func TestQueueBuilding_Guard_QueueFull_NonRoman(t *testing.T) {
 		VillageID:    testVillageID,
 		PlayerID:     testPlayerID,
 		Slot:         2, // try to queue another field
-		BuildingType: support.ClayPit,
+		BuildingType: support.ResourceFieldLayout(3)[1],
 	}
 
 	_, err := decide(s, cmd)
@@ -249,7 +251,7 @@ func TestQueueBuilding_Guard_QueueFull_Roman_ResourceTrack(t *testing.T) {
 		VillageID:    testVillageID,
 		PlayerID:     testPlayerID,
 		Slot:         2,
-		BuildingType: support.ClayPit,
+		BuildingType: support.ResourceFieldLayout(3)[1],
 	}
 
 	_, err := decide(s, cmd)
@@ -388,5 +390,45 @@ func TestQueueBuilding_StockSettlesToTheCommandTick(t *testing.T) {
 	cmd.ProductionBonus = [4]int{25, 0, 0, 0}
 	if _, err := decide(s, cmd); err != nil {
 		t.Errorf("with the bonus after 48 minutes: %v", err)
+	}
+}
+
+// The crop must feed the people a building brings (Building::canBuild code
+// 4): with the six croplands at level 0 growing 12 an hour, a village
+// housing 10 refuses a Woodcutter (2 more), and so with a level queued
+// whose people count already. Cropland is never refused.
+func TestQueueBuilding_Guard_NotEnoughFood(t *testing.T) {
+	housing := func(evts ...cqrs.Event) state {
+		all := []cqrs.Event{villageCreatedEvent(support.Roman),
+			// a Main Building at 4 houses 2+1+1+1 = 5, a Warehouse at 3 houses 1+1+1 = 3
+			&events.BuildingCompleted{WorldID: testWorldID, VillageID: testVillageID, QueueID: uuid.New(), BuildingType: support.MainBuilding, Slot: 26, NewLevel: 4},
+			&events.BuildingCompleted{WorldID: testWorldID, VillageID: testVillageID, QueueID: uuid.New(), BuildingType: support.Warehouse, Slot: 19, NewLevel: 3},
+		}
+		return applyEvents(append(all, evts...)...)
+	}
+	field := func(slot int, t support.BuildingType) Command {
+		return Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, QueueID: uuid.New(), Slot: slot, BuildingType: t}
+	}
+	s := housing()
+	if crop := s.village.FieldProduction()[3]; crop != 12 || s.village.Population() != 8 {
+		t.Fatalf("crop %d, population %d", crop, s.village.Population())
+	}
+	// 12 - 8 - 2 = 2 left: a Woodcutter is fed.
+	if _, err := decide(s, field(1, support.Woodcutter)); err != nil {
+		t.Fatalf("woodcutter with 2 to spare: %v", err)
+	}
+	// With the Woodcutter's 2 queued, the Main Building's level 5 (1 more)
+	// leaves 12 - 8 - 2 - 1 = 1: refused.
+	s = housing(&events.BuildingQueued{WorldID: testWorldID, VillageID: testVillageID, QueueID: uuid.New(), Slot: 1, BuildingType: support.Woodcutter, FromLevel: 0, ToLevel: 1})
+	if _, err := decide(s, field(26, support.MainBuilding)); err != ErrNotEnoughFood {
+		t.Fatalf("main building on 1 to spare: %v", err)
+	}
+	// Cropland goes ahead: it is the remedy.
+	s = housing(&events.BuildingCompleted{WorldID: testWorldID, VillageID: testVillageID, QueueID: uuid.New(), BuildingType: support.Granary, Slot: 20, NewLevel: 3})
+	if _, err := decide(s, field(1, support.Woodcutter)); err != ErrNotEnoughFood {
+		t.Fatalf("woodcutter on 1 to spare: %v", err)
+	}
+	if _, err := decide(s, field(2, support.Cropland)); err != nil {
+		t.Fatalf("cropland: %v", err)
 	}
 }

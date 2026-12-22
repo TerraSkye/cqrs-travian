@@ -25,7 +25,15 @@ type pageData struct {
 }
 
 func (d pageData) listing(list []messages.Message) ui.Listing {
-	return ui.Listing{Messages: list, Offset: d.Offset, Asc: d.Asc}
+	return ui.Listing{Messages: list, Offset: d.Offset, Asc: d.Asc, Tick: d.tick()}
+}
+
+// tick is the current tick, to date the messages by.
+func (d pageData) tick() int64 {
+	if d.Village != nil {
+		return d.Village.CurrentTick
+	}
+	return 0
 }
 
 func (d pageData) menuTab() string {
@@ -59,13 +67,13 @@ templ page(d pageData) {
 				<div id="dynamic_header"></div>
 				@layout.TopNav(worldPath)
 				<div id="mid">
-					@layout.SideNavi(d.Username)
+					@layout.SideNavi(worldPath)
 					<div id="content" class="messages">
 						<h1>Messages</h1>
 						@ui.Menu(worldPath, d.menuTab())
 						switch {
 							case d.Message != nil:
-								@ui.Read(worldPath, *d.Message, d.Message.RecipientID == d.PlayerID && d.Tab != "2a")
+								@ui.Read(worldPath, *d.Message, d.Message.RecipientID == d.PlayerID && d.Tab != "2a", d.tick())
 							case d.Tab == "1":
 								@ui.Write(worldPath, d.Write)
 							case d.Tab == "2" && d.Box != nil:
@@ -76,11 +84,14 @@ templ page(d pageData) {
 								<p><span class="none">There are no messages available.</span></p>
 						}
 					</div>
+					@layout.SideInfo(worldPath)
 					<div class="clear"></div>
 				</div>
 				@layout.Footer()
 				if d.Village != nil {
-					@villageui.ResourceBar(d.Village)
+					@villageui.ResourceBar(d.Village) {
+						@layout.Gold()
+					}
 				}
 				@layout.ServerTime()
 			</div>

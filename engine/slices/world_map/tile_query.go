@@ -6,6 +6,7 @@ import (
 	"cqrs-travian/infra"
 	"cqrs-travian/world"
 	"errors"
+	"strconv"
 
 	"github.com/google/uuid"
 )
@@ -17,7 +18,9 @@ type TileQuery struct {
 	X, Y    int
 }
 
-func (q TileQuery) ID() []byte { return []byte(q.WorldID.String()) }
+func (q TileQuery) ID() []byte {
+	return []byte(q.WorldID.String() + ":" + strconv.Itoa(q.X) + "|" + strconv.Itoa(q.Y))
+}
 
 type TileReadModel struct {
 	Coordinate world.Coordinate

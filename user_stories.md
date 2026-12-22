@@ -402,7 +402,7 @@ All rates are expressed per hour and multiplied by the server `SPEED` constant b
 *Events emitted:*
 - *(none for the production itself)* — the port keeps no production event: `engine/economy.Village` settles the rate up to the tick of each balance-changing event or query, as `vdata.lastupdate` did.
 - `ResourcesConsumed` — fired for the crop consumed by population and troop upkeep in the same cycle; payload: village ID, `Amount` delta consumed, `Reason = "upkeep"`.
-- `ResourcesOverflow` — fired when any resource hits its storage cap and surplus is discarded; payload: village ID, `Lost` delta discarded, `Capacity` ceiling that was enforced.
+- *(no overflow event)* — what the storage cap discards is derived: `economy.Village` caps the stock at the warehouse and granary capacity whenever it settles.
 
 **`transfer_resources`**
 As a **player**, I want to **send resources from one of my villages to another** using merchants so that **I can balance my economy across settlements** — the number of merchants required depends on the total payload and merchant carry capacity (modified by Trade Office level).
@@ -520,6 +520,9 @@ As an **alliance member with description permission**, I want to **update the al
 ---
 
 ## Messaging
+
+**`read_report`**
+As a **player**, I want **a report marked read once I open it** so that **the list shows "(new)" only on reports I haven't seen and the header's report icon tells me when one arrived** — each side of a battle reads its own copy; opening a report again changes nothing (`ReportRead`).
 
 **`send_message`**
 As a **player**, I want to **send a direct message to another player** so that **we can communicate in-game** — messages support special tags for linking coordinates, reports, players, and alliances; flood protection limits sending to 5 messages per minute.

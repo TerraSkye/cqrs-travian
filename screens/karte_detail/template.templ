@@ -1,6 +1,7 @@
 package karte_detail
 
 import (
+	"cqrs-travian/engine/slices/battle_reports"
 	"cqrs-travian/engine/slices/alliances"
 	"cqrs-travian/engine/support"
 	"cqrs-travian/engine/slices/village_overview"
@@ -20,6 +21,7 @@ type pageData struct {
 	Distance float64
 	Culture  villageui.Culture
 	Animals  support.Troops // an oasis's animals, as they are now
+	Reports  []battle_reports.Report // the player's last reports on the village on the tile
 }
 
 templ page(d pageData) {
@@ -46,7 +48,7 @@ templ page(d pageData) {
 				<div id="dynamic_header"></div>
 				@layout.TopNav(worldPath)
 				<div id="mid">
-					@layout.SideNavi(d.Username)
+					@layout.SideNavi(worldPath)
 					<div id="content" class="map">
 						if d.Tile == nil {
 							<h1>Unknown tile</h1>
@@ -60,8 +62,10 @@ templ page(d pageData) {
 								if d.Tile.IsVillage {
 									if d.Tile.Occupied {
 										@villageInfo(d)
+										@villageReports(worldPath, d)
+									} else {
+										@distribution(d.Tile)
 									}
-									@distribution(d.Tile)
 								} else {
 									@oasisBonus(d.Tile)
 									@oasisTroops(d.Animals)
@@ -70,12 +74,14 @@ templ page(d pageData) {
 							@options(worldPath, d)
 						}
 					</div>
-					<div id="side_info"></div>
+					@layout.SideInfo(worldPath)
 					<div class="clear"></div>
 				</div>
 				@layout.Footer()
 				if d.Village != nil {
-					@villageui.ResourceBar(d.Village)
+					@villageui.ResourceBar(d.Village) {
+						@layout.Gold()
+					}
 				}
 				@layout.ServerTime()
 			</div>
@@ -92,9 +98,18 @@ templ villageInfo(d pageData) {
 			} else {
 				<tr><th>Alliance</th><td>-</td></tr>
 			}
-			<tr><th>Owner</th><td>{ d.Tile.Owner }</td></tr>
+			<tr>
+				<th>Owner</th>
+				<td>
+					if d.Target != nil {
+						<a href={ templ.URL("/" + d.WorldID + "/spieler?uid=" + d.Target.PlayerID.String()) }>{ d.Tile.Owner }</a>
+					} else {
+						{ d.Tile.Owner }
+					}
+				</td>
+			</tr>
 			if d.Target != nil {
-				<tr><th>Inhabitants</th><td>{ strconv.Itoa(d.Target.Population()) }</td></tr>
+				<tr><th>Population</th><td>{ strconv.Itoa(d.Target.Population()) }</td></tr>
 			}
 			if d.Village != nil {
 				<tr><th>Distance</th><td>{ strconv.FormatFloat(d.Distance, 'f', 1, 64) } fields</td></tr>
@@ -158,30 +173,56 @@ templ options(worldPath string, d pageData) {
 			<tr><td><a href={ templ.URL(worldPath + "/karte?z=" + strconv.Itoa(d.Tile.TileID) + "&c=a0") }>&raquo; Centre map.</a></td></tr>
 			if d.Village != nil {
 				if d.Tile.IsVillage && !d.Tile.Occupied {
-					{{ reason, ok := d.Village.CanFound(d.Culture.Total, d.Culture.Villages) }}
-					if ok && residenceSlot(d.Village) > 0 {
+					if reason := foundReason(d); reason == "" {
 						<tr><td><a href={ templ.URL(worldPath + "/build?id=" + strconv.Itoa(residenceSlot(d.Village))) }>&raquo; Found new village</a></td></tr>
 					} else {
-						<tr><td class="none">&raquo; Found new village ({ foundReason(d, reason) })</td></tr>
+						<tr><td class="none">&raquo; Found new village ({ reason })</td></tr>
 					}
 				} else if d.Tile.Occupied && d.Tile.VillageID != d.Village.VillageID {
 					if rallyPointSlot(d.Village) > 0 {
 						<tr><td><a href={ templ.URL(worldPath + "/a2b?s=2&z=" + strconv.Itoa(d.Tile.TileID)) }>&raquo; Send troops</a></td></tr>
 					} else {
-						<tr><td class="none">&raquo; Send troops (build a Rally Point first)</td></tr>
+						<tr><td class="none">&raquo; Send troops (build a rally point)</td></tr>
 					}
 					if slot := marketplaceSlot(d.Village); slot > 0 {
-						<tr><td><a href={ templ.URL(worldPath + "/build?id=" + strconv.Itoa(slot)) }>&raquo; Send merchants</a></td></tr>
+						<tr><td><a href={ templ.URL(worldPath + "/build?id=" + strconv.Itoa(slot)) }>&raquo; Send merchant(s)</a></td></tr>
 					} else {
-						<tr><td class="none">&raquo; Send merchants (build a Marketplace first)</td></tr>
+						<tr><td class="none">&raquo; Send merchant(s)(Build marketplace)</td></tr>
 					}
 				} else if !d.Tile.IsVillage {
 					if rallyPointSlot(d.Village) > 0 {
-						<tr><td><a href={ templ.URL(worldPath + "/a2b?z=" + strconv.Itoa(d.Tile.TileID) + "&o") }>&raquo; Raid unoccupied oasis</a></td></tr>
+						<tr><td><a href={ templ.URL(worldPath + "/a2b?z=" + strconv.Itoa(d.Tile.TileID) + "&o") }>&raquo; Raid Unoccupied oasis</a></td></tr>
 					} else {
-						<tr><td class="none">&raquo; Raid unoccupied oasis (build a Rally Point first)</td></tr>
+						<tr><td class="none">&raquo; Raid Unoccupied oasis (build a rally point)</td></tr>
 					}
 				}
+			}
+		</tbody>
+	</table>
+}
+
+// villageReports are the player's last five reports on the village
+// (vilview.tpl's "Report:" box): each with the icon of its kind, linking
+// to it by when it happened.
+templ villageReports(worldPath string, d pageData) {
+	<table cellpadding="1" cellspacing="1" id="troop_info" class="tableNone rep">
+		<thead><tr><th>Report:</th></tr></thead>
+		<tbody>
+			for _, r := range d.Reports {
+				{{ kind := r.NoticeType() }}
+				<tr>
+					<td>
+						if kind >= 18 {
+							<img src={ "/assets/gpack/travian_default/img/scouts/" + strconv.Itoa(kind) + ".gif" } alt={ r.Title() } title={ r.Title() }/>
+						} else {
+							<img src="/assets/img/x.gif" class={ "iReport", "iReport" + strconv.Itoa(kind) } title={ r.Title() }/>
+						}
+						<a href={ templ.URL(worldPath + "/berichte?id=" + r.ReportID.String()) }>{ reportedAt(r.Tick, d.Village) }</a>
+					</td>
+				</tr>
+			}
+			if len(d.Reports) == 0 {
+				<tr><td>There is no<br/>information available.</td></tr>
 			}
 		</tbody>
 	</table>

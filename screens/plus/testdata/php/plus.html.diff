@@ -1,0 +1,199 @@
+--- php
++++ go
+ div.wrapper
+-  img#msfilter
+   div#dynamic_header
+   div#header
+     div#mtop
+  …
+       p
+         a → /
+           "Homepage"
+-        a → #
+-          "Manual"
+         a → spieler?uid
+           "Profile"
+-        a → logout
+-          "Logout"
+       p
+         a → allianz?s
+           "Forum"
+       p
+         a → plus?id
++          "Travian"
+-          "TravianZ"
+           b
+             span.plus_g
+               "P"
+  …
+               "u"
+             span.plus_o
+               "s"
+-        a → spieler?uid
+-          "Support"
+     div#content.plus
+       h1
+         "Travian"
+  …
+         a → plus?id
+           "Earn gold"
+         "|"
++        a → plus?id
+-        a → a2b2
+           "Account Statement"
+       table.lang_de.lang_ltr.rate_details
+         thead
+  …
+               div
+                 "Gold Shop"
+             td.desc
++              "Basically, we reserve the ordered amount of gold immediately after the payment. On this server a package is credited at once when you click buy: there is no payment."
+-              "Basically, we reserve the ordered amount of gold immediately after the payment. If there are any problems, please send an email to our"
+-              a → /
+-                "payment account"
+-              "."
+               b
+                 "Username"
+                 "Payment Method"
+  …
+           tbody
+             tr
+               td.pic
++                img alt="Package A"
+-                a → plus1?id
+-                  img alt="Package A"
+             tr
+               td
+                 "# Gold"
+  …
+                 "#,# EUR"
+             tr
+               td
++                form.build_form
++                  input
++                  a.build → #
++                    "» buy"
+-                a → plus1?id
+-                  "» buy"
+         table.lang_de.lang_ltr.product
+           thead
+             tr
+  …
+           tbody
+             tr
+               td.pic
++                img alt="Package B"
+-                a → plus1?id
+-                  img alt="Package B"
+             tr
+               td
+                 "# Gold"
+  …
+                 "#,# EUR"
+             tr
+               td
++                form.build_form
++                  input
++                  a.build → #
++                    "» buy"
+-                a → plus1?id
+-                  "» buy"
+         table.lang_de.lang_ltr.product
+           thead
+             tr
+  …
+           tbody
+             tr
+               td.pic
++                img alt="Package C"
+-                a → plus1?id
+-                  img alt="Package C"
+             tr
+               td
+                 "# Gold"
+  …
+                 "#,# EUR"
+             tr
+               td
++                form.build_form
++                  input
++                  a.build → #
++                    "» buy"
+-                a → plus1?id
+-                  "» buy"
+         table.lang_de.lang_ltr.product
+           thead
+             tr
+  …
+           tbody
+             tr
+               td.pic
++                img alt="Package D"
+-                a → plus1?id
+-                  img alt="Package D"
+             tr
+               td
+                 "# Gold"
+  …
+                 "#,# EUR"
+             tr
+               td
++                form.build_form
++                  input
++                  a.build → #
++                    "» buy"
+-                a → plus1?id
+-                  "» buy"
+         table.lang_de.lang_ltr.product
+           thead
+             tr
+  …
+           tbody
+             tr
+               td.pic
++                img alt="Package E"
+-                a → plus1?id
+-                  img alt="Package E"
+             tr
+               td
+                 "# Gold"
+  …
+                 "#,# EUR"
+             tr
+               td
++                form.build_form
++                  input
++                  a.build → #
++                    "» buy"
+-                a → plus1?id
+-                  "» buy"
+         div.clear
+         div
+           b
+             "None of the packages are refundable!"
+     div#side_info
+-      div#anm
+-      div#qge
+-        img alt="To the task" title="To the task"
+     div.clear
+   div.footer-stopper
+   div.clear
+  …
+       div.footer-menu
+         center
+           div.copyright
++            "© # - # Travian All rights reserved"
+-            "© # - # Golden All rights reserved"
+-          div.copyright
+-            "Server running on:"
+-            a → version
+-              b
+-                font
+-                  "v.#.#.#"
+     div#cfoot
+   div#res
+     div#resWrap
+  …
+         span#tp1.b
+           "#:#:#"
+   div#ce

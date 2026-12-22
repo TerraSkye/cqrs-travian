@@ -1,0 +1,31 @@
+# The legacy PHP game, as the reference the Go port is compared with.
+# Run ./setup.sh rather than this file directly: it copies the legacy source
+# into ./app (the installer writes its config there) and runs the installer.
+name: travian-php-reference
+
+services:
+  web:
+    build: .
+    ports:
+      - "127.0.0.1:8088:80"
+    volumes:
+      - ./app:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:10.6
+    # The legacy queries predate strict mode (implicit defaults, zero dates).
+    command: ["--sql-mode=", "--character-set-server=utf8", "--collation-server=utf8_general_ci"]
+    environment:
+      MARIADB_ROOT_PASSWORD: travian
+      MARIADB_DATABASE: travian
+      MARIADB_USER: travian
+      MARIADB_PASSWORD: travian
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      retries: 30

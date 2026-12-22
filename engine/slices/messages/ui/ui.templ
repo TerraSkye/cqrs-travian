@@ -54,11 +54,11 @@ templ Inbox(worldPath string, l Listing) {
 				for i, m := range l.page() {
 					if m.System {
 						<tr class="sup">
-							@inboxRow(worldPath, i, m)
+							@inboxRow(worldPath, i, m, l.Tick)
 						</tr>
 					} else {
 						<tr>
-							@inboxRow(worldPath, i, m)
+							@inboxRow(worldPath, i, m, l.Tick)
 						</tr>
 					}
 				}
@@ -70,7 +70,7 @@ templ Inbox(worldPath string, l Listing) {
 	</form>
 }
 
-templ inboxRow(worldPath string, i int, m messages.Message) {
+templ inboxRow(worldPath string, i int, m messages.Message, tick int64) {
 	<td class="sel"><input class="check" type="checkbox" name={ name(i) } value={ m.MessageID.String() }/></td>
 	<td class="top">
 		<a href={ templ.URL(worldPath + "/nachrichten?id=" + m.MessageID.String()) }>{ m.Subject }</a>
@@ -82,10 +82,10 @@ templ inboxRow(worldPath string, i int, m messages.Message) {
 		if m.System {
 			<u>{ m.SenderName }</u>
 		} else {
-			{ m.SenderName }
+			<a href={ templ.URL(worldPath + "/spieler?uid=" + m.SenderID.String()) }>{ m.SenderName }</a>
 		}
 	</td>
-	<td class="dat">{ tick(m.SentAtTick) }</td>
+	<td class="dat">{ sentAtText(m.SentAtTick, tick) }</td>
 }
 
 // Sent renders Templates/Message/sent.tpl: the sent messages, "(unread)"
@@ -121,8 +121,8 @@ templ Sent(worldPath string, l Listing) {
 								(unread)
 							}
 						</td>
-						<td class="send">{ m.RecipientName }</td>
-						<td class="dat">{ tick(m.SentAtTick) }</td>
+						<td class="send"><a href={ templ.URL(worldPath + "/spieler?uid=" + m.RecipientID.String()) }>{ m.RecipientName }</a></td>
+						<td class="dat">{ sentAtText(m.SentAtTick, l.Tick) }</td>
 					</tr>
 				}
 				if len(l.Messages) == 0 {
@@ -134,23 +134,24 @@ templ Sent(worldPath string, l Listing) {
 }
 
 // navi is the pager in the table foot: « and » as links when there is a
-// page that way.
+// page that way, written together as the legacy does ("«»").
 templ navi(worldPath string, tab string, l Listing) {
-	if l.prev() >= 0 {
-		<a href={ templ.URL(l.listHref(worldPath, tab, l.prev())) }>&laquo;</a>
-	} else {
-		&laquo;
-	}
-	if l.next() >= 0 {
-		<a href={ templ.URL(l.listHref(worldPath, tab, l.next())) }>&raquo;</a>
-	} else {
-		&raquo;
+	switch {
+		case l.prev() < 0 && l.next() < 0:
+			{ "«»" }
+		case l.prev() < 0:
+			{ "«" }<a href={ templ.URL(l.listHref(worldPath, tab, l.next())) }>&raquo;</a>
+		case l.next() < 0:
+			<a href={ templ.URL(l.listHref(worldPath, tab, l.prev())) }>&laquo;</a>{ "»" }
+		default:
+			<a href={ templ.URL(l.listHref(worldPath, tab, l.prev())) }>&laquo;</a><a href={ templ.URL(l.listHref(worldPath, tab, l.next())) }>&raquo;</a>
 	}
 }
 
 // Read renders Templates/Message/read.tpl: one message with its sender,
 // subject and time, and the Answer button (ft=m1) for a received one.
-templ Read(worldPath string, m messages.Message, received bool) {
+templ Read(worldPath string, m messages.Message, received bool, tick int64) {
+	{{ day, clock := sentAt(m.SentAtTick, tick) }}
 	<form method="post" action={ templ.URL(worldPath + "/nachrichten") }>
 		<div id="read_head" class="msg_head"></div>
 		<div id="read_content" class="msg_content">
@@ -164,23 +165,24 @@ templ Read(worldPath string, m messages.Message, received bool) {
 				<div>{ m.Subject }</div>
 			</div>
 			<div id="time">
-				<div>{ tick(m.SentAtTick) }</div>
-				<div></div>
+				<div>{ day }</div>
+				<div>{ clock }</div>
 			</div>
 			<div class="clear"></div>
 			<div class="line"></div>
 			<div class="message">
-				for i, line := range lines(m.Body) {
-					if i > 0 {
-						<br/>
-					}
-					if m.System {
-						// The server wrote the IGM's HTML (welcome.go); read.tpl:41
-						// showed every body through nl2br.
+				if m.System {
+					// The server wrote the IGM's HTML (welcome.go); read.tpl:41
+					// showed every body through nl2br.
+					for i, line := range lines(m.Body) {
+						if i > 0 {
+							<br/>
+						}
 						@templ.Raw(line)
-					} else {
-						{ line }
 					}
+				} else {
+					// A player's body is text with BBCode (BBCode.php).
+					@templ.Raw(BBCode(m.Body))
 				}
 			</div>
 			<input type="hidden" name="id" value={ m.MessageID.String() }/>
@@ -197,8 +199,8 @@ templ Read(worldPath string, m messages.Message, received bool) {
 }
 
 // Write renders Templates/Message/write.tpl: recipient, subject and body
-// with the Send button (ft=m2); without the BBCode toolbar and the address
-// book.
+// with the BBCode toolbar and the Send button (ft=m2); without the
+// address book (no friends list).
 templ Write(worldPath string, f WriteForm) {
 	<div id="write_head" class="msg_head"></div>
 	<div id="write_content" class="msg_content">
@@ -217,11 +219,53 @@ templ Write(worldPath string, f WriteForm) {
 			if f.Circular {
 				<p class="none">Recipient { CircularRecipient }: a circular to every member of your alliance.</p>
 			}
-			<textarea id="message" name="message" tabindex="3" class="textarea write message">{ f.Body }</textarea>
+			<div bbArea="message" id="message_container" name="message_container">
+				@toolbar()
+				<div class="line bbLine"></div>
+				<textarea id="message" name="message" tabindex="3" class="textarea write message">{ f.Body }</textarea>
+				<div id="message_preview" name="message_preview" class="message"></div>
+			</div>
+			<script>
+				var bbEditor = new BBEditor("message");
+			</script>
 			<p class="btn">
 				<input type="hidden" name="ft" value="m2"/>
 				<button name="delmsg" value="" id="btn_save" class="trav_buttons" onclick="this.disabled=true;this.form.submit();" tabindex="4">Send</button>
 			</p>
 		</form>
+	</div>
+	<div id="write_foot" class="msg_foot"></div>
+	<span><b>Warning:</b> you can't use the values <b>[message]</b> or <b>[/message]</b> in your message because it can cause problem with bbcode system.</span>
+}
+
+// toolbar is write.tpl's BBCode toolbar, which new.js's BBEditor drives:
+// the tag buttons, and the resource, smilie and troop windows.
+templ toolbar() {
+	<div id="message_toolbar" name="message_toolbar">
+		for _, b := range toolbarTags {
+			<a href="javascript:void(0);" bbType="d" bbTag={ b.Tag }><div title={ b.Title } alt={ b.Title } class={ "bbButton " + b.Class }></div></a>
+		}
+		<a href="javascript:void(0);" bbWin="resources" id="message_resourceButton"><div title="resources" alt="resources" class="bbButton bbResource"></div></a>
+		<a href="javascript:void(0);" bbWin="smilies" id="message_smilieButton"><div title="smilies" alt="smilies" class="bbButton bbSmilie"></div></a>
+		<a href="javascript:void(0);" bbWin="troops" id="message_troopButton"><div title="troops" alt="troops" class="bbButton bbTroop"></div></a>
+		<a href="javascript:void(0);" id="message_previewButton" bbArea="message"><div title="preview" alt="preview" class="bbButton bbPreview"></div></a>
+		<div class="clear"></div>
+		<div id="message_toolbarWindows">
+			<div id="message_resources" name="message_resources">
+				for _, r := range ToolbarResources {
+					<a href="javascript:void(0);" bbType="o" bbTag={ r.Tag }><img src="/assets/img/x.gif" class={ r.Class } title={ r.Name } alt={ r.Name }/></a>
+				}
+			</div>
+			<div id="message_smilies" name="message_smilies">
+				for _, sm := range Smilies {
+					<a href="javascript:void(0);" bbType="s" bbTag={ sm.Code }><img class={ "smiley " + sm.Class } src="/assets/img/x.gif" alt={ sm.Code } title={ sm.Code }/></a>
+				}
+			</div>
+			<div id="message_troops" name="message_troops">
+				for _, u := range toolbarUnits() {
+					<a href="javascript:void(0);" bbType="o" bbTag={ u.Tag }><img class={ "unit " + u.Class } src="/assets/img/x.gif" title={ u.Name } alt={ u.Name }/></a>
+				}
+			</div>
+		</div>
 	</div>
 }

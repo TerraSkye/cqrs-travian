@@ -31,7 +31,7 @@ templ page(d pageData) {
 				<div id="dynamic_header"></div>
 				@layout.TopNav(worldPath)
 				<div id="mid">
-					@layout.SideNavi(d.Username)
+					@layout.SideNavi(worldPath)
 					<div id="content" class="a2b">
 						if d.Village == nil {
 							<h1>Send Troops</h1>
@@ -47,7 +47,9 @@ templ page(d pageData) {
 				</div>
 				@layout.Footer()
 				if d.Village != nil {
-					@villageui.ResourceBar(d.Village)
+					@villageui.ResourceBar(d.Village) {
+						@layout.Gold()
+					}
 				}
 				@layout.ServerTime()
 			</div>
@@ -146,7 +148,7 @@ templ form(worldPath string, d pageData) {
 				</tr>
 			</tbody>
 		</table>
-		<button value="ok" name="s1" id="btn_ok" class="trav_buttons" onclick="this.disabled=true;this.form.submit();">Ok</button>
+		<button value="ok" name="s1" id="btn_ok" class="trav_buttons" alt="OK" onclick="this.disabled=true;this.form.submit();">Ok</button>
 	</form>
 	<p class="error">{ d.Error }</p>
 }

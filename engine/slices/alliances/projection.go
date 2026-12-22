@@ -4,7 +4,7 @@ import (
 	"context"
 	"cqrs-travian/engine/events"
 	"cqrs-travian/engine/support"
-	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/google/uuid"
@@ -183,7 +183,7 @@ func (p *projector) onAllianceCreated(_ context.Context, event *events.AllianceC
 	a.tag = event.Tag
 	a.description = event.Description
 	a.leaderID = event.FounderID
-	a.log(event.Tick, "The alliance has been founded by %s.", name(event.FounderID))
+	a.log(event.Tick, said("The alliance has been founded by "), who(event.FounderID), said("."))
 	return nil
 }
 
@@ -193,7 +193,7 @@ func (p *projector) onAllianceRenamed(_ context.Context, event *events.AllianceR
 	a := get(event.AllianceID)
 	a.name = event.NewName
 	a.tag = event.NewTag
-	a.log(event.Tick, "%s has changed the alliance name.", name(event.ChangedBy))
+	a.log(event.Tick, who(event.ChangedBy), said(" has changed the alliance name."))
 	return nil
 }
 
@@ -203,7 +203,7 @@ func (p *projector) onDescriptionUpdated(_ context.Context, event *events.Allian
 	a := get(event.AllianceID)
 	a.description = event.NewDescription
 	a.notice = event.NewNotice
-	a.log(event.Tick, "%s has changed the alliance description.", name(event.ChangedBy))
+	a.log(event.Tick, who(event.ChangedBy), said(" has changed the alliance description."))
 	return nil
 }
 
@@ -214,7 +214,7 @@ func (p *projector) onInvitationSent(_ context.Context, event *events.AllianceIn
 	inv := &invitation{allianceID: event.AllianceID, inviterID: event.InviterID, inviteeID: event.InviteeID, sentTick: event.SentTick}
 	a.invitations[event.InvitationID] = inv
 	invitations[event.InvitationID] = inv
-	a.log(event.SentTick, "%s has invited %s into the alliance.", name(event.InviterID), name(event.InviteeID))
+	a.log(event.SentTick, who(event.InviterID), said(" has invited "), who(event.InviteeID), said(" into the alliance."))
 	return nil
 }
 
@@ -233,9 +233,9 @@ func (p *projector) onInvitationDeclined(_ context.Context, event *events.Allian
 	delete(a.invitations, event.InvitationID)
 	delete(invitations, event.InvitationID)
 	if event.Withdrawn {
-		a.log(event.Tick, "%s has deleted the invitation for %s.", name(event.DeclinedByID), name(event.PlayerID))
+		a.log(event.Tick, who(event.DeclinedByID), said(" has deleted the invitation for "), who(event.PlayerID), said("."))
 	} else {
-		a.log(event.Tick, "%s has rejected the invitation.", name(event.PlayerID))
+		a.log(event.Tick, who(event.PlayerID), said(" has rejected the invitation."))
 	}
 	return nil
 }
@@ -252,7 +252,7 @@ func (p *projector) onMemberJoined(_ context.Context, event *events.AllianceMemb
 		players[event.PlayerID] = &player{worldID: event.WorldID, allianceID: event.AllianceID}
 	}
 	if event.PlayerID != a.leaderID {
-		a.log(event.Tick, "%s has joined the alliance.", name(event.PlayerID))
+		a.log(event.Tick, who(event.PlayerID), said(" has joined the alliance."))
 	}
 	return nil
 }
@@ -265,7 +265,7 @@ func (p *projector) onRoleChanged(_ context.Context, event *events.AllianceRoleC
 		m.permissions = event.NewPermissions
 		m.title = event.NewTitle
 	}
-	a.log(event.Tick, "%s has changed permissions of %s.", name(event.ChangedBy), name(event.PlayerID))
+	a.log(event.Tick, who(event.ChangedBy), said(" has changed permissions of "), who(event.PlayerID), said("."))
 	return nil
 }
 
@@ -275,7 +275,7 @@ func (p *projector) onMemberLeft(_ context.Context, event *events.AllianceMember
 	a := get(event.AllianceID)
 	a.remove(event.PlayerID)
 	a.promote(event.NewLeaderID)
-	a.log(event.Tick, "%s has quit the alliance.", name(event.PlayerID))
+	a.log(event.Tick, who(event.PlayerID), said(" has quit the alliance."))
 	return nil
 }
 
@@ -285,7 +285,7 @@ func (p *projector) onMemberKicked(_ context.Context, event *events.AllianceMemb
 	a := get(event.AllianceID)
 	a.remove(event.PlayerID)
 	a.promote(event.NewLeaderID)
-	a.log(event.Tick, "%s has been expelled from the alliance by %s.", name(event.PlayerID), name(event.KickedByID))
+	a.log(event.Tick, who(event.PlayerID), said(" has been expelled from the alliance by "), who(event.KickedByID), said("."))
 	return nil
 }
 
@@ -302,9 +302,9 @@ func (p *projector) onDiplomacyChanged(_ context.Context, event *events.Alliance
 			support.DiplomacyNAP:  "offered non-aggression pact to",
 			support.DiplomacyWar:  "declared war to",
 		}[event.NewRelation]
-		line := fmt.Sprintf("%s %s %s.", actor.name, verb, other.name)
-		actor.log(event.Tick, "%s", line)
-		other.log(event.Tick, "%s", line)
+		line := []NewsPart{actor.part(event.AllianceID), said(" " + verb + " "), other.part(event.TargetAllianceID), said(".")}
+		actor.log(event.Tick, line...)
+		other.log(event.Tick, line...)
 	case support.DiplomacyAccepted:
 		r, ok := relations[event.DiplomacyID]
 		if !ok {
@@ -312,22 +312,23 @@ func (p *projector) onDiplomacyChanged(_ context.Context, event *events.Alliance
 			relations[event.DiplomacyID] = r
 		}
 		r.status = support.DiplomacyAccepted
-		line := fmt.Sprintf("%s accepted the %s of %s.", actor.name, describe(r.kind), other.name)
-		actor.log(event.Tick, "%s", line)
-		other.log(event.Tick, "%s", line)
+		line := []NewsPart{actor.part(event.AllianceID), said(" accepted the " + describe(r.kind) + " of "), other.part(event.TargetAllianceID), said(".")}
+		actor.log(event.Tick, line...)
+		other.log(event.Tick, line...)
 	case support.DiplomacyDeclined, support.DiplomacyCancelled, support.DiplomacyEnded:
 		kind := event.OldRelation
 		if r, ok := relations[event.DiplomacyID]; ok {
 			kind = r.kind
 		}
 		delete(relations, event.DiplomacyID)
-		line := fmt.Sprintf("%s %s the %s with %s.", actor.name, map[support.DiplomacyStatus]string{
+		verb := map[support.DiplomacyStatus]string{
 			support.DiplomacyDeclined:  "declined",
 			support.DiplomacyCancelled: "withdrew",
 			support.DiplomacyEnded:     "ended",
-		}[event.Status], describe(kind), other.name)
-		actor.log(event.Tick, "%s", line)
-		other.log(event.Tick, "%s", line)
+		}[event.Status]
+		line := []NewsPart{actor.part(event.AllianceID), said(" " + verb + " the " + describe(kind) + " with "), other.part(event.TargetAllianceID), said(".")}
+		actor.log(event.Tick, line...)
+		other.log(event.Tick, line...)
 	}
 	return nil
 }
@@ -412,8 +413,21 @@ func name(id uuid.UUID) string {
 	return id.String()
 }
 
-func (a *alliance) log(tick int64, format string, args ...any) {
-	a.news = append([]NewsEntry{{Tick: tick, Text: fmt.Sprintf(format, args...)}}, a.news...)
+// said, who and part are the pieces of a news line: plain text, a
+// player (linked to the profile, as the legacy notices were), an alliance
+// (linked to its overview).
+func said(text string) NewsPart { return NewsPart{Text: text} }
+
+func who(id uuid.UUID) NewsPart { return NewsPart{Text: name(id), PlayerID: id} }
+
+func (a *alliance) part(id uuid.UUID) NewsPart { return NewsPart{Text: a.name, AllianceID: id} }
+
+func (a *alliance) log(tick int64, parts ...NewsPart) {
+	var text strings.Builder
+	for _, p := range parts {
+		text.WriteString(p.Text)
+	}
+	a.news = append([]NewsEntry{{Tick: tick, Text: text.String(), Parts: parts}}, a.news...)
 	if len(a.news) > MaxNews {
 		a.news = a.news[:MaxNews]
 	}

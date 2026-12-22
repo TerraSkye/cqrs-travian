@@ -1,0 +1,142 @@
+package ui
+
+import "cqrs-travian/engine/support"
+
+// Send is the send page of the Marketplace (17.tpl): the form or the check
+// of the target, the error of the last check, what a merchant carries and
+// the merchants on the move.
+templ Send(worldPath string, slot int, m Market, f Form, traders Traders, t Timers) {
+	@templ.Raw("<script type=\"text/javascript\">var haendler = " + itoa(m.Available) + "; var carry = " + i64toa(m.Carry) + ";</script>")
+	if f.Target != nil {
+		@check(worldPath, slot, m, f)
+	} else {
+		@form(worldPath, slot, m, f)
+	}
+	if f.Error != "" {
+		<span class="error"><b>{ f.Error }</b></span>
+	}
+	<p></p>
+	<p>Each merchant can carry <b>{ i64toa(m.Carry) }</b> units of resource</p>
+	if len(traders.Coming) > 0 {
+		<h4>Merchants coming:</h4>
+		for _, tr := range traders.Coming {
+			@trader(worldPath, tr, "Transport from", true, t)
+		}
+	}
+	if len(traders.OnTheWay) > 0 {
+		<h4>Own merchants on the way:</h4>
+		for _, tr := range traders.OnTheWay {
+			@trader(worldPath, tr, "Transport to", true, t)
+		}
+	}
+	if len(traders.Returning) > 0 {
+		<h4>Merchants returning:</h4>
+		for _, tr := range traders.Returning {
+			@trader(worldPath, tr, "Return from", false, t)
+		}
+	}
+}
+
+templ form(worldPath string, slot int, m Market, f Form) {
+	<form method="post" name="snd" action={ templ.URL(worldPath + "/build/send-resources") }>
+		<input type="hidden" name="ft" value="check"/>
+		<input type="hidden" name="id" value={ itoa(slot) }/>
+		<table id="send_select" class="send_res" cellpadding="1" cellspacing="1">
+			<tbody>
+				for i, name := range resourceNames {
+					{{ n := itoa(i + 1) }}
+					<tr>
+						<td class="ico"><a href="#" onclick={ templ.JSUnsafeFuncCall("upd_res(" + n + ",1); return false;") }><img class={ "r" + n } src="/assets/img/x.gif" alt={ name } title={ name }/></a></td>
+						<td class="nam">{ name }:</td>
+						<td class="val"><input class="text" type="text" name={ "r" + n } id={ "r" + n } value={ f.R[i] } maxlength="5" onkeyup={ templ.JSUnsafeFuncCall("upd_res(" + n + ")") } tabindex={ n }/></td>
+						<td class="max"><a href="#" onmouseup={ templ.JSUnsafeFuncCall("add_res(" + n + ");") } onclick="return false;">({ i64toa(m.Carry) })</a></td>
+					</tr>
+				}
+			</tbody>
+		</table>
+		<table id="target_select" class="res_target" cellpadding="1" cellspacing="1">
+			<tbody>
+				<tr><td class="mer">Merchants { itoa(m.Available) }/{ itoa(m.Total) }</td></tr>
+				<tr><td class="vil"><span>Villages:</span> <input class="text" type="text" name="dname" value={ f.DName } maxlength="30" tabindex="5"/></td></tr>
+				<tr><td class="or">or</td></tr>
+				<tr><td class="coo"><span>X:</span><input class="text" type="text" name="x" value={ f.X } maxlength="4" tabindex="6"/> <span>Y:</span><input class="text" type="text" name="y" value={ f.Y } maxlength="4" tabindex="7"/></td></tr>
+			</tbody>
+		</table>
+		<div class="clear"></div>
+		<input type="hidden" name="send3" value="1"/>
+		<p><input type="image" value="ok" name="s1" id="btn_ok" class="dynamic_img" src="/assets/img/x.gif" tabindex="8" alt="OK" disabled?={ m.Available == 0 }/></p>
+	</form>
+}
+
+templ check(worldPath string, slot int, m Market, f Form) {
+	{{ to := f.Target }}
+	<form method="post" name="snd" action={ templ.URL(worldPath + "/build/send-resources") }>
+		<input type="hidden" name="ft" value="mk1"/>
+		<input type="hidden" name="id" value={ itoa(slot) }/>
+		<input type="hidden" name="send3" value="1"/>
+		<table id="send_select" class="send_res" cellpadding="1" cellspacing="1">
+			<tbody>
+				for i, name := range resourceNames {
+					{{ n := itoa(i + 1) }}
+					<tr>
+						<td class="ico"><img class={ "r" + n } src="/assets/img/x.gif" alt={ name } title={ name }/></td>
+						<td class="nam">{ name }</td>
+						<td class="val"><input class="text disabled" type="text" name={ "r" + n } id={ "r" + n } value={ i64toa(f.Amounts[i]) } readonly="readonly"/></td>
+						<td class="max">/ <span class="none"><b>{ i64toa(m.Carry) }</b></span></td>
+					</tr>
+				}
+			</tbody>
+		</table>
+		<table id="target_validate" class="res_target" cellpadding="1" cellspacing="1">
+			<tbody>
+				<tr><th>Coordinates:</th><td><a href={ templ.URL(mapLink(worldPath, to.TileID)) }>{ to.Village }({ itoa(to.X) }|{ itoa(to.Y) })<span class="clear"></span></a></td></tr>
+				<tr><th>Player:</th><td><a href={ templ.URL(profile(worldPath, to.PlayerID)) }>{ to.PlayerName }</a></td></tr>
+				<tr><th>Duration:</th><td>{ duration(to.Seconds) }</td></tr>
+				<tr><th>Merchants:</th><td>{ itoa(to.Merchants) }</td></tr>
+				<tr><td colspan="2"></td></tr>
+			</tbody>
+		</table>
+		<input type="hidden" name="getwref" value={ itoa(to.TileID) }/>
+		<input type="hidden" name="x" value={ itoa(to.X) }/>
+		<input type="hidden" name="y" value={ itoa(to.Y) }/>
+		<div class="clear"></div>
+		<p><input type="image" value="ok" name="s1" id="btn_ok" class="dynamic_img" src="/assets/img/x.gif" tabindex="8" alt="OK" disabled?={ m.Available == 0 }/></p>
+	</form>
+}
+
+templ trader(worldPath string, tr Trader, label string, carried bool, t Timers) {
+	<table class="traders" cellpadding="1" cellspacing="1">
+		<thead>
+			<tr>
+				<td><a href={ templ.URL(profile(worldPath, tr.PlayerID)) }>{ tr.PlayerName }</a></td>
+				<td><a href={ templ.URL(mapLink(worldPath, tr.TileID)) }>{ label } { tr.Village }</a></td>
+			</tr>
+		</thead>
+		<tbody>
+			<tr>
+				<th>Arrival in</th>
+				<td>
+					<div class="in"><span id={ t.Next() }>{ duration(tr.Seconds) }</span> h</div>
+					<div class="at">{ at(tr.Seconds) }</div>
+				</td>
+			</tr>
+			if carried {
+				<tr class="res">
+					<th>Resources</th>
+					<td colspan="2">
+						@resources(tr.Resources)
+					</td>
+				</tr>
+			}
+		</tbody>
+	</table>
+}
+
+templ resources(r support.Resources) {
+	for i, name := range resourceNames {
+		if i > 0 {
+			{ " | " }
+		}
+		<img class={ "r" + itoa(i+1) } src="/assets/img/x.gif" alt={ name } title={ name }/>{ i64toa(r[i]) }
+	}
+}

@@ -1,0 +1,116 @@
+--- php
++++ go
+ div.wrapper
+-  img#msfilter
+   div#dynamic_header
+   div#header
+     div#mtop
+  …
+       p
+         a → /
+           "Homepage"
+-        a → #
+-          "Manual"
+         a → spieler?uid
+           "Profile"
+-        a → logout
+-          "Logout"
+       p
+         a → allianz?s
+           "Forum"
+       p
+         a → plus?id
++          "Travian"
+-          "TravianZ"
+           b
+             span.plus_g
+               "P"
+  …
+               "u"
+             span.plus_o
+               "s"
+-        a → spieler?uid
+-          "Support"
+     div#content.messages
+       h1
+         "Messages"
+  …
+           img#label.read
+           div#heading
+             div
++              "Support"
+-              a → spieler?uid
+-                "Support"
+             div
+               "Useful tips & information"
+           div#time
+  …
+             "The taskmaster will help you on your way to establishing your empire with advice, deed and resources (after a few tasks such as finding out the exact duration of your beginner's protection). You can find him on the right side of your village. After successfully completing all of his tasks you will be on your own again."
+             ul
+               li
++                "You have to heed the game rules"
+-                "You have to heed the"
+-                a → rules
+-                  "game rules"
+               li
+                 "Information concerning troops and buildings can be found in the"
++                a → guide
+-                a → #
+                   "instructions"
+               li
++                "Problems? Check the Travian Answers first!"
+-                "Problems? Check the"
+-                a → /
+-                  "Travian Answers"
+-                "first!"
+               li
++                "No solution? Try asking in the Forum"
+-                "No solution? Try asking in the"
+-                a → /
+-                  "Forum"
+               li
+                 "Tried everything to no avail? Write an answer to this message to contact the Support"
+             b
+  …
+           input
+           input
+           input
+-          p.btn
+-            button#btn_reply.trav_buttons
+-              "Answer"
+         div#read_foot.msg_foot
+     div#side_info
+-      div#anm
+-      div#qge
+-        img alt="To the task" title="To the task"
+     div.clear
+   div.footer-stopper
+   div.clear
+  …
+       div.footer-menu
+         center
+           div.copyright
++            "© # - # Travian All rights reserved"
+-            "© # - # Golden All rights reserved"
+-          div.copyright
+-            "Server running on:"
+-            a → version
+-              b
+-                font
+-                  "v.#.#.#"
+     div#cfoot
+   div#res
+     div#resWrap
+  …
+               "#/#"
+             td
+               img.r4 alt="Crop" title="Crop"
++            td#l1 title="#"
+-            td#l1 title="-#"
+               "#/#"
+             td
+               img.r5 alt="Crop consumption" title="Crop consumption"
+  …
+         span#tp1.b
+           "#:#:#"
+   div#ce

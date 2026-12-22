@@ -7,7 +7,6 @@ import (
 	villagesui "cqrs-travian/engine/slices/player_villages/ui"
 	finishui "cqrs-travian/engine/slices/finish_construction/ui"
 	"cqrs-travian/screens/layout"
-	"strconv"
 )
 
 type pageData struct {
@@ -48,25 +47,23 @@ templ page(d pageData) {
 				<div id="dynamic_header"></div>
 				@layout.TopNav(worldPath)
 				<div id="mid">
-					@layout.SideNavi(d.Username)
+					@layout.SideNavi(worldPath)
 					<div id="content" class="village1">
 						if d.Village != nil {
-							<h1>{ d.Village.Name }</h1>
+							@villageui.Heading(d.Village)
 							<div id="cap" align="left">
 								if d.Village.IsCapital {
 									<font color="gray">(Capital)</font>
 								}
-								<font color="gray">Loyalty: { strconv.Itoa(d.Village.CurrentLoyalty()) }%</font>
 							</div>
 							@villageui.ResourceFields(worldPath, d.Village)
 							<div id="map_details">
 								<br/><br/>
 								@villageui.Movements(worldPath, d.Village, timers)
 								@villageui.Production(d.Village)
-								@villageui.Troops(d.Village)
+								@villageui.Troops(worldPath, d.Village)
 							</div>
-							@villageui.BuildQueue(worldPath, d.Village, timers)
-							if len(d.Village.Queue) > 0 {
+							@villageui.BuildQueue(worldPath, d.Village, timers) {
 								@finishui.FinishNow(worldPath, d.Gold, "dorf1")
 							}
 						} else {
@@ -83,7 +80,9 @@ templ page(d pageData) {
 				</div>
 				@layout.Footer()
 				if d.Village != nil {
-					@villageui.ResourceBar(d.Village)
+					@villageui.ResourceBar(d.Village) {
+						@layout.Gold()
+					}
 				}
 				@layout.ServerTime()
 			</div>
