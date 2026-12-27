@@ -40,7 +40,9 @@ templ ResourceIcon(index int) {
 // (17_1.tpl:49-146): what is offered to it, what is wanted from it, the
 // offerer linked to its village on the map, the transport time of the
 // village's own merchants, and the accept link or why it cannot accept.
-templ Offers(worldPath string, slot int, offers []trade_offers.Listing, errMsg string) {
+// It shows OffersPerPage offers from the from'th on, with « and » to the
+// pages before and after (17_1.tpl:124-145, whose links PHP broke).
+templ Offers(worldPath string, slot int, offers []trade_offers.Listing, from int, errMsg string) {
 	<div class="clear"></div>
 	if errMsg != "" {
 		<p class="error2">{ errMsg }</p>
@@ -62,7 +64,7 @@ templ Offers(worldPath string, slot int, offers []trade_offers.Listing, errMsg s
 			if len(offers) == 0 {
 				<tr><td class="none" colspan="5">No offers at the marketplace</td></tr>
 			}
-			for _, o := range offers {
+			for _, o := range page(offers, from) {
 				<tr>
 					<td class="val">
 						@ResourceIcon(o.Offered)
@@ -90,7 +92,18 @@ templ Offers(worldPath string, slot int, offers []trade_offers.Listing, errMsg s
 		</tbody>
 		<tfoot>
 			<tr>
-				<td colspan="5"><span class="none"><b>&laquo;</b></span><span class="none"><b>&raquo;</b></span></td>
+				<td colspan="5">
+					if from > 0 {
+						<a href={ templ.URL(pageURL(worldPath, slot, from-OffersPerPage)) }>&laquo;</a>
+					} else {
+						<span class="none"><b>&laquo;</b></span>
+					}
+					if len(offers) > from+OffersPerPage {
+						<a href={ templ.URL(pageURL(worldPath, slot, from+OffersPerPage)) }>&raquo;</a>
+					} else {
+						<span class="none"><b>&raquo;</b></span>
+					}
+				</td>
 			</tr>
 		</tfoot>
 	</table>

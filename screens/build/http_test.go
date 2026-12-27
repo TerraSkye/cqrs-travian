@@ -15,6 +15,7 @@ import (
 	"cqrs-travian/engine/slices/active_session"
 	"cqrs-travian/engine/slices/send_resources"
 	sendui "cqrs-travian/engine/slices/send_resources/ui"
+	"cqrs-travian/engine/slices/send_troops"
 	"cqrs-travian/engine/slices/trade_offers"
 	"cqrs-travian/engine/slices/village_overview"
 	"cqrs-travian/engine/slices/world_map"
@@ -50,6 +51,7 @@ func newHarness(t *testing.T) *harness {
 	commandBus := cqrs.NewCommandBus(100, 2)
 	t.Cleanup(commandBus.Stop)
 	cqrs.Register(commandBus, send_resources.NewCommandHandler(es))
+	cqrs.Register(commandBus, send_troops.NewCancelCommandHandler(es))
 
 	queryBus := cqrs.NewQueryBus()
 	cqrs.RegisterQueryHandlerFunc(queryBus, active_session.HandleGetSessionQuery)
@@ -230,4 +232,37 @@ func TestSendResources(t *testing.T) {
 	}
 	expect(t, h.page("Alpha", "?id=22"), "Merchants 0/1", "<h4>Own merchants on the way:</h4>", "Transport to Bobtown", `alt="Lumber" title="Lumber">100 | `, `alt="Crop" title="Crop">50`)
 	expect(t, h.page("Bobtown", "?id=22"), "<h4>Merchants coming:</h4>", "Transport from Alpha")
+}
+
+// The Rally Point's abort link calls a party back (build.php:215-231):
+// only its own village's player can, and either way the Rally Point
+// shows again.
+func TestCallingTroopsBack(t *testing.T) {
+	h := newHarness(t)
+	h.join("Alpha", h.freeTile(-6, 0))
+	h.join("Bobtown", h.freeTile(-6, 3))
+	alpha, bob := h.villages["Alpha"], h.villages["Bobtown"]
+	raid := uuid.New()
+	h.append(alpha, &events.TroopsSent{WorldID: h.world, MovementID: raid, FromVillageID: alpha, ToVillageID: bob, Troops: support.Troops{support.Legionnaire: 5}, MovementType: support.MovementRaid, DepartureTick: 0, ArrivalTick: 1000})
+
+	callBack := func(as string) {
+		t.Helper()
+		w := h.do(as, httptest.NewRequest("GET", "/"+h.world.String()+"/build?id=39&mode=troops&cancel=1&moveid="+raid.String(), nil))
+		if w.Code != http.StatusFound || w.Header().Get("Location") != "/"+h.world.String()+"/build?id=39" {
+			t.Fatalf("%s: %d %s", as, w.Code, w.Header().Get("Location"))
+		}
+	}
+	callBack("Bobtown") // not his: nothing happens
+	if v, _ := village_overview.HandleQuery(t.Context(), village_overview.Query{VillageID: alpha}); v.Data.TroopsOut[0].Returning {
+		t.Fatalf("called back by a stranger")
+	}
+	callBack("Alpha")
+	a, _ := village_overview.HandleQuery(t.Context(), village_overview.Query{VillageID: alpha})
+	if out := a.Data.TroopsOut; len(out) != 1 || !out[0].Returning {
+		t.Errorf("out = %+v", out)
+	}
+	b, _ := village_overview.HandleQuery(t.Context(), village_overview.Query{VillageID: bob})
+	if len(b.Data.TroopsIncoming) != 0 {
+		t.Errorf("Bobtown still sees it coming")
+	}
 }

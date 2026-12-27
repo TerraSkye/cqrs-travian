@@ -1,11 +1,17 @@
 package spieler
 
 import (
+	"cqrs-travian/engine/events"
+	"cqrs-travian/engine/slices/player_medals"
+	medalui "cqrs-travian/engine/slices/player_medals/ui"
+	"cqrs-travian/engine/slices/player_profiles"
 	"cqrs-travian/engine/slices/statistics"
 	"cqrs-travian/engine/slices/village_overview"
 	villageui "cqrs-travian/engine/slices/village_overview/ui"
 	"cqrs-travian/screens/layout"
+	"github.com/google/uuid"
 	"strconv"
+	"time"
 )
 
 type pageData struct {
@@ -17,10 +23,25 @@ type pageData struct {
 	Player       statistics.Player
 	AllianceName string
 	Villages     []village
+	Profile      player_profiles.Profile
+	Medals       []player_medals.Medal // newest first
+	Now          time.Time // for the age
+
+	// Edit is the "Change profile" form (spieler.php?s=1) instead of the
+	// overview; Error is a refused save.
+	Edit  bool
+	Error string
+
+	// Prefs is the Preferences tab (spieler.php?s=2): the direct links
+	// to edit, editable while the Plus account runs.
+	Prefs bool
+	Links []events.DirectLink
+	Plus  bool
 }
 
 // village is a line of the profile's village list.
 type village struct {
+	VillageID  uuid.UUID
 	Name       string
 	TileID     int
 	X, Y       int
@@ -53,13 +74,20 @@ templ page(d pageData) {
 				@layout.TopNav(worldPath)
 				<div id="mid">
 					@layout.SideNavi(worldPath)
+					@medalui.Script()
 					<div id="content" class="player">
 						<h1>Player profile</h1>
 						if d.Own {
-							@menu(worldPath, d.Player)
+							@menu(worldPath, d.Player, d.Edit, d.Prefs)
 						}
-						@profile(worldPath, d)
-						@villages(worldPath, d.Villages)
+						if d.Edit {
+							@edit(worldPath, d)
+						} else if d.Prefs {
+							@preferences(worldPath, d)
+						} else {
+							@profile(worldPath, d)
+							@villages(worldPath, d.Villages)
+						}
 					</div>
 					@layout.SideInfo(worldPath)
 					<div class="clear"></div>
@@ -76,21 +104,22 @@ templ page(d pageData) {
 	</html>
 }
 
-// menu is the own profile's tabs, as Profile/menu2.tpl draws them for a
-// player who cannot change the profile here: the overview linked, the
-// editing tabs greyed (they are not ported).
-templ menu(worldPath string, p statistics.Player) {
+// menu is the own profile's tabs (Profile/menu.tpl): the overview, the
+// profile and the preferences linked; the account is not ported and
+// stays greyed, as menu2.tpl drew it.
+templ menu(worldPath string, p statistics.Player, edit, prefs bool) {
 	<div id="textmenu">
-		<a href={ templ.URL(worldPath + "/spieler?uid=" + p.PlayerID.String()) } class="selected">Overview</a>
-		| <span class="none"><b>Profile</b></span>
-		| <span class="none"><b>Preferences</b></span>
+		<a href={ templ.URL(worldPath + "/spieler?uid=" + p.PlayerID.String()) } class={ templ.KV("selected", !edit && !prefs) }>Overview</a>
+		| <a href={ templ.URL(worldPath + "/spieler?s=1") } class={ templ.KV("selected", edit) }>Profile</a>
+		| <a href={ templ.URL(worldPath + "/spieler?s=2") } class={ templ.KV("selected", prefs) }>Preferences</a>
 		| <span class="none"><b>Account</b></span>
 	</div>
 }
 
 // profile is Profile/overview.tpl's table: the player's figures and
-// descriptions.
+// descriptions, with the medals' [#id] codes as their images.
 templ profile(worldPath string, d pageData) {
+	{{ note, description := medalui.Descriptions(d.Profile.Note, d.Profile.Description, d.Medals, false) }}
 	<table id="profile" cellpadding="1" cellspacing="1">
 		<thead>
 			<tr>
@@ -134,25 +163,43 @@ templ profile(worldPath string, d pageData) {
 							<th>Population</th>
 							<td>{ strconv.FormatInt(population(d.Villages), 10) }</td>
 						</tr>
+						if age, ok := d.Profile.Age(d.Now); ok {
+							<tr>
+								<th>Age</th>
+								<td>{ strconv.Itoa(age) }</td>
+							</tr>
+						}
+						if d.Profile.Gender != 0 {
+							<tr>
+								<th>Gender</th>
+								<td>{ genderName(d.Profile.Gender) }</td>
+							</tr>
+						}
+						if d.Profile.Location != "" {
+							<tr>
+								<th>Location</th>
+								<td>{ d.Profile.Location }</td>
+							</tr>
+						}
 						<tr>
 							<td colspan="2" class="empty"></td>
 						</tr>
 						<tr>
 							if d.Own {
-								<td colspan="2"> <span class="none"><b>&raquo; Change profile</b></span></td>
+								<td colspan="2"> <a href={ templ.URL(worldPath + "/spieler?s=1") }>&raquo; Change profile</a></td>
 							} else {
 								<td colspan="2"> <a href={ templ.URL(worldPath + "/nachrichten?t=1&id=" + d.Player.PlayerID.String()) }>&raquo; Write message</a></td>
 							}
 						</tr>
 						<tr>
 							<td colspan="2" class="desc2">
-								<div class="desc2div"></div>
+								<div class="desc2div">@templ.Raw(note)</div>
 							</td>
 						</tr>
 					</table>
 				</td>
 				<td class="desc1">
-					<div class="desc1div"></div>
+					<div class="desc1div">@templ.Raw(description)</div>
 				</td>
 			</tr>
 		</tbody>
@@ -188,4 +235,145 @@ templ villages(worldPath string, list []village) {
 			}
 		</tbody>
 	</table>
+}
+
+// edit is Profile/profile.tpl: birthday, gender, location, the village
+// names and the two descriptions, then the medals with their BB codes
+// (the weekly medals, newest first, and the beginner's protection) and
+// OK.
+templ edit(worldPath string, d pageData) {
+	{{ p := d.Profile }}
+	<form action={ templ.URL(worldPath + "/spieler") } method="POST">
+		<input type="hidden" name="ft" value="p1"/>
+		<input type="hidden" name="id" value=""/>
+		<table cellpadding="1" cellspacing="1" id="edit">
+			<thead>
+				<tr>
+					<th colspan="3">Player { d.Player.Name }</th>
+				</tr>
+				<tr>
+					<td colspan="2">Details</td>
+					<td>Description</td>
+				</tr>
+			</thead>
+			<tbody>
+				<tr>
+					<td colspan="2" class="empty"></td><td class="empty"></td>
+				</tr>
+				<tr>
+					<th>Birthday</th>
+					<td class="birth">
+						<input tabindex="1" class="text day" type="text" name="tag" value={ blank(p.BirthDay) } maxlength="2"/>
+						<select tabindex="2" name="monat" class="dropdown">
+							<option value="0"></option>
+							for i, m := range months {
+								<option value={ strconv.Itoa(i + 1) } selected?={ p.BirthMonth == i+1 }>{ m }</option>
+							}
+						</select>
+						<input tabindex="3" type="text" name="jahr" value={ blank(p.BirthYear) } maxlength="4" class="text year"/>
+					</td>
+					<td rowspan={ strconv.Itoa(7 + len(d.Villages)) } class="desc1"><textarea tabindex="7" name="be1">{ p.Description }</textarea></td>
+				</tr>
+				<tr>
+					<th>Gender</th>
+					<td class="gend">
+						<label><input class="radio" type="radio" name="mw" value="0" checked?={ p.Gender == 0 } tabindex="4"/>n/a</label>
+						<label><input class="radio" type="radio" name="mw" value="1" checked?={ p.Gender == 1 }/>m</label>
+						<label><input class="radio" type="radio" name="mw" value="2" checked?={ p.Gender == 2 }/>f</label>
+					</td>
+				</tr>
+				<tr>
+					<th>Location</th>
+					<td><input tabindex="5" type="text" name="ort" value={ p.Location } maxlength="30" class="text"/></td>
+				</tr>
+				<tr>
+					<td colspan="2" class="empty"></td>
+				</tr>
+				for i, v := range d.Villages {
+					<tr>
+						<th>Village name</th>
+						<td><input tabindex="6" type="text" name={ "dname" + strconv.Itoa(i) } value={ v.Name } maxlength="30" class="text"/></td>
+					</tr>
+				}
+				<tr>
+					<td colspan="2" class="desc2"><textarea tabindex="8" name="be2">{ p.Note }</textarea></td>
+				</tr>
+			</tbody>
+		</table>
+		<table cellspacing="1" cellpadding="2" class="tbg">
+			<tr><td class="rbg" colspan="4">Medals</td></tr>
+			<tr>
+				<td>Category</td>
+				<td>Rank</td>
+				<td>Week</td>
+				<td>BB-Code</td>
+			</tr>
+			for _, m := range d.Medals {
+				<tr>
+					<td>{ " " + medalui.Title(m, false) }</td>
+					<td>{ strconv.Itoa(m.Place) }</td>
+					<td>{ strconv.Itoa(m.Week) }</td>
+					<td>{ "[#" + strconv.Itoa(m.ID) + "]" }</td>
+				</tr>
+			}
+			<tr>
+				<td>Beginners Protection</td>
+				<td></td>
+				<td></td>
+				<td>[#0]</td>
+			</tr>
+		</table>
+		if d.Error != "" {
+			<p class="error">{ d.Error }</p>
+		}
+		<p class="btn"><input type="image" value="" tabindex="9" name="s1" id="btn_ok" class="dynamic_img" src="/assets/img/x.gif" alt="OK"/></p>
+	</form>
+}
+
+// preferences is Profile/preference.tpl's links table: a row per direct
+// link with its delete link, and an empty row to add one, numbered after
+// the last; the inputs are disabled without a running Plus account. The
+// other sets of the page (auto completion, large map, report filter,
+// time zone) were never saved by the legacy and are left out.
+templ preferences(worldPath string, d pageData) {
+	<form action={ templ.URL(worldPath + "/spieler?s=2") } method="POST">
+		<input type="hidden" name="ft" value="p2"/>
+		<table cellpadding="1" cellspacing="1" id="links">
+			<thead>
+				<tr>
+					<th colspan="4">Direct links</th>
+				</tr>
+				<tr>
+					<td>Delete</td>
+					<td>No.</td>
+					<td>Link name</td>
+					<td>Link target</td>
+				</tr>
+			</thead>
+			<tbody>
+				for i, l := range d.Links {
+					<tr>
+						<td>
+							<a href={ templ.URL(worldPath + "/spieler?s=2&del=" + strconv.Itoa(i)) }><img class="del" src="/assets/img/x.gif" alt="delete" title="delete"/></a>
+						</td>
+						<td class="nr"><input disabled?={ !d.Plus } class="text" type="text" name={ "nr" + strconv.Itoa(i) } value={ strconv.Itoa(l.Pos) } size="1" maxlength="3"/><input type="hidden" name={ "id" + strconv.Itoa(i) } value={ strconv.Itoa(i) }/></td>
+						<td class="nam"><input disabled?={ !d.Plus } class="text" type="text" name={ "linkname" + strconv.Itoa(i) } value={ l.Name } maxlength="30"/></td>
+						<td class="txt"><input disabled?={ !d.Plus } class="text" type="text" name={ "linkziel" + strconv.Itoa(i) } value={ l.URL } maxlength="255"/></td>
+					</tr>
+				}
+				<tr>
+					<td></td>
+					<td class="nr"><input disabled?={ !d.Plus } class="text" type="text" name={ "nr" + strconv.Itoa(len(d.Links)) } value={ strconv.Itoa(nextPos(d.Links)) } size="1" maxlength="3"/></td>
+					<td class="nam"><input disabled?={ !d.Plus } class="text" type="text" name={ "linkname" + strconv.Itoa(len(d.Links)) } value="" maxlength="30"/></td>
+					<td class="txt"><input disabled?={ !d.Plus } class="text" type="text" name={ "linkziel" + strconv.Itoa(len(d.Links)) } value="" maxlength="255"/></td>
+				</tr>
+				<tr>
+					<td colspan="4"><input type="image" value="" name="s1" id="btn_ok" class="dynamic_img" src="/assets/img/x.gif" alt="OK"/></td>
+				</tr>
+			</tbody>
+		</table>
+		if d.Error != "" {
+			<p class="error">{ d.Error }</p>
+		}
+	</form>
 }

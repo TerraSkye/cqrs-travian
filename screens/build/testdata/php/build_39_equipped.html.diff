@@ -40,17 +40,6 @@
            "Rally Point"
            span.level
   …
-           a → a2b
-             "Send troops"
-           "|"
-+          a → # title="The combat simulator is not available"
-+            "Combat simulator"
--          a → warsim
--            "Combat Simulator"
-         h4
-           "Troops in the village"
-         table.troop_details
-  …
            "# |"
            img.clock alt="duration" title="duration"
            "#:#:#"

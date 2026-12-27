@@ -1,0 +1,232 @@
+--- php
++++ go
+ div.wrapper
+-  img#msfilter
+   div#dynamic_header
+   div#header
+     div#mtop
+  …
+       p
+         a → /
+           "Homepage"
+-        a → #
+-          "Manual"
+         a → spieler?uid
+           "Profile"
+-        a → logout
+-          "Logout"
+       p
+         a → allianz?s
+           "Forum"
+       p
+         a → plus?id
++          "Travian"
+-          "TravianZ"
+           b
+             span.plus_g
+               "P"
+  …
+               "u"
+             span.plus_o
+               "s"
+-        a → spieler?uid
+-          "Support"
+     div#content.player
+       h1
+         "Player profile"
+  …
+         a.selected → spieler?s
+           "Preferences"
+         "|"
++        span.none
++          b
++            "Account"
+-        a → spieler?s
+-          "Account"
+       form
+         input
+         table#links
+  …
+             tr
+               td
+                 input#btn_ok.dynamic_img alt="OK"
+-      table#completion.set
+-        thead
+-          tr
+-            th
+-              "Auto completion"
+-          tr
+-            td
+-              "Used for rally point and marketplace:"
+-        tbody
+-          tr
+-            td.sel
+-              input.check
+-            td
+-              "own villages"
+-          tr
+-            td.sel
+-              input.check
+-            td
+-              "villages of the surroundings"
+-          tr
+-            td.sel
+-              input.check
+-            td
+-              "villages from players of the alliance"
+-      table#big_map.set
+-        thead
+-          tr
+-            th
+-              "Large map"
+-        tbody
+-          tr
+-            td.sel
+-              input.check
+-            td
+-              "Show the large map in an extra window."
+-      table#report_filter.set
+-        thead
+-          tr
+-            th
+-              "Report filter"
+-        tbody
+-          tr
+-            td.sel
+-              input.check
+-            td
+-              "No reports for transfers to own villages."
+-          tr
+-            td.sel
+-              input.check
+-            td
+-              "No reports for transfers to foreign villages."
+-          tr
+-            td.sel
+-              input.check
+-            td
+-              "No reports for transfers from foreign villages."
+-      table#time.set
+-        thead
+-          tr
+-            th
+-              "Time preferences"
+-          tr
+-            td
+-              "Here you can change Travian's displayed time to fit your time zone."
+-        tbody
+-          tr
+-            th
+-              "Time zones"
+-            td
+-              select.dropdown
+-                optgroup
+-                  option
+-                    "Europe"
+-                  option
+-                    "UK"
+-                  option
+-                    "Turkey"
+-                  option
+-                    "Asia/Kolkata"
+-                  option
+-                    "Asia/Bangkok"
+-                  option
+-                    "USA/New York"
+-                  option
+-                    "USA/Chicago"
+-                  option
+-                    "New Zealand"
+-                optgroup
+-                  option
+-                    "UTC-#"
+-                  option
+-                    "UTC-#"
+-                  option
+-                    "UTC-#"
+-                  option
+-                    "UTC-#"
+-                  option
+-                    "UTC-#"
+-                  option
+-                    "UTC-#"
+-                  option
+-                    "UTC-#"
+-                  option
+-                    "UTC-#"
+-                  option
+-                    "UTC-#"
+-                  option
+-                    "UTC-#"
+-                  option
+-                    "UTC-#"
+-                  option
+-                    "UTC"
+-                  option
+-                    "UTC+#"
+-                  option
+-                    "UTC+#"
+-                  option
+-                    "UTC+#"
+-                  option
+-                    "UTC+#"
+-                  option
+-                    "UTC+#"
+-                  option
+-                    "UTC+#"
+-                  option
+-                    "UTC+#"
+-                  option
+-                    "UTC+#"
+-                  option
+-                    "UTC+#"
+-                  option
+-                    "UTC+#"
+-                  option
+-                    "UTC+#"
+-                  option
+-                    "UTC+#"
+-          tr
+-            th
+-              "Date"
+-            td
+-              label
+-                input.radio
+-                "EU (dd.mm.yy #h)"
+-              label
+-                input.radio
+-                "US (mm/dd/yy #h)"
+-              label
+-                input.radio
+-                "UK (dd/mm/yy #h)"
+-              label
+-                input.radio
+-                "ISO (yy/mm/dd #h)"
+-      p.btn
+-        input#btn_ok.dynamic_img alt="OK"
+     div#side_info
+-      div#anm
+-      div#qge
+-        img alt="To the task" title="To the task"
+       table
+         thead
+           tr
+  …
+       div.footer-menu
+         center
+           div.copyright
++            "© # - # Travian All rights reserved"
+-            "© # - # Golden All rights reserved"
+-          div.copyright
+-            "Server running on:"
+-            a → version
+-              b
+-                font
+-                  "v.#.#.#"
+     div#cfoot
+   div#res
+     div#resWrap
+  …
+         span#tp1.b
+           "#:#:#"
+   div#ce

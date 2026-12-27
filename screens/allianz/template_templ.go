@@ -181,7 +181,7 @@ func body(worldPath string, d *pageData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		case d.Foreign:
-			templ_7745c5c3_Err = ui.Overview(worldPath, d.Alliance, false, nil).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = ui.Overview(worldPath, d.Alliance, false, nil, d.Medals).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -201,7 +201,7 @@ func body(worldPath string, d *pageData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		case d.Option == ui.OptionDescription:
-			templ_7745c5c3_Err = ui.Description(worldPath, d.Alliance, d.Msg).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = ui.Description(worldPath, d.Alliance, d.Msg, d.Medals).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -241,7 +241,7 @@ func body(worldPath string, d *pageData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		default:
-			templ_7745c5c3_Err = ui.Overview(worldPath, d.Alliance, true, d.online()).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = ui.Overview(worldPath, d.Alliance, true, d.online(), d.Medals).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -36,6 +36,7 @@ var (
 	ErrSubjectTooLong  = errors.New("subject is too long")
 	ErrTooManyMessages = errors.New("too many messages sent in the last minute")
 	ErrNotParticipant  = errors.New("message does not belong to this player")
+	ErrNoPlus          = errors.New("the archive needs a Plus account")
 )
 
 var _ cqrs.Command = (*Command)(nil)
@@ -65,6 +66,7 @@ type state struct {
 	senderID    uuid.UUID
 	recipientID uuid.UUID
 	read        bool
+	archived    bool
 	deletedBy   map[uuid.UUID]bool
 }
 
@@ -86,6 +88,10 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 		s.read = true
 	case *events.MessageDeleted:
 		s.deletedBy[event.PlayerID] = true
+	case *events.MessageArchived:
+		s.archived = true
+	case *events.MessageUnarchived:
+		s.archived = false
 	}
 	return s
 }
@@ -204,6 +210,50 @@ func decideDelete(s state, cmd DeleteCommand) ([]cqrs.Event, error) {
 
 func NewDeleteCommandHandler(eventStore cqrs.EventStore) func(ctx context.Context, cmd DeleteCommand) (cqrs.AppendResult, error) {
 	return cqrs.NewCommandHandler(eventStore, initialState, evolve, decideDelete, cqrs.WithStreamState(cqrs.StreamExists{}))
+}
+
+var _ cqrs.Command = (*ArchiveCommand)(nil)
+
+// ArchiveCommand moves a received message into the Plus archive
+// (Archive true, the inbox's Archive button) or back into the inbox
+// (false, the archive's Back button).
+type ArchiveCommand struct {
+	WorldID   uuid.UUID
+	MessageID uuid.UUID
+	PlayerID  uuid.UUID
+	Archive   bool
+	// Plus is whether the player's Plus account runs (plus_features,
+	// side-loaded: the message's stream does not see it). Archiving
+	// needs it; moving back does not, so a lapsed Plus locks nothing in.
+	Plus bool
+}
+
+func (c ArchiveCommand) CommandType() string { return "send_message.ArchiveCommand" }
+
+func (c ArchiveCommand) AggregateID() string { return c.MessageID.String() }
+
+func decideArchive(s state, cmd ArchiveCommand) ([]cqrs.Event, error) {
+	if !s.exists || s.deletedBy[cmd.PlayerID] {
+		return nil, ErrMessageNotFound
+	}
+	// Only the inbox has an archive (getMessage mode 6: target = uid).
+	if cmd.PlayerID != s.recipientID {
+		return nil, ErrNotParticipant
+	}
+	if cmd.Archive == s.archived {
+		return nil, nil
+	}
+	if !cmd.Archive {
+		return []cqrs.Event{&events.MessageUnarchived{WorldID: cmd.WorldID, MessageID: cmd.MessageID, PlayerID: cmd.PlayerID}}, nil
+	}
+	if !cmd.Plus {
+		return nil, ErrNoPlus
+	}
+	return []cqrs.Event{&events.MessageArchived{WorldID: cmd.WorldID, MessageID: cmd.MessageID, PlayerID: cmd.PlayerID}}, nil
+}
+
+func NewArchiveCommandHandler(eventStore cqrs.EventStore) func(ctx context.Context, cmd ArchiveCommand) (cqrs.AppendResult, error) {
+	return cqrs.NewCommandHandler(eventStore, initialState, evolve, decideArchive, cqrs.WithStreamState(cqrs.StreamExists{}))
 }
 
 var _ cqrs.Command = (*SendIGMCommand)(nil)

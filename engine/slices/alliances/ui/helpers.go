@@ -4,7 +4,10 @@ package ui
 
 import (
 	"cqrs-travian/engine/slices/alliances"
+	"cqrs-travian/engine/slices/player_medals"
+	medalui "cqrs-travian/engine/slices/player_medals/ui"
 	"cqrs-travian/engine/support"
+	"html"
 	"strconv"
 	"strings"
 	"time"
@@ -56,7 +59,6 @@ func i64toa(i int64) string { return strconv.FormatInt(i, 10) }
 
 // nl2br splits text on newlines for the description cells
 // (overview.tpl:110,116 used nl2br).
-func lines(s string) []string { return strings.Split(s, "\n") }
 
 // allianceURL is the overview of an alliance (allianz.php?aid=).
 func allianceURL(worldPath string, id uuid.UUID) string {
@@ -156,4 +158,49 @@ func PermissionsFromForm(get func(string) string) support.AlliancePermissions {
 		}
 	}
 	return perms
+}
+
+// profileTexts are the overview's notice and description as printed
+// (Alliance/overview.tpl, medal.php): escaped with their line breaks;
+// the first [war], [ally], [nap] and [diplomatie] in either (the notice
+// first) replaced by the alliance's relations of that kind, each the
+// other's tag linked, "-" without any; then the medals' [#id] images.
+func profileTexts(worldPath string, a *alliances.Alliance, medals []player_medals.Medal) (string, string) {
+	notice, description := medalui.Lines(a.Notice), medalui.Lines(a.Description)
+	war, ally, nap := relations(worldPath, a, support.DiplomacyWar), relations(worldPath, a, support.DiplomacyAlly), relations(worldPath, a, support.DiplomacyNAP)
+	for _, tag := range []struct{ code, text string }{
+		{"[war]", "At war with<br>" + war},
+		{"[ally]", "Confederacies<br>" + ally},
+		{"[nap]", "NAPs<br>" + nap},
+		{"[diplomatie]", "Confederacies<br>" + ally + "<br>NAPs<br>" + nap + "<br>At war with<br>" + war},
+	} {
+		if strings.Contains(notice, tag.code) {
+			notice = strings.Replace(notice, tag.code, tag.text, 1)
+		} else {
+			description = strings.Replace(description, tag.code, tag.text, 1)
+		}
+	}
+	return medalui.Replace(notice, description, medals, true)
+}
+
+// relations lists the alliances related to a by kind, each linked with
+// a line break after (getAllianceDipProfile; "-<br>" without any). The
+// accepted ones, and for war also the declarations a made itself that
+// are not accepted yet (getAllianceWar's WHERE groups its AND/OR so).
+func relations(worldPath string, a *alliances.Alliance, kind support.DiplomacyType) string {
+	var b strings.Builder
+	for _, r := range a.Diplomacy {
+		if r.Type != kind {
+			continue
+		}
+		if r.Status != support.DiplomacyAccepted && (kind != support.DiplomacyWar || r.ProposerID != a.AllianceID || r.Status != support.DiplomacyOffered) {
+			continue
+		}
+		other := r.OtherID(a.AllianceID)
+		b.WriteString(`<a href="` + html.EscapeString(allianceURL(worldPath, other)) + `">` + html.EscapeString(r.OtherTag(a.AllianceID)) + "</a><br> ")
+	}
+	if b.Len() == 0 {
+		return "-<br>"
+	}
+	return b.String()
 }

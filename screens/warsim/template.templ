@@ -1,0 +1,321 @@
+package warsim
+
+import (
+	villageui "cqrs-travian/engine/slices/village_overview/ui"
+	"cqrs-travian/screens/layout"
+)
+
+templ page(d pageData) {
+	{{ worldPath := "/" + d.WorldID }}
+	<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+	<html>
+		<head>
+			<title>Travian - Combat simulator</title>
+			<link rel="shortcut icon" href="/assets/favicon.ico"/>
+			<meta http-equiv="cache-control" content="max-age=0"/>
+			<meta http-equiv="pragma" content="no-cache"/>
+			<meta http-equiv="expires" content="0"/>
+			<meta http-equiv="imagetoolbar" content="no"/>
+			<meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+			<script src="/assets/mt-full.js" type="text/javascript"></script>
+			<script src="/assets/unx.js" type="text/javascript"></script>
+			<script src="/assets/new.js" type="text/javascript"></script>
+			<link href="/assets/gpack/travian_default/lang/en/lang.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/lang/en/compact.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/travian.css" rel="stylesheet" type="text/css"/>
+			<link href="/assets/gpack/travian_default/lang/en/lang.css" rel="stylesheet" type="text/css"/>
+			<script type="text/javascript">
+				window.addEvent('domready', start);
+			</script>
+		</head>
+		<body class="v35 ie ie8">
+			<div class="wrapper">
+				<img style="filter:chroma();" src="/assets/img/x.gif" id="msfilter" alt=""/>
+				<div id="dynamic_header"></div>
+				@layout.TopNav(worldPath)
+				<div id="mid">
+					@layout.SideNavi(worldPath)
+					<div id="content" class="warsim">
+						<h1>Combat simulator</h1>
+						<form action={ templ.URL(worldPath + "/warsim") } method="post">
+							if d.Result != nil {
+								@results(d)
+							}
+							if len(d.Targets) > 0 {
+								@attackerForm(d)
+								<table id="defender" class="fill_in" cellpadding="1" cellspacing="1">
+									<thead>
+										<tr>
+											<th>Defender <span class="small"></span></th>
+										</tr>
+									</thead>
+									for _, target := range d.Targets {
+										@defenderForm(d, target)
+									}
+									@otherForm(d)
+								</table>
+								<div class="clear"></div>
+							}
+							@selectForm(d)
+							<p class="btn"><button value="ok" name="s1" id="btn_ok" class="trav_buttons" alt="OK">OK</button></p>
+						</form>
+					</div>
+					<div id="side_info">
+	@layout.DirectLinks(worldPath)
+</div>
+					<div class="clear"></div>
+				</div>
+				@layout.Footer()
+				if d.Village != nil {
+					@villageui.ResourceBar(d.Village) {
+						@layout.Gold()
+					}
+				}
+				@layout.ServerTime()
+			</div>
+		</body>
+	</html>
+}
+
+// results is res_a<tribe>.tpl, res_d<tribe>.tpl per defender and the
+// attack type with the siege lines (warsim.php:67-100).
+templ results(d pageData) {
+	@resultTable("attacker", "Attacker", d.Tribe, "a1_", d, d.Result.AttackerLoss)
+	for _, target := range d.Targets {
+		@resultTable("defender", "Defender", target, "a2_", d, d.Result.DefenderLoss)
+	}
+	<p>
+		Type of attack: 
+		<b>
+			if d.Raid {
+				Raid
+			} else {
+				Normal
+			}
+		</b>
+	</p>
+	if d.Result.Rams {
+		if d.Raid {
+			<p>Hint: The ram does not work during a raid.</p>
+		} else {
+			<p>Damage done by ram: from level <b>{ itoa(d.Result.WallBefore) }</b> to level <b>{ itoa(d.Result.WallAfter) }</b></p>
+		}
+	}
+	if d.Result.Catapults {
+		if d.Raid {
+			<p>Hint: The catapult does not shoot during a raid.</p>
+		} else {
+			<p>Damage done by catapult: from level <b>{ itoa(d.Result.TargetBefore) }</b> to level <b>{ itoa(d.Result.TargetAfter) }</b></p>
+		}
+	}
+}
+
+templ resultTable(class, role string, tribe int, prefix string, d pageData, loss float64) {
+	<table class={ "results", class } cellpadding="1" cellspacing="1">
+		<thead>
+			<tr>
+				<td class="role">{ role }</td>
+				for i := 1; i <= 10; i++ {
+					{{ tt := unit(tribe, i) }}
+					<td><img src="/assets/img/x.gif" class={ "unit", "u" + itoa(int(tt)) } title={ tt.Name() } alt={ tt.Name() }/></td>
+				}
+			</tr>
+		</thead>
+		<tbody>
+			<tr>
+				<th>Troops</th>
+				for i := 1; i <= 10; i++ {
+					{{ n := count(d.Values, inputName(prefix, tribe, i), 0) }}
+					if n == 0 {
+						<td class="none">0</td>
+					} else {
+						<td>{ i64toa(n) }</td>
+					}
+				}
+			</tr>
+			<tr>
+				<th>Casualties</th>
+				for i := 1; i <= 10; i++ {
+					{{ n := count(d.Values, inputName(prefix, tribe, i), 0) }}
+					if n == 0 {
+						<td class="none">0</td>
+					} else {
+						<td>{ i64toa(dead(n, loss)) }</td>
+					}
+				}
+			</tr>
+		</tbody>
+	</table>
+}
+
+// attackerForm is att_<tribe>.tpl: the units with their Blacksmith
+// levels, the population and the catapults' target level.
+templ attackerForm(d pageData) {
+	<table id="attacker" class="fill_in" cellpadding="1" cellspacing="1">
+		<thead>
+			<tr>
+				<th>Attacker</th>
+			</tr>
+		</thead>
+		<tbody>
+			<tr>
+				<th>{ tribeName(d.Tribe) }</th>
+			</tr>
+			<tr>
+				<td class="details">
+					<table cellpadding="1" cellspacing="1">
+						for i := 1; i <= 10; i++ {
+							{{ tt := unit(d.Tribe, i) }}
+							<tr>
+								<td class="ico"><img src="/assets/img/x.gif" class={ "unit", "u" + itoa(int(tt)) } title={ tt.Name() } alt={ tt.Name() }/></td>
+								<td class="desc">{ tt.Name() }</td>
+								<td class="value"><input class="text" type="text" name={ "a1_" + itoa(i) } value={ d.Values.Get("a1_" + itoa(i)) } maxlength={ unitMaxLength(d.Tribe, i) } title={ "Number " + tt.Name() }/></td>
+								if i <= 8 {
+									<td class="research"><input class="text" type="text" name={ "f1_" + itoa(i) } value={ d.Values.Get("f1_" + itoa(i)) } maxlength="2" title={ "Level Blacksmith " + tt.Name() }/></td>
+								} else {
+									<td class="research"></td>
+								}
+							</tr>
+						}
+					</table>
+				</td>
+			</tr>
+		</tbody>
+		<tbody>
+			<tr>
+				<th>Other</th>
+			</tr>
+			<tr>
+				<td class="details">
+					<table cellpadding="1" cellspacing="1">
+						<tr>
+							<td class="ico"><img src="/assets/img/x.gif" class="unit uhab" alt="Population" title="Population"/></td>
+							<td class="desc">Population</td>
+							<td class="value"><input class="text" type="text" name="ew1" value={ d.value("ew1", "1") } maxlength="5" title="Number Population"/></td>
+							<td class="research"></td>
+						</tr>
+						<tr>
+							<td class="ico"><img src="/assets/img/x.gif" class="unit ucata" alt="catapult target" title="catapult target"/></td>
+							<td class="desc">Lvl catapult target</td>
+							<td class="value"><input class="text" type="text" name="kata" value={ d.value("kata", "0") } maxlength="2" title="Lvl Catapult Target"/></td>
+							<td class="research"></td>
+						</tr>
+					</table>
+				</td>
+			</tr>
+		</tbody>
+	</table>
+}
+
+// defenderForm is def_<tribe>.tpl: the units by their legacy numbers
+// (a2_1..a2_40) with their Armoury levels; Nature has none.
+templ defenderForm(d pageData, tribe int) {
+	<tbody>
+		<tr>
+			<th>{ tribeName(tribe) }</th>
+		</tr>
+		<tr>
+			<td class="details">
+				<table cellpadding="1" cellspacing="1">
+					for i := 1; i <= 10; i++ {
+						{{ tt := unit(tribe, i) }}
+						{{ n := itoa(int(tt)) }}
+						<tr>
+							<td class="ico"><img src="/assets/img/x.gif" class={ "unit", "u" + n } title={ tt.Name() } alt={ tt.Name() }/></td>
+							<td class="desc">{ tt.Name() }</td>
+							<td class="value"><input class="text" type="text" name={ "a2_" + n } value={ d.Values.Get("a2_" + n) } maxlength={ unitMaxLength(tribe, i) } title={ "Number " + tt.Name() }/></td>
+							if i <= 8 && tribe != nature {
+								<td class="research"><input class="text" type="text" name={ "f2_" + n } value={ d.Values.Get("f2_" + n) } maxlength="2" title={ "Level Armoury " + tt.Name() }/></td>
+							} else {
+								<td class="research"></td>
+							}
+						</tr>
+					}
+				</table>
+			</td>
+		</tr>
+	</tbody>
+}
+
+// otherForm is def_end.tpl: the defender's population, Stonemason's
+// Lodge, the wall of each tribe ticked and the Palace.
+templ otherForm(d pageData) {
+	<tbody>
+		<tr>
+			<th>Other</th>
+		</tr>
+		<tr>
+			<td class="details">
+				<table cellpadding="1" cellspacing="1">
+					<tr>
+						<td class="ico"><img src="/assets/img/x.gif" class="unit uhab" alt="Population" title="Population"/></td>
+						<td class="desc">Population</td>
+						<td class="value"><input class="text" type="text" name="ew2" value={ d.value("ew2", "1") } maxlength="4" title="number Population"/></td>
+						<td class="research"></td>
+					</tr>
+					<tr>
+						<td class="ico"><img src="/assets/img/x.gif" class="unit upal" alt="Stonemason's Lodge" title="Stonemason's Lodge"/></td>
+						<td class="desc" title="Stonemason's Lodge">Stonemason's Lodge</td>
+						<td class="value"><input class="text" type="text" name="stonemason" value={ d.value("stonemason", "0") } maxlength="2" title="Level Stonemason's Lodge"/></td>
+						<td class="research"></td>
+					</tr>
+					for _, target := range []int{1, 2, 3} {
+						if d.has(target) {
+							{{ w := wallOf(target) }}
+							<tr>
+								<td class="ico"><img src="/assets/img/x.gif" class={ "unit", w.Class } alt={ w.Title } title={ w.Title }/></td>
+								<td class="desc">{ w.Title }</td>
+								<td class="value"><input class="text" type="text" name={ w.Name } value={ d.value(w.Name, "0") } maxlength="2" title={ "level " + w.Title }/></td>
+								<td class="research"></td>
+							</tr>
+						}
+					}
+					<tr>
+						<td class="ico"><img src="/assets/img/x.gif" class="unit upal" alt="Palace" title="Palace"/></td>
+						<td class="desc" title="Palace/Residence">Palace</td>
+						<td class="value"><input class="text" type="text" name="palast" value={ d.value("palast", "0") } maxlength="2" title="level Palace"/></td>
+						<td class="research"></td>
+					</tr>
+				</table>
+			</td>
+		</tr>
+	</tbody>
+}
+
+// selectForm is the choice of the tribes and the attack type.
+templ selectForm(d pageData) {
+	<table id="select" cellpadding="1" cellspacing="1">
+		<thead>
+			<tr>
+				<td>Attacker</td>
+				<td>Defender</td>
+				<td>Type of attack</td>
+			</tr>
+		</thead>
+		<tbody>
+			<tr>
+				<td>
+					for _, t := range []int{1, 2, 3} {
+						<label><input class="radio" type="radio" name="a1_v" value={ itoa(t) } checked?={ d.Tribe == t }/> { tribeName(t) }</label>
+						if t < 3 {
+							<br/>
+						}
+					}
+				</td>
+				<td>
+					for _, t := range []int{1, 2, 3, 4} {
+						<label><input class="check" type="checkbox" name={ "a2_v" + itoa(t) } value="1" checked?={ d.has(t) }/> { tribeName(t) }</label>
+						if t < 4 {
+							<br/>
+						}
+					}
+				</td>
+				<td>
+					<label><input class="radio" type="radio" name="ktyp" value="0" checked?={ !d.Raid }/> normal</label>
+					<br/>
+					<label><input class="radio" type="radio" name="ktyp" value="1" checked?={ d.Raid }/> raid</label>
+				</td>
+			</tr>
+		</tbody>
+	</table>
+}

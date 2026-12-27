@@ -65,6 +65,7 @@ type upgrade struct {
 	Pop     int
 	Seconds int
 	Reason  string // empty when the upgrade can be queued
+	Waiting bool   // it would wait in the Plus waiting loop (upgrade.tpl's code 9)
 }
 
 // upgradeOf works out the next upgrade of slot, as Building::canBuild did.
@@ -76,8 +77,10 @@ func upgradeOf(v *village_overview.Village, slot int) (upgrade, bool) {
 	// While a job for the slot is in the queue the page shows the level
 	// after that one, as upgrade.tpl did ($loopsame).
 	from := s.Level
-	if v.Upgrading(slot) {
-		from++
+	for _, job := range v.Queue {
+		if job.Slot == slot {
+			from++
+		}
 	}
 	if from >= support.MaxLevel(s.Type) {
 		if v.Upgrading(slot) {
@@ -103,12 +106,14 @@ func upgradeOf(v *village_overview.Village, slot int) (upgrade, bool) {
 	// which a resource field words as a "waiting loop" (code 3) and a
 	// building does not (code 2).
 	switch {
-	case len(v.Queue) > 1:
+	case len(v.Queue) > maxJobs(v):
 		u.Reason = "The workers are already at work."
 	case !v.FeedsBuilding(s.Type, from+1):
 		u.Reason = notEnoughFood
 	case !v.CanAfford(cost):
 		u.Reason = resourceReason(v, cost)
+	case v.QueueFull(slot) && v.CanWait(slot):
+		u.Waiting = true
 	case (v.Upgrading(slot) || v.QueueFull(slot)) && slot <= village_overview.ResourceFieldSlots:
 		u.Reason = "The workers are already at work. (waiting loop)"
 	case v.Upgrading(slot) || v.QueueFull(slot):
@@ -126,12 +131,26 @@ func optionStatus(v *village_overview.Village, slot int, o village_overview.Buil
 		return "Requires: " + strings.Join(o.Missing, ", ")
 	case !v.FeedsBuilding(o.Type, 1):
 		return notEnoughFood
-	case v.QueueFull(slot):
+	case len(v.Queue) > maxJobs(v), v.QueueFull(slot) && !v.CanWait(slot):
 		return "The workers are already at work."
 	case !v.CanAfford(o.Cost):
 		return resourceReason(v, o.Cost)
 	}
 	return ""
+}
+
+// maxJobs is Building's maxConcurrent: one job, a second for Romans (one
+// per track), one more in the waiting loop with Plus. The page calls the
+// workers busy only above it (canBuild tests allocated <= maxConcurrent).
+func maxJobs(v *village_overview.Village) int {
+	n := 1
+	if v.Tribe == support.Roman {
+		n++
+	}
+	if v.Plus {
+		n++
+	}
+	return n
 }
 
 // notEnoughFood is the refusal when the crop would not feed the building's

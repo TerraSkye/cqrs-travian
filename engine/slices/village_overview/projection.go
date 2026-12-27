@@ -8,6 +8,7 @@ import (
 	"cqrs-travian/engine/support"
 	"cqrs-travian/world"
 	"maps"
+	"slices"
 	"strconv"
 	"sync"
 
@@ -57,6 +58,9 @@ type QueueItem struct {
 	BuildingType support.BuildingType
 	ToLevel      int
 	EndTick      int64
+	// Waiting is a job of the Plus waiting loop: it starts when the job
+	// ahead is done ("(waiting loop)" in the list).
+	Waiting bool
 }
 
 // DemolitionJob is a demolition in progress.
@@ -154,6 +158,7 @@ type TroopMovement struct {
 	Troops        support.Troops
 	MovementType  support.MovementType
 	ArrivalTick   int64
+	DepartureTick int64             // when it left, for calling it back
 	Returning     bool              // survivors on their way home (outgoing only)
 	Resources     support.Resources // the bounty a returning party carries
 	travel        int64
@@ -253,6 +258,7 @@ type Village struct {
 	TileID     int // the village's map tile, for karte links (set by the query)
 
 	Resources  support.Resources // wood, clay, iron, crop in stock at CurrentTick (set by the query)
+	Plus       bool              // the owner's Plus account runs at CurrentTick (set by the query): the waiting loop
 	Queue      []QueueItem
 	Demolition *DemolitionJob // at most one at a time
 
@@ -366,6 +372,12 @@ func bonusAt(playerID uuid.UUID, tick int64) [4]int {
 	return plus_features.Features{Until: p.until, CurrentTick: tick}.ProductionBonus()
 }
 
+// plusAt reports whether the player's Plus account runs at tick.
+func plusAt(playerID uuid.UUID, tick int64) bool {
+	p, ok := plus[playerID]
+	return ok && p.until[support.PlusAccount] > tick
+}
+
 type projector struct{}
 
 func NewProjector() *cqrs.EventGroupProcessor {
@@ -373,9 +385,12 @@ func NewProjector() *cqrs.EventGroupProcessor {
 	return cqrs.NewEventGroupProcessor(
 		cqrs.OnEvent(p.onWorldCreated),
 		cqrs.OnEvent(p.onVillageCreated),
+		cqrs.OnEvent(p.onVillageRenamed),
+		cqrs.OnEvent(p.onTroopsTurnedBack),
 		cqrs.OnEvent(p.onResourcesReceived),
 		cqrs.OnEvent(p.onResourcesConsumed),
 		cqrs.OnEvent(p.onBuildingQueued),
+		cqrs.OnEvent(p.onBuildingRescheduled),
 		cqrs.OnEvent(p.onBuildingCompleted),
 		cqrs.OnEvent(p.onBuildingCancelled),
 		cqrs.OnEvent(p.onBuildingDemolitionQueued),
@@ -405,6 +420,8 @@ func NewProjector() *cqrs.EventGroupProcessor {
 		cqrs.OnEvent(p.onTroopsReturned),
 		cqrs.OnEvent(p.onTroopsKilled),
 		cqrs.OnEvent(p.onReinforcementArrived),
+		cqrs.OnEvent(p.onReinforcementRecalled),
+		cqrs.OnEvent(p.onTroopsStarved),
 		cqrs.OnEvent(p.onBattleResolved),
 		cqrs.OnEvent(p.onResourcesRaided),
 		cqrs.OnEvent(p.onWallDamaged),
@@ -503,16 +520,35 @@ func (p *projector) onBuildingQueued(_ context.Context, event *events.BuildingQu
 		if !validSlot(event.Slot) {
 			return
 		}
+		start := event.StartTick
+		if start == 0 {
+			start = ticks[v.WorldID]
+		}
 		v.Queue = append(v.Queue, QueueItem{
 			QueueID:      event.QueueID,
 			Slot:         event.Slot,
 			BuildingType: event.BuildingType,
 			ToLevel:      event.ToLevel,
-			EndTick:      ticks[v.WorldID] + event.DurationTicks,
+			EndTick:      start + event.DurationTicks,
+			Waiting:      event.WaitsFor != uuid.Nil,
 		})
 		// A new building shows from the moment it is queued, at level 0.
 		if v.Slots[event.Slot].Type == 0 {
 			v.Slots[event.Slot].Type = event.BuildingType
+		}
+	})
+}
+
+// onBuildingRescheduled moves a waiting job up: the job ahead was
+// cancelled.
+func (p *projector) onBuildingRescheduled(_ context.Context, event *events.BuildingRescheduled) error {
+	return update(event.VillageID, func(v *Village) {
+		for i := range v.Queue {
+			if v.Queue[i].QueueID == event.QueueID {
+				v.Queue[i].ToLevel = event.ToLevel
+				v.Queue[i].EndTick = event.StartTick + event.DurationTicks
+				v.Queue[i].Waiting = false
+			}
 		}
 	})
 }
@@ -637,7 +673,7 @@ func (p *projector) onTroopUpgradeCompleted(_ context.Context, event *events.Tro
 }
 
 func (p *projector) onTroopsSent(_ context.Context, event *events.TroopsSent) error {
-	movement := TroopMovement{MovementID: event.MovementID, FromVillageID: event.FromVillageID, ToVillageID: event.ToVillageID, TargetIsOasis: event.TargetIsOasis, ToCoordinate: world.NewCoordinate(event.ToX, event.ToY), Troops: event.Troops, MovementType: event.MovementType, ArrivalTick: event.ArrivalTick, travel: event.ArrivalTick - event.DepartureTick, CatapultTarget: event.CatapultTarget, CatapultTarget2: event.CatapultTarget2, TwoCatapultRows: event.TwoCatapultRows}
+	movement := TroopMovement{MovementID: event.MovementID, FromVillageID: event.FromVillageID, ToVillageID: event.ToVillageID, TargetIsOasis: event.TargetIsOasis, ToCoordinate: world.NewCoordinate(event.ToX, event.ToY), Troops: event.Troops, MovementType: event.MovementType, ArrivalTick: event.ArrivalTick, DepartureTick: event.DepartureTick, travel: event.ArrivalTick - event.DepartureTick, CatapultTarget: event.CatapultTarget, CatapultTarget2: event.CatapultTarget2, TwoCatapultRows: event.TwoCatapultRows}
 	err := apply(event.FromVillageID, event, func(v *Village) {
 		movement.FromCoordinate = v.Coordinate
 		switch event.MovementType {
@@ -751,6 +787,39 @@ func (p *projector) onTroopsReturned(_ context.Context, event *events.TroopsRetu
 	})
 }
 
+// onTroopsStarved takes the starved off the village's own troops (the
+// economy), its stationed parties and, for each party, its sender's
+// troops abroad.
+func (p *projector) onTroopsStarved(_ context.Context, event *events.TroopsStarved) error {
+	return apply(event.VillageID, event, func(v *Village) {
+		kept := v.Reinforcements[:0]
+		for _, r := range v.Reinforcements {
+			if dead, ok := event.Reinforcements[r.MovementID]; ok {
+				r.Troops = maps.Clone(r.Troops)
+				left := int64(0)
+				for t, n := range dead {
+					r.Troops[t] -= n
+				}
+				for t, n := range r.Troops {
+					if n <= 0 {
+						delete(r.Troops, t)
+					}
+					left += max(n, 0)
+				}
+				// The lock is held: villages is ours to read.
+				if from, ok := villages[r.FromVillageID]; ok {
+					from.Abroad = loseAbroad(from.Abroad, r.MovementID, dead)
+				}
+				if left <= 0 {
+					continue
+				}
+			}
+			kept = append(kept, r)
+		}
+		v.Reinforcements = kept
+	})
+}
+
 func (p *projector) onTroopsKilled(_ context.Context, event *events.TroopsKilled) error {
 	return apply(event.VillageID, event, nil)
 }
@@ -763,6 +832,36 @@ func (p *projector) onReinforcementArrived(_ context.Context, event *events.Rein
 	return apply(event.ToVillageID, event, func(v *Village) {
 		v.TroopsIncoming = removeMovement(v.TroopsIncoming, event.MovementID)
 		v.Reinforcements = append(v.Reinforcements, Reinforcement{MovementID: event.MovementID, FromVillageID: event.FromVillageID, FromPlayerID: event.FromPlayerID, Troops: event.Troops})
+	})
+}
+
+func (p *projector) onReinforcementRecalled(_ context.Context, event *events.ReinforcementRecalled) error {
+	_ = update(event.FromVillageID, func(v *Village) {
+		v.Abroad = loseAbroad(v.Abroad, event.MovementID, event.Troops)
+		v.TroopsOut = append(v.TroopsOut, TroopMovement{MovementID: event.ReturnMovementID, FromVillageID: event.FromVillageID, ToVillageID: event.ToVillageID, FromCoordinate: v.Coordinate, Troops: maps.Clone(event.Troops), MovementType: support.MovementReinforce, ArrivalTick: event.ReturnTick, Returning: true})
+	})
+	return apply(event.ToVillageID, event, func(v *Village) {
+		kept := v.Reinforcements[:0]
+		for _, r := range v.Reinforcements {
+			if r.MovementID == event.MovementID {
+				r.Troops = maps.Clone(r.Troops)
+				left := int64(0)
+				for t, n := range event.Troops {
+					r.Troops[t] -= n
+				}
+				for t, n := range r.Troops {
+					if n <= 0 {
+						delete(r.Troops, t)
+					}
+					left += max(n, 0)
+				}
+				if left <= 0 {
+					continue
+				}
+			}
+			kept = append(kept, r)
+		}
+		v.Reinforcements = kept
 	})
 }
 
@@ -1287,12 +1386,16 @@ func apply(villageID uuid.UUID, event cqrs.Event, fn func(v *Village)) error {
 
 func validSlot(slot int) bool { return slot >= 1 && slot <= MaxSlot }
 
-// QueueFull reports whether queue_building would refuse a job for slot:
+// QueueFull reports whether the workers on slot's track are at work:
 // Romans have one job at a time per track (resource fields, buildings),
-// the other tribes one job at a time in all.
+// the other tribes one job at a time in all. A job in the waiting loop
+// does not count; CanWait tells whether one more may wait.
 func (v *Village) QueueFull(slot int) bool {
 	fields, buildings := 0, 0
 	for _, item := range v.Queue {
+		if item.Waiting {
+			continue
+		}
 		if item.Slot <= ResourceFieldSlots {
 			fields++
 		} else {
@@ -1306,6 +1409,22 @@ func (v *Village) QueueFull(slot int) bool {
 		return buildings >= 1
 	}
 	return fields+buildings >= 1
+}
+
+// CanWait reports whether a job for slot, whose track is at work, may
+// wait in the Plus waiting loop as queue_building takes it: with a
+// running Plus account (or for the Wonder of the World), one waiting
+// job per village.
+func (v *Village) CanWait(slot int) bool {
+	if !v.Plus && v.Slots[slot].Type != support.WonderOfTheWorld {
+		return false
+	}
+	for _, item := range v.Queue {
+		if item.Waiting {
+			return false
+		}
+	}
+	return true
 }
 
 // CanAfford reports whether the stock at CurrentTick covers cost.
@@ -1348,4 +1467,24 @@ func (v *Village) BuildOptions(slot int) (available, soon []BuildOption) {
 		}
 	}
 	return available, soon
+}
+
+func (p *projector) onVillageRenamed(_ context.Context, event *events.VillageRenamed) error {
+	return update(event.VillageID, func(v *Village) { v.Name = event.NewName })
+}
+
+// onTroopsTurnedBack turns a called-back party round in its village's
+// list and takes it off the target's incoming ones.
+func (p *projector) onTroopsTurnedBack(_ context.Context, event *events.TroopsTurnedBack) error {
+	_ = update(event.VillageID, func(v *Village) {
+		for i := range v.TroopsOut {
+			if v.TroopsOut[i].MovementID == event.MovementID {
+				v.TroopsOut[i].Returning = true
+				v.TroopsOut[i].ArrivalTick = event.ReturnTick
+			}
+		}
+	})
+	return update(event.ToVillageID, func(v *Village) {
+		v.TroopsIncoming = slices.DeleteFunc(v.TroopsIncoming, func(m TroopMovement) bool { return m.MovementID == event.MovementID })
+	})
 }

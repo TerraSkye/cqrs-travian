@@ -5,8 +5,12 @@ import (
 	"cqrs-travian/engine/events"
 	"cqrs-travian/engine/slices/active_session"
 	"cqrs-travian/engine/slices/messages"
+	"cqrs-travian/engine/slices/player_notes"
+	"cqrs-travian/engine/slices/plus_features"
+	"cqrs-travian/engine/slices/save_notes"
 	"cqrs-travian/engine/slices/send_message"
 	"cqrs-travian/engine/slices/village_overview"
+	"cqrs-travian/engine/support"
 	"cqrs-travian/infra"
 	"io"
 	"net/http"
@@ -45,6 +49,8 @@ func newHarness(t *testing.T) *harness {
 	cqrs.Register(commandBus, send_message.NewCommandHandler(es))
 	cqrs.Register(commandBus, send_message.NewReadCommandHandler(es))
 	cqrs.Register(commandBus, send_message.NewDeleteCommandHandler(es))
+	cqrs.Register(commandBus, send_message.NewArchiveCommandHandler(es))
+	cqrs.Register(commandBus, save_notes.NewCommandHandler(es))
 
 	queryBus := cqrs.NewQueryBus()
 	cqrs.RegisterQueryHandlerFunc(queryBus, active_session.HandleGetSessionQuery)
@@ -52,6 +58,8 @@ func newHarness(t *testing.T) *harness {
 	cqrs.RegisterQueryHandlerFunc(queryBus, messages.HandleQuery)
 	cqrs.RegisterQueryHandlerFunc(queryBus, messages.HandleMessageQuery)
 	cqrs.RegisterQueryHandlerFunc(queryBus, messages.HandlePlayerQuery)
+	cqrs.RegisterQueryHandlerFunc(queryBus, plus_features.HandleQuery)
+	cqrs.RegisterQueryHandlerFunc(queryBus, player_notes.HandleQuery)
 
 	sessionProc := active_session.NewProjector()
 	var runners []*projection.Runner
@@ -59,6 +67,8 @@ func newHarness(t *testing.T) *harness {
 		{Name: active_session.ProjectionName, Handler: sessionProc, EventTypes: sessionProc.StreamFilter(), Reset: active_session.Reset},
 		village_overview.NewProjection(),
 		messages.NewProjection(),
+		plus_features.NewProjection(),
+		player_notes.NewProjection(),
 	} {
 		d.PollInterval = 10 * time.Millisecond
 		d.ClaimTTL = time.Second
@@ -95,7 +105,7 @@ func (h *harness) append(stream uuid.UUID, evts ...cqrs.Event) {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	for _, name := range []string{active_session.ProjectionName, village_overview.ProjectionName, messages.ProjectionName} {
+	for _, name := range []string{active_session.ProjectionName, village_overview.ProjectionName, messages.ProjectionName, plus_features.ProjectionName, player_notes.ProjectionName} {
 		if err := infra.WaitForProjectionAt(h.t.Context(), name, res.GlobalPosition); err != nil {
 			h.t.Fatal(err)
 		}
@@ -275,4 +285,56 @@ func TestBBCode(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	expect(t, h.do("Alice", req).Body.String(), `"text":"\u003cu\u003ex\u003c/u\u003e\u0026lt;b\u0026gt;"`)
 
+}
+
+// The Plus tabs: Archive and Notes appear with a running Plus account;
+// the inbox's Archive button moves ticked messages to the archive, whose
+// Back moves them home again; the notes are saved.
+func TestPlusArchiveAndNotes(t *testing.T) {
+	h := newHarness(t)
+	alice, bob := h.join("Alice"), h.join("Bob")
+	first, second := uuid.New(), uuid.New()
+	h.append(first, &events.MessageSent{WorldID: h.world, MessageID: first, SenderID: alice, RecipientID: bob, Subject: "first", SentAtTick: 1})
+	h.append(second, &events.MessageSent{WorldID: h.world, MessageID: second, SenderID: alice, RecipientID: bob, Subject: "second", SentAtTick: 2})
+
+	// Without Plus: no tabs, no button; the notes cannot be saved.
+	refuse(t, h.get("Bob", ""), "?t=3", "?t=4", `id="btn_archiv"`)
+	w := h.post("Bob", url.Values{"ft": {"m6"}, "notizen": {"x"}})
+	expect(t, w.Body.String(), save_notes.ErrNoPlus.Error())
+
+	h.append(bob, &events.PlusAccountActivated{WorldID: h.world, PlayerID: bob, Feature: support.PlusAccount, ExpiresTick: 1 << 40})
+	expect(t, h.get("Bob", ""), "?t=3", "?t=4", `id="btn_archiv"`, `id="s10"`)
+
+	// Archive the first.
+	if w := h.post("Bob", url.Values{"ft": {"m3"}, "archive": {"Archive"}, "n1": {first.String()}}); w.Code != http.StatusFound {
+		t.Fatalf("archive: %d %s", w.Code, w.Body)
+	}
+	inbox := h.get("Bob", "")
+	expect(t, inbox, ">second<")
+	refuse(t, inbox, ">first<")
+	archive := h.get("Bob", "?t=3")
+	expect(t, archive, ">first<", `value="m5"`, `id="btn_back"`)
+	refuse(t, archive, ">second<")
+
+	// Back to the inbox.
+	if w := h.post("Bob", url.Values{"ft": {"m5"}, "start": {"Back"}, "n1": {first.String()}}); w.Code != http.StatusFound || w.Header().Get("Location") != "/"+h.world.String()+"/nachrichten" {
+		t.Fatalf("back: %d %s", w.Code, w.Header().Get("Location"))
+	}
+	expect(t, h.get("Bob", ""), ">first<", ">second<")
+	expect(t, h.get("Bob", "?t=3"), "There are no messages available in the archive.")
+
+	// Deleting from the archive stays on the archive.
+	h.post("Bob", url.Values{"ft": {"m3"}, "archive": {"Archive"}, "n1": {second.String()}})
+	if w := h.post("Bob", url.Values{"ft": {"m5"}, "delmsg": {"delete"}, "n1": {second.String()}}); !strings.HasSuffix(w.Header().Get("Location"), "?t=3") {
+		t.Errorf("delete from the archive goes to %s", w.Header().Get("Location"))
+	}
+	refuse(t, h.get("Bob", "?t=3"), ">second<")
+
+	// The notes.
+	if w := h.post("Bob", url.Values{"ft": {"m6"}, "notizen": {"farm <12|-3>"}}); w.Code != http.StatusFound {
+		t.Fatalf("notes: %d %s", w.Code, w.Body)
+	}
+	expect(t, h.get("Bob", "?t=4"), `<textarea name="notizen" id="notice">farm &lt;12|-3&gt;</textarea>`)
+	// Alice has no Plus: no notes tab.
+	expect(t, h.get("Alice", "?t=4"), "There are no messages available.")
 }

@@ -1,0 +1,691 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html>
+<head>
+	<title>Golden - Combat Simulator</title>
+	<link rel="shortcut icon" href="favicon.ico"/>
+	<meta http-equiv="cache-control" content="max-age=0" />
+	<meta http-equiv="pragma" content="no-cache" />
+	<meta http-equiv="expires" content="0" />
+	<meta http-equiv="imagetoolbar" content="no" />
+	<meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+	<script src="mt-full.js?0faab" type="text/javascript"></script>
+	<script src="unx.js?f4b7h" type="text/javascript"></script>
+	<script src="new.js?0faab" type="text/javascript"></script>
+	<link href="gpack/travian_default/lang/en/lang.css?f4b7d" rel="stylesheet" type="text/css" />
+	<link href="gpack/travian_default/lang/en/compact.css?f4b7i" rel="stylesheet" type="text/css" />
+	
+	<link href='gpack/travian_default/travian.css?e21d2' rel='stylesheet' type='text/css' />
+	<link href='gpack/travian_default/lang/en/lang.css?e21d2' rel='stylesheet' type='text/css' />	<script type="text/javascript">
+
+		window.addEvent('domready', start);
+	</script>
+</head>
+
+
+<body class="v35 ie ie8">
+<div class="wrapper">
+<img style="filter:chroma();" src="img/x.gif" id="msfilter" alt="" />
+<div id="dynamic_header">
+	</div>
+
+<div id="header">
+    <div id="mtop">
+        <a href="dorf1.php" id="n1" accesskey="1"><img src="img/x.gif" title="Village overview" alt="Village overview" /></a>
+        <a href="dorf2.php" id="n2" accesskey="2"><img src="img/x.gif" title="Village centre" alt="Village centre" /></a>
+        <a href="karte.php" id="n3" accesskey="3"><img src="img/x.gif" title="Map" alt="Map" /></a>
+        <a href="statistiken.php" id="n4" accesskey="4"><img src="img/x.gif" title="Statistics" alt="Statistics" /></a>
+                  <div id="n5" class="i2">
+            <a href="berichte.php" accesskey="5"><img src="img/x.gif" class="l" title="Reports" alt="Reports"/></a>
+            <a href="nachrichten.php" accesskey="6"><img src="img/x.gif" class="r" title="Messages" alt="Messages" /></a>
+        </div>
+
+		        <a href="plus.php" id="plus">
+        <span class="plus_text">
+            <span class="plus_g">P</span>
+            <span class="plus_o">l</span>
+            <span class="plus_g">u</span>
+            <span class="plus_o">s</span>
+       </span><img src="img/x.gif" id="btn_plus" class="inactive" title="Plus menu" alt="Plus menu" /></a>
+       <style>
+
+.day_image {
+    background-image: url("../gpack/travian_default/img/l/day.gif");
+width: 18px;
+height:18px;
+}
+.night_image {
+      background-image: url("../gpack/travian_default/img/l/night.gif");
+width: 18px;
+height:18px;
+}
+  #container {
+    width: 30px;
+    height: 60px;
+    position: relative;
+  }
+  #wrapper > #container {
+    display: table;
+    position: static;
+  }
+  #container div {
+    position: absolute;
+    top: 50%;
+  }
+  #container div div {
+    position: relative;
+    top: -50%;
+  }
+  #container > div {
+    display: table-cell;
+    vertical-align: middle;
+    position: static;
+  }
+</style>
+<div id="wrapper">
+  <div id="container">
+ <div><div><p><img src="img/x.gif" style="display: block; margin: 0 auto; vertical-align:middle;" class="day_image"  /></p></div></div>
+  </div>
+</div>
+        <div class="clear"></div>
+    </div>
+</div>
+<div id="mid">
+
+    <div id="side_navi">
+        <a id="logo" href="http://127.0.0.1:8088/" name="logo"><img src="img/x.gif"  alt="Travian"></a>
+
+
+        <p><a href="http://127.0.0.1:8088/">Homepage</a> <a href="#" onclick="return Popup(0,0,1);">Manual</a> <a href="spieler.php?uid=6">Profile</a>   <a href="logout.php">Logout</a></p>
+        <p>
+            <a href="allianz.php?s=2">Forum</a>
+        </p>
+        <p>
+		    			<a href="plus.php?id=3"><!--Golden-->TravianZ <b><span class="plus_g">P</span><span class="plus_o">l</span><span class="plus_g">u</span><span class="plus_o">s</span></b></a>
+                        <a href="spieler.php?uid=1">Support</a>
+                    </p>
+		    </div></body>
+</html>
+<div id="content"  class="warsim">
+<h1>Combat simulator</h1>
+<form action="warsim.php" method="post">
+<table class="results attacker" cellpadding="1" cellspacing="1">
+				<thead>
+					<tr>
+						<td class="role">
+							Attacker
+						</td><td>
+								<img src="img/x.gif" class="unit u1" title="Legionnaire" alt="Legionnaire" />
+							</td><td>
+								<img src="img/x.gif" class="unit u2" title="Praetorian" alt="Praetorian" />
+							</td><td>
+								<img src="img/x.gif" class="unit u3" title="Imperian" alt="Imperian" />
+							</td><td>
+								<img src="img/x.gif" class="unit u4" title="Equites Legati" alt="Equites Legati" />
+							</td><td>
+								<img src="img/x.gif" class="unit u5" title="Equites Imperatoris" alt="Equites Imperatoris" />
+							</td><td>
+								<img src="img/x.gif" class="unit u6" title="Equites Caesaris" alt="Equites Caesaris" />
+							</td><td>
+								<img src="img/x.gif" class="unit u7" title="Battering Ram" alt="Battering Ram" />
+							</td><td>
+								<img src="img/x.gif" class="unit u8" title="Fire Catapult" alt="Fire Catapult" />
+							</td><td>
+								<img src="img/x.gif" class="unit u9" title="Senator" alt="Senator" />
+							</td><td>
+								<img src="img/x.gif" class="unit u10" title="Settler" alt="Settler" />
+							</td></tr>
+				</thead>
+				<tbody>
+					<tr>
+						<th>
+							Troops
+						</th>
+                        <td >100</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+                        <td >10</td>
+                        <td >10</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+								</tr>
+					<tr>
+						<th>
+							Casualties
+						</th>
+                        <td >48</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+                        <td >5</td>
+                        <td >5</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+                        </tr>
+				</tbody>
+			</table>
+<table class="results defender" cellpadding="1" cellspacing="1">
+				<thead>
+					<tr>
+						<td class="role">
+							Defender
+						</td><td>
+								<img src="img/x.gif" class="unit u1" title="Legionnaire" alt="Legionnaire" />
+							</td><td>
+								<img src="img/x.gif" class="unit u2" title="Praetorian" alt="Praetorian" />
+							</td><td>
+								<img src="img/x.gif" class="unit u3" title="Imperian" alt="Imperian" />
+							</td><td>
+								<img src="img/x.gif" class="unit u4" title="Equites Legati" alt="Equites Legati" />
+							</td><td>
+								<img src="img/x.gif" class="unit u5" title="Equites Imperatoris" alt="Equites Imperatoris" />
+							</td><td>
+								<img src="img/x.gif" class="unit u6" title="Equites Caesaris" alt="Equites Caesaris" />
+							</td><td>
+								<img src="img/x.gif" class="unit u7" title="Battering Ram" alt="Battering Ram" />
+							</td><td>
+								<img src="img/x.gif" class="unit u8" title="Fire Catapult" alt="Fire Catapult" />
+							</td><td>
+								<img src="img/x.gif" class="unit u9" title="Senator" alt="Senator" />
+							</td><td>
+								<img src="img/x.gif" class="unit u10" title="Settler" alt="Settler" />
+
+							</td></tr>
+				</thead>
+				<tbody>
+					<tr>
+						<th>
+							Troops
+						</th>
+                                <td >50</td>
+                                <td >20</td>
+                                <td class="none">0</td>
+                                <td class="none">0</td>
+                                <td class="none">0</td>
+                                <td class="none">0</td>
+                                <td class="none">0</td>
+                                <td class="none">0</td>
+                                <td class="none">0</td>
+                                <td class="none">0</td>
+                  </tr>
+					<tr>
+						<th>
+							Casualties
+						</th>
+                        <td >50</td>
+                        <td >20</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+                        <td class="none">0</td>
+                        </tr>
+				</tbody>
+			</table>
+<p>Type of attack: <b>Normal</b></p><p>Damage done by ram: from level <b>5</b> to level <b>0</b></p>Damage done by catapult: from level <b>10</b> to level <b>7</b></p><table id="attacker" class="fill_in" cellpadding="1" cellspacing="1">
+	<thead>
+		<tr>
+			<th>Attacker</th>
+		</tr>
+	</thead>
+	<tbody>
+		<tr>
+
+			<th>Romans</th>
+		</tr>
+		<tr>
+			<td class="details">
+				<table cellpadding="1" cellspacing="1"><tr>
+							<td class="ico">
+								<img src="img/x.gif" class="unit u1" title="Legionnaire" alt="Legionnaire" />
+							</td>
+
+							<td class="desc">
+								Legionnaire
+							</td><td class="value">
+									<input class="text" type="text" name="a1_1" value="100" maxlength="10" title="Number Legionnaire" />
+								</td>
+								<td class="research">
+									<input class="text" type="text" name="f1_1" value="0"  maxlength="2" title="Level Blacksmith Legionnaire" />
+								</td></tr><tr>
+							<td class="ico">
+
+								<img src="img/x.gif" class="unit u2" title="Praetorian" alt="Praetorian" />
+							</td>
+							<td class="desc">
+								Praetorian
+							</td><td class="value">
+									<input class="text" type="text" name="a1_2" value="" maxlength="10" title="Number Praetorian" />
+								</td>
+								<td class="research">
+									<input class="text" type="text" name="f1_2" value=""  maxlength="2" title="Level Blacksmith Praetorian" />
+
+								</td></tr><tr>
+							<td class="ico">
+								<img src="img/x.gif" class="unit u3" title="Imperian" alt="Imperian" />
+							</td>
+							<td class="desc">
+								Imperian
+							</td><td class="value">
+									<input class="text" type="text" name="a1_3" value="" maxlength="10" title="Number Imperian" />
+								</td>
+
+								<td class="research">
+									<input class="text" type="text" name="f1_3" value=""  maxlength="2" title="Level Blacksmith Imperian" />
+								</td></tr><tr>
+							<td class="ico">
+								<img src="img/x.gif" class="unit u4" title="Equites Legati" alt="Equites Legati" />
+							</td>
+							<td class="desc">
+								Equites Legati
+							</td><td class="value">
+
+									<input class="text" type="text" name="a1_4" value="" maxlength="10" title="Number Equites Legati" />
+								</td>
+								<td class="research">
+									<input class="text" type="text" name="f1_4" value=""  maxlength="2" title="Level Blacksmith Equites Legati" />
+								</td></tr><tr>
+							<td class="ico">
+								<img src="img/x.gif" class="unit u5" title="Equites Imperatoris" alt="Equites Imperatoris" />
+							</td>
+							<td class="desc">
+
+								Equites Imperatoris
+							</td><td class="value">
+									<input class="text" type="text" name="a1_5" value="" maxlength="10" title="Number Equites Imperatoris" />
+								</td>
+								<td class="research">
+									<input class="text" type="text" name="f1_5" value=""  maxlength="2" title="Level Blacksmith Equites Imperatoris" />
+								</td></tr><tr>
+							<td class="ico">
+								<img src="img/x.gif" class="unit u6" title="Equites Caesaris" alt="Equites Caesaris" />
+
+							</td>
+							<td class="desc">
+								Equites Caesaris
+							</td><td class="value">
+									<input class="text" type="text" name="a1_6" value="" maxlength="10" title="Number Equites Caesaris" />
+								</td>
+								<td class="research">
+									<input class="text" type="text" name="f1_6" value=""  maxlength="2" title="Level Blacksmith Equites Caesaris" />
+								</td></tr><tr>
+
+							<td class="ico">
+								<img src="img/x.gif" class="unit u7" title="Battering Ram" alt="Battering Ram" />
+							</td>
+							<td class="desc">
+								Battering Ram
+							</td><td class="value">
+									<input class="text" type="text" name="a1_7" value="10" maxlength="10" title="Number Battering Ram" />
+								</td>
+								<td class="research">
+
+									<input class="text" type="text" name="f1_7" value=""  maxlength="2" title="Level Blacksmith Battering Ram" />
+								</td></tr><tr>
+							<td class="ico">
+								<img src="img/x.gif" class="unit u8" title="Fire Catapult" alt="Fire Catapult" />
+							</td>
+							<td class="desc">
+								Fire Catapult
+							</td><td class="value">
+									<input class="text" type="text" name="a1_8" value="10" maxlength="10" title="Number Fire Catapult" />
+
+								</td>
+								<td class="research">
+									<input class="text" type="text" name="f1_8" value=""  maxlength="2" title="Level Blacksmith Fire Catapult" />
+								</td></tr><tr>
+							<td class="ico">
+								<img src="img/x.gif" class="unit u9" title="Senator" alt="Senator" />
+							</td>
+							<td class="desc">
+								Senator
+							</td><td class="value">
+
+									<input class="text" type="text" name="a1_9" value="" maxlength="6" title="Number Senator" />
+								</td>
+								<td class="research"></td></tr><tr>
+							<td class="ico">
+								<img src="img/x.gif" class="unit u10" title="Settler" alt="Settler" />
+							</td>
+							<td class="desc">
+								Settler
+							</td><td class="value">
+
+									<input class="text" type="text" name="a1_10" value="" maxlength="6" title="Number Settler" />
+								</td>
+								<td class="research"></td></tr></table>
+			</td>
+		</tr>
+	</tbody><tbody>
+		<tr>
+			<th>Other</th>
+
+		</tr>
+		<tr>
+			<td class="details">
+				<table cellpadding="1" cellspacing="1">
+					<tr>
+						<td class="ico"><img src="img/x.gif" class="unit uhab" alt="Population" title="Population" /></td>
+						<td class="desc">Population</td>
+						<td class="value"><input class="text" type="text" name="ew1" value="100" maxlength="5" title="Number Population" /></td>
+
+						<td class="research"></td>
+					</tr>
+					<tr>
+						<td class="ico"><img src="img/x.gif" class="unit ucata" alt="catapult target" title="catapult target" /></td>
+						<td class="desc">Lvl catapult target</td>
+						<td class="value"><input class="text" type="text" name="kata" value="10" maxlength="2" title="Lvl Catapult Target" /></td>
+						<td class="research"></td>
+					</tr><tr>
+
+						                       </tr><tr>
+                            <td class="ico"><img src="img/x.gif" class="unit uhero" title="Hero" alt="Hero" /></td>
+                            <td class="desc">Hero (off bonus)</td>
+                            <td class="value"><input class="text" type="text" name="h_off_bonus" value="0" maxlength="4" title="Hero (off bonus)" /></td>
+                            <td class="research"></td>
+                    </tr>
+                    <tr>
+                            <td class="ico"><img src="img/x.gif" class="unit uhero" title="Hero" alt="Hero" /></td>
+                            <td class="desc">Hero (fighting strength)</td>
+                            <td class="value"><input class="text" type="text" name="h_off" value="0" maxlength="5" title="Hero (fighting strength)" /></td>
+                            <td class="research"></td>
+                    </tr></table>
+			</td>
+		</tr>
+	</tbody></table>
+<table id="defender" class="fill_in" cellpadding="1" cellspacing="1">
+
+	<thead>
+		<tr>
+			<th>
+				Defender <span class="small"></span>
+			</th>
+		</tr>
+	</thead><tbody>
+			<tr>
+
+				<th>Romans</th>
+			</tr>
+			<tr>
+				<td class="details">
+					<table cellpadding="1" cellspacing="1"><tr>
+								<td class="ico">
+									<img src="img/x.gif" class="unit u1" title="Legionnaire" alt="Legionnaire" />
+								</td>
+
+								<td class="desc">
+									Legionnaire
+								</td><td class="value">
+									<input class="text" type="text" name="a2_1" value="50" maxlength="10" title="Number Legionnaire" />
+								</td>
+								<td class="research">
+									<input class="text" type="text" name="f2_1" value="0" maxlength="2" title="Level Armoury Legionnaire" />
+								</td></tr><tr>
+								<td class="ico">
+
+									<img src="img/x.gif" class="unit u2" title="Praetorian" alt="Praetorian" />
+								</td>
+								<td class="desc">
+									Praetorian
+								</td><td class="value">
+									<input class="text" type="text" name="a2_2" value="20" maxlength="10" title="Number Praetorian" />
+								</td>
+								<td class="research">
+									<input class="text" type="text" name="f2_2" value="0" maxlength="2" title="Level Armoury Praetorian" />
+
+								</td></tr><tr>
+								<td class="ico">
+									<img src="img/x.gif" class="unit u3" title="Imperian" alt="Imperian" />
+								</td>
+								<td class="desc">
+									Imperian
+								</td><td class="value">
+									<input class="text" type="text" name="a2_3" value="" maxlength="10" title="Number Imperian" />
+								</td>
+
+								<td class="research">
+									<input class="text" type="text" name="f2_3" value="" maxlength="2" title="Level Armoury Imperian" />
+								</td></tr><tr>
+								<td class="ico">
+									<img src="img/x.gif" class="unit u4" title="Equites Legati" alt="Equites Legati" />
+								</td>
+								<td class="desc">
+									Equites Legati
+								</td><td class="value">
+
+									<input class="text" type="text" name="a2_4" value="" maxlength="10" title="Number Equites Legati" />
+								</td>
+								<td class="research">
+									<input class="text" type="text" name="f2_4" value="" maxlength="2" title="Level Armoury Equites Legati" />
+								</td></tr><tr>
+								<td class="ico">
+									<img src="img/x.gif" class="unit u5" title="Equites Imperatoris" alt="Equites Imperatoris" />
+								</td>
+								<td class="desc">
+
+									Equites Imperatoris
+								</td><td class="value">
+									<input class="text" type="text" name="a2_5" value="" maxlength="10" title="Number Equites Imperatoris" />
+								</td>
+								<td class="research">
+									<input class="text" type="text" name="f2_5" value="" maxlength="2" title="Level Armoury Equites Imperatoris" />
+								</td></tr><tr>
+								<td class="ico">
+									<img src="img/x.gif" class="unit u6" title="Equites Caesaris" alt="Equites Caesaris" />
+
+								</td>
+								<td class="desc">
+									Equites Caesaris
+								</td><td class="value">
+									<input class="text" type="text" name="a2_6" value="" maxlength="10" title="Number Equites Caesaris" />
+								</td>
+								<td class="research">
+									<input class="text" type="text" name="f2_6" value="" maxlength="2" title="Level Armoury Equites Caesaris" />
+								</td></tr><tr>
+
+								<td class="ico">
+									<img src="img/x.gif" class="unit u7" title="Battering Ram" alt="Battering Ram" />
+								</td>
+								<td class="desc">
+									Battering Ram
+								</td><td class="value">
+									<input class="text" type="text" name="a2_7" value="" maxlength="10" title="Number Battering Ram" />
+								</td>
+								<td class="research">
+
+									<input class="text" type="text" name="f2_7" value="" maxlength="2" title="Level Armoury Battering Ram" />
+								</td></tr><tr>
+								<td class="ico">
+									<img src="img/x.gif" class="unit u8" title="Fire Catapult" alt="Fire Catapult" />
+								</td>
+								<td class="desc">
+									Fire Catapult
+								</td><td class="value">
+									<input class="text" type="text" name="a2_8" value="" maxlength="10" title="Number Fire Catapult" />
+
+								</td>
+								<td class="research">
+									<input class="text" type="text" name="f2_8" value="" maxlength="2" title="Level Armoury Fire Catapult" />
+								</td></tr><tr>
+								<td class="ico">
+									<img src="img/x.gif" class="unit u9" title="Senator" alt="Senator" />
+								</td>
+								<td class="desc">
+									Senator
+								</td><td class="value">
+
+									<input class="text" type="text" name="a2_9" value="" maxlength="6" title="Number Senator" />
+								</td>
+								<td class="research"></td></tr><tr>
+								<td class="ico">
+									<img src="img/x.gif" class="unit u10" title="Settler" alt="Settler" />
+								</td>
+								<td class="desc">
+									Settler
+								</td><td class="value">
+
+									<input class="text" type="text" name="a2_10" value="" maxlength="6" title="Number Settler" />
+								</td>
+								<td class="research"></td></tr></table>
+				</td>
+			</tr>
+		</tbody>
+<tbody>
+		<tr>
+			<th>Other</th>
+
+		</tr>
+		<tr>
+			<td class="details">
+				<table cellpadding="1" cellspacing="1">
+					<tr>
+					    <td class="ico"><img src="img/x.gif" class="unit uhab" alt="Population" title="Population" /></td>
+					    <td class="desc">Population</td>
+					    <td class="value"><input class="text" type="text" name="ew2" value="100" maxlength="4" title="number Population" /></td>
+
+					    <td class="research"></td>
+				    </tr>
+					<tr>
+					    <td class="ico"><img src="img/x.gif" class="unit upal" alt="Stonemason's Lodge" title="Stonemason's Lodge" /></td>
+					    <td class="desc" title="Stonemason's Lodge">Stonemason's Lodge</td>
+					    <td class="value"><input class="text" type="text" name="stonemason" value="0" maxlength="2" title="Level Stonemason's Lodge" /></td>
+					    <td class="research"></td>
+				    </tr>
+                    <tr>
+						    <td class="ico"><img src="img/x.gif" class="unit uwall" alt="City Wall" title="City Wall" /></td>
+						    <td class="desc">City Wall</td>
+						    <td class="value"><input class="text" type="text" name="wall1" value="5" maxlength="2" title="level City Wall" /></td>
+						    <td class="research"></td>
+				    	</tr>                        <tr>
+					    <td class="ico"><img src="img/x.gif" class="unit upal" alt="Palace" title="Palace" /></td>
+					    <td class="desc" title="Palace/Residence">Palace</td>
+					    <td class="value"><input class="text" type="text" name="palast" value="10" maxlength="2" title="level Palace" /></td>
+					    <td class="research"></td>
+				    </tr>
+				    <tr>
+						<td class="ico"><img src="img/x.gif" class="unit uhero" title="Hero" alt="Hero" /></td>
+						<td class="desc">Hero (def bonus)</td>
+						<td class="value"><input class="text" type="text" name="h_def_bonus" value="0" maxlength="4" title="Hero (def bonus)" /></td>
+						<td class="research"></td>
+				    </tr>
+					
+					
+				</table>
+			</td>
+		</tr></tbody></table>
+<div class="clear"></div><table id="select" cellpadding="1" cellspacing="1">
+<thead><tr>
+	<td>Attacker</td>
+	<td>Defender</td>
+	<td>Type of attack</td>
+</tr></thead>
+<tbody><tr>
+	<td>
+		<label><input class="radio" type="radio" name="a1_v" value="1" checked/> Romans</label><br/>
+		<label><input class="radio" type="radio" name="a1_v" value="2" /> Teutons</label><br/>
+		<label><input class="radio" type="radio" name="a1_v" value="3" /> Gauls</label>
+	</td><td>
+		<label><input class="check" type="checkbox" name="a2_v1" value="1" checked/> Romans</label><br/>
+
+		<label><input class="check" type="checkbox" name="a2_v2" value="1" /> Teutons</label><br/>
+		<label><input class="check" type="checkbox" name="a2_v3" value="1" /> Gauls</label><br/>
+		<label><input class="check" type="checkbox" name="a2_v4" value="1" /> Nature</label>
+		</td><td>
+		<label><input class="radio" type="radio" name="ktyp" value="0" checked/> normal</label><br/>
+
+		<label><input class="radio" type="radio" name="ktyp" value="1" /> raid</label><br/>
+		<label><input type="hidden" name="uid" value="6" /></label>
+	</td>
+</tr></tbody>
+</table>
+
+<p class="btn"><button value="ok" name="s1" id="btn_ok" class="trav_buttons" alt="OK" /> OK </button></p>
+</form>
+</div>
+<br /><br /><br /><br /><div id="side_info">
+<div id="anm" style="width:120px; height:140px; visibility:hidden;"></div>
+<div id="qge">
+        <img onclick="qst_handle();" src="gpack/travian_default/img/q/l1g.jpg" title="To the task" style="height:174px" alt="To the task" />
+    </div>
+<script type="text/javascript">
+      quest.number=null;
+                      quest.last = 30;
+                  cache_preload = new Image();
+ cache_preload.src = "img/x.gif";
+ cache_preload.className = "wood";
+</script>                        
+<br><br><br><br></div>
+<div class="clear"></div>
+</div>
+<div class="footer-stopper"></div>
+<div class="clear"></div>
+
+
+<div id="footer">
+    <div id="mfoot">
+        <div class="footer-menu">
+            <center><br />
+            <div class="copyright">&copy; 2010 - 2026 Golden All rights reserved</div>
+            <div class="copyright">Server running on: <a href="version.php"><b><font color="Red">v.8.3.5</font></b></a>
+            </div>
+        </div>
+    </div></center>
+    <div id="cfoot">
+    </div>
+</div>
+
+
+<div id="res">
+<div id="resWrap">
+
+	<table cellpadding="1" cellspacing="1">
+		<tr>
+							<td><img src="img/x.gif" class="r1" alt="Lumber" title="Lumber" /></td>
+				<td id="l4" title="8">750/800</td>
+							<td><img src="img/x.gif" class="r2" alt="Clay" title="Clay" /></td>
+				<td id="l3" title="8">750/800</td>
+							<td><img src="img/x.gif" class="r3" alt="Iron" title="Iron" /></td>
+				<td id="l2" title="8">750/800</td>
+							<td><img src="img/x.gif" class="r4" alt="Crop" title="Crop" /></td>
+											<td id="l1" title="10">750/800</td>
+														<td><img src="img/x.gif" class="r5" alt="Crop consumption" title="Crop consumption" /></td>
+			<td>2/12</td>
+		</tr>
+	</table>
+	<table cellpadding="1" cellspacing="1">
+		<tr>
+
+				<td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
+                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
+                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
+                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
+        <td></td>
+			<td><font color="#B3B3B3"><img src="gpack/travian_default/img/a/gold_g.gif" alt="Remaining gold" title="You currently have: 0 gold"/> 0 <span><span>G</span><span>o</span><span>l</span><span>d</span></span></font>			</td>
+
+
+
+
+		</tr>
+	</table>
+    </div>
+</div>
+<div id="stime">
+<div id="ltime">
+<div id="ltimeWrap">
+Calculated in <b>13</b> ms
+
+<br />Server time: <span id="tp1" class="b">16:49:22</span>
+</div>
+	</div>
+</div>
+
+<div id="ce"></div>
+</body>
+</html>

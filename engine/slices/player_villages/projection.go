@@ -33,6 +33,7 @@ func NewProjector() *cqrs.EventGroupProcessor {
 	p := &projector{}
 	return cqrs.NewEventGroupProcessor(
 		cqrs.OnEvent(p.onVillageCreated),
+		cqrs.OnEvent(p.onVillageRenamed),
 		cqrs.OnEvent(p.onVillageConquered),
 		cqrs.OnEvent(p.onWorldEnded),
 	)
@@ -105,6 +106,19 @@ func (p *projector) onWorldEnded(_ context.Context, event *events.WorldEnded) er
 		if w == event.WorldID {
 			delete(villages, player)
 			delete(worlds, player)
+		}
+	}
+	return nil
+}
+
+func (p *projector) onVillageRenamed(_ context.Context, event *events.VillageRenamed) error {
+	mu.Lock()
+	defer mu.Unlock()
+	for _, list := range villages {
+		for i := range list {
+			if list[i].VillageID == event.VillageID {
+				list[i].Name = event.NewName
+			}
 		}
 	}
 	return nil

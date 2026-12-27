@@ -25,6 +25,9 @@ type Listing struct {
 	Offset   int
 	Asc      bool
 	Tick     int64 // the current tick, to date the messages by
+	// Plus adds the inbox's Archive button and select-all box
+	// (inbox.tpl, with a running Plus account).
+	Plus bool
 }
 
 // page is the slice of the box on this page, in the chosen order.

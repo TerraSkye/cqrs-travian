@@ -171,3 +171,46 @@ func TestCancelBuilding_Guard_AlreadyCancelled(t *testing.T) {
 		t.Fatalf("expected ErrQueueItemNotFound for already-cancelled item, got %v", err)
 	}
 }
+
+// Cancelling the job ahead moves the waiting job up: it starts now; on
+// another slot with its own levels and time, on the same slot one level
+// lower in the cancelled job's time, the building kept.
+func TestCancelBuilding_MovesTheWaitingJobUp(t *testing.T) {
+	ahead, waiting := uuid.New(), uuid.New()
+	queue := func(waitingSlot, from int) state {
+		return applyEvents(
+			villageCreatedEvent(),
+			&events.BuildingQueued{WorldID: testWorldID, VillageID: testVillageID, QueueID: ahead, Slot: 20, BuildingType: support.Warehouse, FromLevel: 0, ToLevel: 1, DurationTicks: 40, Cost: support.Resources{100, 100, 100, 100}},
+			&events.BuildingQueued{WorldID: testWorldID, VillageID: testVillageID, QueueID: waiting, Slot: waitingSlot, BuildingType: support.Warehouse, FromLevel: from, ToLevel: from + 1, DurationTicks: 70, StartTick: 40, WaitsFor: ahead},
+		)
+	}
+	cancel := Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, QueueID: ahead, CurrentTick: 15}
+
+	evts, err := decide(queue(21, 0), cancel)
+	if err != nil || len(evts) != 3 {
+		t.Fatalf("other slot: %v, %v", evts, err)
+	}
+	if !evts[0].(*events.BuildingCancelled).WasNewBuilding {
+		t.Error("other slot: the cancelled new building should clear its slot")
+	}
+	if r := evts[2].(*events.BuildingRescheduled); r.QueueID != waiting || r.StartTick != 15 || r.ToLevel != 1 || r.DurationTicks != 70 {
+		t.Errorf("other slot: %+v", r)
+	}
+
+	evts, err = decide(queue(20, 1), cancel)
+	if err != nil || len(evts) != 3 {
+		t.Fatalf("same slot: %v, %v", evts, err)
+	}
+	if evts[0].(*events.BuildingCancelled).WasNewBuilding {
+		t.Error("same slot: the building must stay for the waiting job")
+	}
+	if r := evts[2].(*events.BuildingRescheduled); r.FromLevel != 0 || r.ToLevel != 1 || r.DurationTicks != 40 || r.StartTick != 15 {
+		t.Errorf("same slot: %+v", r)
+	}
+
+	// Cancelling the waiting job itself touches nothing else.
+	cancel.QueueID = waiting
+	if evts, err := decide(queue(21, 0), cancel); err != nil || len(evts) != 2 {
+		t.Errorf("the waiting job: %v, %v", evts, err)
+	}
+}

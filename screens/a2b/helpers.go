@@ -24,6 +24,9 @@ type pageData struct {
 
 	// The confirmation (attack.tpl), when the form was submitted.
 	Confirm *confirmData
+
+	// The send-back form (sendback.tpl), for a2b?w= / ?r=.
+	SendBack *sendBackData
 }
 
 type confirmData struct {

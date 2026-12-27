@@ -67,10 +67,10 @@ func TestPlayerRankingMarkup(t *testing.T) {
 func TestTop10Markup(t *testing.T) {
 	me := uuid.New()
 	rm := &statistics.Top10ReadModel{
-		Attackers:     []statistics.Row{{Rank: 1, Player: statistics.Player{PlayerID: uuid.New(), Name: "top", AttackPoints: 50}}},
-		ViewerAttack:  &statistics.Row{Rank: 0, Player: statistics.Player{PlayerID: me, Name: "me", AttackPoints: 2}},
-		Defenders:     []statistics.Row{{Rank: 1, Player: statistics.Player{PlayerID: me, Name: "me", DefencePoints: 9}}},
-		ViewerDefence: &statistics.Row{Rank: 1, Player: statistics.Player{PlayerID: me, Name: "me", DefencePoints: 9}},
+		Attackers:     []statistics.Row{{Rank: 1, Player: statistics.Player{PlayerID: uuid.New(), Name: "top", WeekAttack: 50}}},
+		ViewerAttack:  &statistics.Row{Rank: 0, Player: statistics.Player{PlayerID: me, Name: "me", WeekAttack: 2}},
+		Defenders:     []statistics.Row{{Rank: 1, Player: statistics.Player{PlayerID: me, Name: "me", WeekDefence: 9}}},
+		ViewerDefence: &statistics.Row{Rank: 1, Player: statistics.Player{PlayerID: me, Name: "me", WeekDefence: 9}},
 	}
 	var out strings.Builder
 	if err := Top10("/w1", rm).Render(t.Context(), &out); err != nil {

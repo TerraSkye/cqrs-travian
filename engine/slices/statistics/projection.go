@@ -41,10 +41,29 @@ type Player struct {
 	AttackPoints    int64
 	DefencePoints   int64
 	RaidedResources int64
+	// WeekAttack and WeekDefence are users.ap and dp: the attack and
+	// defence points since the last weekly medals (MedalsAwarded, which
+	// also resets RaidedResources, as Automation.php:4489 did).
+	WeekAttack  int64
+	WeekDefence int64
 	// Ranks are 1-based; 0 while the player is not ranked.
 	PopulationRank int
 	AttackRank     int
 	DefenceRank    int
+}
+
+// Alliance is an alliance's points (alidata): Aap and Adp all-time, ap,
+// dp and RR of the week, earned by its members while they belong to it
+// (Automation.php:1764-1774, 2399-2400) and reset by the weekly medals.
+type Alliance struct {
+	AllianceID      uuid.UUID
+	Tag             string
+	AttackPoints    int64
+	DefencePoints   int64
+	WeekAttack      int64
+	WeekDefence     int64
+	RaidedResources int64
+	seq             int // founding order, the stand-in for alidata.id
 }
 
 // Village is one village's line in the village ranking.
@@ -78,6 +97,7 @@ type worldState struct {
 	players   map[uuid.UUID]*playerState
 	villages  map[uuid.UUID]*villageState
 	alliances map[uuid.UUID]string // alliance → tag
+	allies    map[uuid.UUID]*Alliance
 	seq       int
 	dirty     bool
 	// ranked player ids, best first, after rank()
@@ -96,7 +116,9 @@ func NewProjector() *cqrs.EventGroupProcessor {
 	p := &projector{}
 	return cqrs.NewEventGroupProcessor(
 		cqrs.OnEvent(p.onPlayerJoinedWorld),
+		cqrs.OnEvent(p.onMedalsAwarded),
 		cqrs.OnEvent(p.onVillageCreated),
+		cqrs.OnEvent(p.onVillageRenamed),
 		cqrs.OnEvent(p.onVillageFounded),
 		cqrs.OnEvent(p.onBuildingCompleted),
 		cqrs.OnEvent(p.onBuildingDemolished),
@@ -128,7 +150,7 @@ func Reset(context.Context) error {
 func worldOf(id uuid.UUID) *worldState {
 	w, ok := worlds[id]
 	if !ok {
-		w = &worldState{players: make(map[uuid.UUID]*playerState), villages: make(map[uuid.UUID]*villageState), alliances: make(map[uuid.UUID]string)}
+		w = &worldState{players: make(map[uuid.UUID]*playerState), villages: make(map[uuid.UUID]*villageState), alliances: make(map[uuid.UUID]string), allies: make(map[uuid.UUID]*Alliance)}
 		worlds[id] = w
 	}
 	return w
@@ -261,24 +283,57 @@ func (p *projector) onBattleResolved(_ context.Context, event *events.BattleReso
 	mu.Lock()
 	defer mu.Unlock()
 	w := worldOf(event.WorldID)
+	var loot int64
+	for _, r := range event.ResourcesLooted {
+		loot += r
+	}
 	// DefenderTroopsBefore/After cover the village's own troops and the
 	// reinforcements stationed there (troop_arrival), as the legacy's
 	// $owndead + $alldead do (Automation.php:1716-1725).
 	if event.AttackerPlayer != uuid.Nil {
 		attacker := w.player(event.AttackerPlayer)
 		attacker.WorldID = event.WorldID
-		attacker.AttackPoints += killedUpkeep(event.DefenderTroopsBefore, event.DefenderTroopsAfter)
-		for _, r := range event.ResourcesLooted {
-			attacker.RaidedResources += r
+		points := killedUpkeep(event.DefenderTroopsBefore, event.DefenderTroopsAfter)
+		attacker.AttackPoints += points
+		attacker.WeekAttack += points
+		attacker.RaidedResources += loot
+		if a, ok := w.allies[attacker.AllianceID]; ok {
+			a.AttackPoints += points
+			a.WeekAttack += points
+			a.RaidedResources += loot
 		}
 	}
 	// Defence points go to the attacked village's owner only, not to the
 	// players whose reinforcements fought (Automation.php:1752-1756).
 	if v, ok := w.villages[event.DefenderVillage]; ok {
 		defender := w.player(v.PlayerID)
-		defender.DefencePoints += killedUpkeep(event.AttackerTroopsBefore, event.AttackerTroopsAfter)
+		points := killedUpkeep(event.AttackerTroopsBefore, event.AttackerTroopsAfter)
+		defender.DefencePoints += points
+		defender.WeekDefence += points
+		// The robbed lose what was carried off (users.RR and alidata.RR
+		// go down, Automation.php:2396-2399).
+		defender.RaidedResources -= loot
+		if a, ok := w.allies[defender.AllianceID]; ok {
+			a.DefencePoints += points
+			a.WeekDefence += points
+			a.RaidedResources -= loot
+		}
 	}
 	w.dirty = true
+	return nil
+}
+
+// onMedalsAwarded starts the week's points again.
+func (p *projector) onMedalsAwarded(_ context.Context, event *events.MedalsAwarded) error {
+	mu.Lock()
+	defer mu.Unlock()
+	w := worldOf(event.WorldID)
+	for _, player := range w.players {
+		player.WeekAttack, player.WeekDefence, player.RaidedResources = 0, 0, 0
+	}
+	for _, a := range w.allies {
+		a.WeekAttack, a.WeekDefence, a.RaidedResources = 0, 0, 0
+	}
 	return nil
 }
 
@@ -322,6 +377,8 @@ func (p *projector) onAllianceCreated(_ context.Context, event *events.AllianceC
 	defer mu.Unlock()
 	w := worldOf(event.WorldID)
 	w.alliances[event.AllianceID] = event.Tag
+	w.seq++
+	w.allies[event.AllianceID] = &Alliance{AllianceID: event.AllianceID, Tag: event.Tag, seq: w.seq}
 	w.join(event.FounderID, event.AllianceID)
 	return nil
 }
@@ -352,6 +409,9 @@ func (p *projector) onAllianceRenamed(_ context.Context, event *events.AllianceR
 	defer mu.Unlock()
 	w := worldOf(event.WorldID)
 	w.alliances[event.AllianceID] = event.NewTag
+	if a, ok := w.allies[event.AllianceID]; ok {
+		a.Tag = event.NewTag
+	}
 	for _, pl := range w.players {
 		if pl.AllianceID == event.AllianceID {
 			pl.AllianceTag = event.NewTag
@@ -365,6 +425,7 @@ func (p *projector) onAllianceDisbanded(_ context.Context, event *events.Allianc
 	defer mu.Unlock()
 	w := worldOf(event.WorldID)
 	delete(w.alliances, event.AllianceID)
+	delete(w.allies, event.AllianceID)
 	for id, pl := range w.players {
 		if pl.AllianceID == event.AllianceID {
 			w.leave(id)
@@ -465,4 +526,14 @@ func sign(n int64) int {
 		return 1
 	}
 	return 0
+}
+
+func (p *projector) onVillageRenamed(_ context.Context, event *events.VillageRenamed) error {
+	mu.Lock()
+	defer mu.Unlock()
+	if v, ok := worldOf(event.WorldID).villages[event.VillageID]; ok {
+		v.Name = event.NewName
+		worldOf(event.WorldID).dirty = true
+	}
+	return nil
 }

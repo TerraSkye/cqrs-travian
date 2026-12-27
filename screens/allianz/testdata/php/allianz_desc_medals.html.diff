@@ -1,0 +1,257 @@
+--- php
++++ go
+ div.wrapper
+-  img#msfilter
+   div#dynamic_header
+   div#header
+     div#mtop
+  …
+       p
+         a → /
+           "Homepage"
+-        a → #
+-          "Manual"
+         a → spieler?uid
+           "Profile"
+-        a → logout
+-          "Logout"
+       p
+         a → allianz?s
+           "Forum"
+       p
+         a → plus?id
++          "Travian"
+-          "TravianZ"
+           b
+             span.plus_g
+               "P"
+  …
+               "u"
+             span.plus_o
+               "s"
+-        a → spieler?uid
+-          "Support"
+     div#content.alliance
+       h1
+         "GOLD - Golden Alliance"
+  …
+           "Overview"
+         "|"
+         a → allianz?s
+-          "Forum"
+-        "|"
+-        a → allianz?s
+-          "Chat"
+-        "|"
+-        a → allianz?s
+           "Attacks"
+         "|"
+         a → allianz?s
+  …
+         "|"
+         a.selected → allianz?s
+           "Options"
++      form
++        input
++        input
++        input
++        table#edit
++          thead
++            tr
++              th
++                "Alliance"
++            tr
++              td
++                "Details"
++              td
++                "Description"
++          tbody
++            tr
++              td
++              td.empty
++            tr
++              th
++                "Tag"
++              td.s7
++                "GOLD"
++              td.desc1
++                textarea
++                  "Top [##]"
++            tr
++              th
++                "Name"
++              td
++                "Golden Alliance"
++            tr
++              td.empty
++            tr
++              th
++                "Rank"
++              td
++                "#."
++            tr
++              th
++                "Points"
++              td
++                "#"
++            tr
++              th
++                "Members"
++              td
++                "#"
++            tr
++              td.empty
++            tr
++              td.desc2
++                textarea
++                  "[##]"
++        table.tbg
++          tbody
++            tr
++              td.rbg
++                "Medals"
++            tr
++              td
++                "Category"
++              td
++                "Rank"
++              td
++                "Week"
++              td
++                "BB-Code"
++            tr
++              td
++                "Top # of both attackers and defenders"
++              td
++                "#"
++              td
++                "#"
++              td
++                "[##]"
++            tr
++              td
++                "Attacker of the Week"
++              td
++                "#"
++              td
++                "#"
++              td
+-      p
+-      table#edit
+-        thead
+-          form
+-          input
+-          input
+-          input
+-          tr
+-            th
+-              "Alliance"
+-          tr
+-            td
+-              "Details"
+-            td
+-              "Description"
+-        tbody
+-          tr
+-            td
+-            td.empty
+-          tr
+-            th
+-              "Tag"
+-            td.s7
+-              "GOLD"
+-            td.desc1
+-              textarea
+-                "Top [##]"
+-          tr
+-            th
+-              "Name"
+-            td
+-              "Golden Alliance"
+-          tr
+-            td.empty
+-          tr
+-            th
+-              "Rank"
+-            td
+-              "#."
+-          tr
+-            th
+-              "Points"
+-            td
+-              "#"
+-          tr
+-            th
+-              "Members"
+-            td
+-              "#"
+-          tr
+-            td.empty
+-          tr
+-            td.desc2
+-              textarea
+                 "[##]"
++        p.btn
++          input#btn_save.dynamic_img alt="save"
++      p.error
+-      table.tbg
+-        tbody
+-          tr
+-            td.rbg
+-              "Medals"
+-          tr
+-            td
+-              "Category"
+-            td
+-              "Rank"
+-            td
+-              "Week"
+-            td
+-              "BB-Code"
+-          tr
+-            td
+-              "Top # of both attackers and defenders"
+-            td
+-              "#"
+-            td
+-              "#"
+-            td
+-              "[##]"
+-          tr
+-            td
+-              "Attacker of the Week"
+-            td
+-              "#"
+-            td
+-              "#"
+-            td
+-              "[##]"
+-      p
+-      p.btn
+-        input#btn_save.dynamic_img alt="save"
+     div#side_info
+-      div#anm
+-      div#qge
+-        img alt="To the task" title="To the task"
+     div.clear
+   div.footer-stopper
+   div.clear
+  …
+       div.footer-menu
+         center
+           div.copyright
++            "© # - # Travian All rights reserved"
+-            "© # - # Golden All rights reserved"
+-          div.copyright
+-            "Server running on:"
+-            a → version
+-              b
+-                font
+-                  "v.#.#.#"
+     div#cfoot
+   div#res
+     div#resWrap
+  …
+         span#tp1.b
+           "#:#:#"
+   div#ce

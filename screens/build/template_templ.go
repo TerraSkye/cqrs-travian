@@ -36,6 +36,7 @@ type pageData struct {
 	// The Marketplace's trade tabs (build.php?id=<slot>&t=1|2).
 	Tab       int
 	Offers    []trade_offers.Listing
+	OfferFrom int // the Buy tab page's first offer (17_1.tpl ?u=)
 	Own       []trade_offers.Offer
 	Merchants tradeui.Merchants
 	// The send tab (17.tpl): the form as filled in, or the check of its
@@ -92,7 +93,7 @@ func marketTabs(worldPath string, d pageData, t *villageui.Timers) templ.Compone
 		}
 		switch d.Tab {
 		case tradeui.TabBuy:
-			templ_7745c5c3_Err = tradeui.Offers(worldPath, d.Slot, d.Offers, d.Error).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = tradeui.Offers(worldPath, d.Slot, d.Offers, d.OfferFrom, d.Error).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -175,6 +176,10 @@ func page(d pageData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			templ_7745c5c3_Err = villagesui.VillageList(worldPath, d.Villages, d.Village.VillageID).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = layout.DirectLinks(worldPath).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

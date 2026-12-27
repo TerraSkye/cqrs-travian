@@ -35,20 +35,8 @@
        h1
          "Player profile"
   …
-         a.selected → spieler?uid
-           "Overview"
-         "|"
-+        span.none
-+          b
-+            "Profile"
--        a → spieler?s
--          "Profile"
-         "|"
-+        span.none
-+          b
-+            "Preferences"
--        a → spieler?s
--          "Preferences"
+         a → spieler?s
+           "Preferences"
          "|"
 +        span.none
 +          b
@@ -70,14 +58,6 @@
                      td.empty
                    tr
                      td
-+                      span.none
-+                        b
-+                          "» Change profile"
--                      a → spieler?s
--                        "» Change profile"
-                   tr
-                     td.desc2
-                       div.desc2div
   …
                div.coy
                  "#)"

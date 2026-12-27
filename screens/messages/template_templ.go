@@ -24,16 +24,20 @@ type pageData struct {
 	Village  *village_overview.Village
 	PlayerID uuid.UUID
 
-	Tab     string // "" inbox, "1" write, "2" sent, "2a" a sent message
+	Tab     string // "" inbox, "1" write, "2" sent, "2a" a sent message, "3" archive, "4" notes
 	Offset  int
 	Asc     bool
 	Box     *messages.ReadModel
 	Message *messages.Message // the one being read
 	Write   ui.WriteForm
+
+	Plus       bool   // the Plus account runs: the Archive and Notes tabs
+	Notes      string // the notepad (t=4)
+	NotesError string
 }
 
 func (d pageData) listing(list []messages.Message) ui.Listing {
-	return ui.Listing{Messages: list, Offset: d.Offset, Asc: d.Asc, Tick: d.tick()}
+	return ui.Listing{Messages: list, Offset: d.Offset, Asc: d.Asc, Tick: d.tick(), Plus: d.Plus}
 }
 
 // tick is the current tick, to date the messages by.
@@ -93,7 +97,7 @@ func page(d pageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Menu(worldPath, d.menuTab()).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = ui.Menu(worldPath, d.menuTab(), d.Plus).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -110,6 +114,16 @@ func page(d pageData) templ.Component {
 			}
 		case d.Tab == "2" && d.Box != nil:
 			templ_7745c5c3_Err = ui.Sent(worldPath, d.listing(d.Box.Sent)).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		case d.Tab == "3" && d.Plus && d.Box != nil:
+			templ_7745c5c3_Err = ui.Archive(worldPath, d.listing(d.Box.Archive)).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		case d.Tab == "4" && (d.Plus || d.NotesError != ""):
+			templ_7745c5c3_Err = ui.Notes(worldPath, d.Notes, d.NotesError).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

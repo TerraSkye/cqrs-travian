@@ -25,11 +25,14 @@ func TestRallyPointStructure(t *testing.T) {
 		t.Fatal("no #textmenu")
 	}
 	links := menu.All("a", "")
-	if len(links) != 3 || !links[0].HasClass("selected") || links[0].Text() != "Overview" || links[1].Text() != "Send troops" || links[2].Text() != "Combat simulator" {
+	if len(links) != 3 || !links[0].HasClass("selected") || links[0].Text() != "Overview" || links[1].Text() != "Send troops" || links[2].Text() != "Combat Simulator" {
 		t.Errorf("menu links = %d", len(links))
 	}
 	if href, _ := links[1].Attr("href"); href != "/w/a2b" {
 		t.Errorf("Send troops → %q", href)
+	}
+	if href, _ := links[2].Attr("href"); href != "/w/warsim" {
+		t.Errorf("Combat Simulator → %q", href)
 	}
 
 	// Two incoming (the attack, the returning raid), the own troops, one

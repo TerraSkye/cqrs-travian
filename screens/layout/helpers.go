@@ -1,7 +1,9 @@
 package layout
 
 import (
+	"context"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -11,8 +13,12 @@ func itoa(n int) string { return strconv.Itoa(n) }
 
 // dayNight is the class of the header's day/night icon: night from 18:00
 // to 05:00 server time, as header.tpl picked it.
-func dayNight() string {
-	if h := time.Now().Hour(); h >= 18 || h < 5 {
+func dayNight(ctx context.Context) string {
+	h := time.Now().Hour()
+	if pinned := chrome(ctx).Hour; pinned != nil {
+		h = *pinned
+	}
+	if h >= 18 || h < 5 {
 		return "night_image"
 	}
 	return "day_image"
@@ -27,3 +33,12 @@ func goldIcon(gold int) string {
 }
 
 func year() string { return itoa(time.Now().Year()) }
+
+// externalLink strips the "*" that marks a direct link for a new window
+// (links.tpl).
+func externalLink(url string) (string, bool) {
+	if trimmed, ok := strings.CutSuffix(url, "*"); ok {
+		return trimmed, true
+	}
+	return url, false
+}

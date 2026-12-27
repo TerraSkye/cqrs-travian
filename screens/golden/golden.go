@@ -58,6 +58,26 @@ func Equipped() *village_overview.Village {
 	return v
 }
 
+// Looped is Golden's village with a running Plus account after `state
+// plus` and `state queue` (queued: the Woodcutter on slot 1 to level 1);
+// waiting adds the second `state queue`, the Woodcutter to level 2 in the
+// waiting loop.
+func Looped(waiting bool) *village_overview.Village {
+	v := Village()
+	v.Plus = true
+	v.Queue = []village_overview.QueueItem{{QueueID: uuid.MustParse("00000000-0000-0000-0000-000000000002"), Slot: 1, BuildingType: v.Slots[1].Type, ToLevel: 1, EndTick: v.CurrentTick + 260}}
+	if waiting {
+		v.Queue = append(v.Queue, village_overview.QueueItem{QueueID: uuid.MustParse("00000000-0000-0000-0000-000000000003"), Slot: 1, BuildingType: v.Slots[1].Type, ToLevel: 2, EndTick: v.CurrentTick + 940, Waiting: true})
+	}
+	return v
+}
+
+// PlusContext is Context with the Plus account running (the header's
+// Plus button active).
+func PlusContext(ctx context.Context) context.Context {
+	return layout.WithChrome(ctx, layout.Chrome{Unread: layout.Unread{Messages: true}, Plus: true, PlayerID: PlayerID, Hour: Noon()})
+}
+
 // Town is Golden's village after `php-reference state town` and `state
 // troops`: the Main Building at 3, a level 1 Warehouse, Granary, Barracks,
 // Marketplace, Academy, Embassy and Cranny on slots 19-25, the rally point
@@ -81,5 +101,12 @@ func Villages(v *village_overview.Village) []player_villages.Village {
 // Context carries Golden's page chrome: no Plus, no gold, the welcome
 // message unread.
 func Context(ctx context.Context) context.Context {
-	return layout.WithChrome(ctx, layout.Chrome{Unread: layout.Unread{Messages: true}, PlayerID: PlayerID})
+	return layout.WithChrome(ctx, layout.Chrome{Unread: layout.Unread{Messages: true}, PlayerID: PlayerID, Hour: Noon()})
+}
+
+// Noon pins the header's day/night icon to day, as the PHP pages were
+// fetched by day.
+func Noon() *int {
+	noon := 12
+	return &noon
 }

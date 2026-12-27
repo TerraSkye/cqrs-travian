@@ -11,6 +11,7 @@ import (
 	"cqrs-travian/engine/slices/plus_features"
 	"cqrs-travian/engine/slices/read_report"
 	"cqrs-travian/engine/slices/resolve_oasis_raid"
+	"cqrs-travian/engine/slices/send_back_reinforcement"
 	"cqrs-travian/engine/slices/send_troops"
 	"cqrs-travian/engine/slices/spawn_oasis"
 	"cqrs-travian/engine/slices/troop_arrival"
@@ -24,6 +25,7 @@ import (
 	"cqrs-travian/screens/karte_detail"
 	"cqrs-travian/screens/reports"
 	"cqrs-travian/world"
+	"html"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -73,6 +75,7 @@ func newHarness(t *testing.T) *harness {
 	cqrs.Register(commandBus, delete_report.NewCommandHandler(es))
 	cqrs.Register(commandBus, resolve_oasis_raid.NewCommandHandler(es))
 	cqrs.Register(commandBus, troop_arrival.NewReinforceCommandHandler(es))
+	cqrs.Register(commandBus, send_back_reinforcement.NewCommandHandler(es))
 	cqrs.Register(commandBus, troop_arrival.NewResolveBattleCommandHandler(es))
 
 	queryBus := cqrs.NewQueryBus()
@@ -379,12 +382,17 @@ func TestWithoutARallyPointTheVillagePageOpens(t *testing.T) {
 	if w.Code != http.StatusFound || !strings.HasSuffix(w.Header().Get("Location"), "/dorf2") {
 		t.Errorf("got %d %s", w.Code, w.Header().Get("Location"))
 	}
+	// A send-back key the village has no party for opens the ordinary
+	// form (a2b.php:140-160).
 	page := body(t, h.getAs("smoker", 1))
-	expect(t, page, "Sending reinforcements back is not available yet.")
+	expect(t, page, `<table id="coords"`)
+	if strings.Contains(page, "Send units back") {
+		t.Errorf("an unknown party opened the send-back form")
+	}
 }
 
-// getAs opens the page for a player with a Rally Point, to see the
-// send-back note.
+// getAs opens the page with a send-back key of no party, for a player
+// with a Rally Point.
 func (h *harness) getAs(name string, rallyPoint int) *httptest.ResponseRecorder {
 	h.append(h.villages[name], &events.BuildingCompleted{WorldID: h.world, VillageID: h.villages[name], QueueID: uuid.New(), BuildingType: support.RallyPoint, Slot: support.RallyPointSlot, NewLevel: rallyPoint})
 	return h.get(name, "?w="+uuid.New().String())
@@ -640,11 +648,88 @@ func TestAnAttackOnAVillageReachesTheRallyPoints(t *testing.T) {
 	h.tick(attackAt)
 	h.tick(reinf)
 	page = body(t, h.getPath("victim", "/build?id=39"))
-	if !strings.Contains(page, "Troops from smoker&#39;s village</a>") || !strings.Contains(page, "<b>Send back</b></span>") {
+	if !strings.Contains(page, "Troops from smoker&#39;s village</a>") || !strings.Contains(page, `<div class="sback"><a href="/`+h.world.String()+`/a2b?w=`) {
 		t.Errorf("victim's page lacks the stationed troops: %s", page)
 	}
 	page = body(t, h.getPath("smoker", "/build?id=39"))
 	if !strings.Contains(page, "<h4>Troops in other villages</h4>") || !strings.Contains(page, "Reinforcement for victim&#39;s village</a>") {
 		t.Errorf("sender's page lacks the troops abroad")
+	}
+}
+
+// Sending a stationed reinforcement back: the host sends part of it
+// from its Rally Point (a2b?w=), the sender the rest from its own (?r=);
+// both walks end at home with the troops back in the village.
+func TestSendingReinforcementsBack(t *testing.T) {
+	h := newHarness(t)
+	home, other := h.tile(false, 0), h.tile(false, 1)
+	h.join("smoker", home, 1, support.Troops{support.Legionnaire: 10})
+	h.join("host", other, 1, nil)
+	x, y := coords(other)
+	h.send("smoker", url.Values{"b": {"1"}, "t1": {"6"}, "c": {"2"}, "x": {x}, "y": {y}})
+	h.tick(h.village("smoker").TroopsOut[0].ArrivalTick)
+	if h.village("host").Guests[support.Legionnaire] != 6 {
+		t.Fatalf("not stationed: %v", h.village("host").Guests)
+	}
+
+	// The host's link opens the form with the whole party.
+	page := body(t, h.getPath("host", "/build?id=39"))
+	var link string
+	for _, a := range htmltest.Parse(t, page).All("a", "") {
+		if a.Text() == "Send back" {
+			link, _ = a.Attr("href")
+		}
+	}
+	if !strings.Contains(link, "/a2b?w=") {
+		t.Fatalf("host's Send back link %q", link)
+	}
+	page = body(t, h.getPath("host", strings.TrimPrefix(link, "/"+h.world.String())))
+	doc := htmltest.Parse(t, page)
+	htmltest.CheckLinks(t, doc)
+	expect(t, page, "<h1>Send units back</h1>", "Send units back to smoker&#39;s village", `name="c" value="8"`, `<span class="none">(6)</span>`)
+	ins := doc.ByID("troops").Inputs()
+	if v, _ := ins["t1"].Attr("value"); v != "6" {
+		t.Errorf("t1 prefilled %q", v)
+	}
+	ckey := strings.SplitN(link, "w=", 2)[1]
+
+	// Too many is refused with the legacy message; 2 go home.
+	page = body(t, h.post("host", url.Values{"c": {"8"}, "ckey": {ckey}, "t1": {"7"}}))
+	expect(t, page, html.EscapeString(send_back_reinforcement.ErrTooMany.Error()), "<h1>Send units back</h1>")
+	w := h.post("host", url.Values{"c": {"8"}, "ckey": {ckey}, "t1": {"2"}})
+	if w.Code != http.StatusFound || !strings.HasSuffix(w.Header().Get("Location"), "/build?id=39") {
+		t.Fatalf("send back: %d %s", w.Code, w.Body.String())
+	}
+	if g := h.village("host").Guests[support.Legionnaire]; g != 4 {
+		t.Errorf("host still feeds %d", g)
+	}
+	smoker := h.village("smoker")
+	if len(smoker.Abroad) != 1 || smoker.Abroad[0].Troops[support.Legionnaire] != 4 {
+		t.Errorf("abroad = %+v", smoker.Abroad)
+	}
+	// A stranger cannot send the party back.
+	h.join("stranger", h.tile(false, 2), 1, nil)
+	expect(t, body(t, h.post("stranger", url.Values{"c": {"8"}, "ckey": {ckey}, "t1": {"1"}})), html.EscapeString(send_back_reinforcement.ErrNotYours.Error()))
+
+	// The sender's Rally Point: the walk home, and its own link for the rest.
+	page = body(t, h.getPath("smoker", "/build?id=39"))
+	expect(t, page, "Return from host&#39;s village", "/a2b?r="+ckey)
+	w = h.post("smoker", url.Values{"c": {"8"}, "ckey": {ckey}, "t1": {"4"}})
+	if w.Code != http.StatusFound {
+		t.Fatalf("sender's send back: %d %s", w.Code, w.Body.String())
+	}
+	if len(h.village("host").Reinforcements) != 0 || len(h.village("smoker").Abroad) != 0 {
+		t.Errorf("the party is still stationed")
+	}
+
+	// Both walks end at home.
+	last := int64(0)
+	for _, m := range h.village("smoker").TroopsOut {
+		last = max(last, m.ArrivalTick)
+	}
+	h.tick(last)
+	smoker = h.village("smoker")
+	if smoker.Troops[support.Legionnaire] != 10 || len(smoker.TroopsOut) != 0 {
+		t.Errorf("home: %v, still out %d", smoker.Troops, len(smoker.TroopsOut))
 	}
 }

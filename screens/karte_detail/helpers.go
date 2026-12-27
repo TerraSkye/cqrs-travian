@@ -174,3 +174,19 @@ func reportedAt(tick int64, v *village_overview.Village) string {
 	day, _ := support.MessageTime(at, now)
 	return day + " " + at.In(now.Location()).Format("15:04")
 }
+
+// simulatorLink is the oasis's "Combat Simulator" link (vilview.tpl:
+// 133-136, 478-484): Nature with the animals as u31..u40, empty when
+// no animal holds the oasis.
+func simulatorLink(worldPath string, animals support.Troops) string {
+	link := ""
+	for t := support.Rat; t <= support.Elephant; t++ {
+		if n := animals[t]; n > 0 {
+			if link == "" {
+				link = worldPath + "/warsim?target=4"
+			}
+			link += "&u" + strconv.Itoa(int(t)) + "=" + strconv.FormatInt(n, 10)
+		}
+	}
+	return link
+}

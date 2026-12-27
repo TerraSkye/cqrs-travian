@@ -457,3 +457,101 @@ func TestMovementsForTheRallyPoint(t *testing.T) {
 		t.Errorf("wiped out: abroad %+v, stationed %+v", villages[a].Abroad, villages[b].Reinforcements)
 	}
 }
+
+// A stationed party sent partly back and then starved: the host's guests
+// and the sender's troops abroad shrink, the walk home is a returning
+// movement of the sender.
+func TestStationedTroopsSentBackAndStarved(t *testing.T) {
+	wid, a, b, reinf := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	back := uuid.New()
+	project(t,
+		&events.WorldCreated{WorldID: wid, MapSize: 10},
+		&events.VillageCreated{WorldID: wid, VillageID: a, PlayerID: uuid.New(), Name: "Alpha", Tribe: support.Teutons, Coordinate: world.NewCoordinate(1, 1)},
+		&events.VillageCreated{WorldID: wid, VillageID: b, PlayerID: uuid.New(), Name: "Beta", Tribe: support.Roman, Coordinate: world.NewCoordinate(-2, 3)},
+		&events.TroopsSent{WorldID: wid, MovementID: reinf, FromVillageID: a, ToVillageID: b, ToX: -2, ToY: 3, Troops: support.Troops{support.Spearman: 10}, MovementType: support.MovementReinforce, DepartureTick: 0, ArrivalTick: 60},
+		&events.ReinforcementArrived{WorldID: wid, MovementID: reinf, FromVillageID: a, ToVillageID: b, Troops: support.Troops{support.Spearman: 10}, Tick: 60},
+		&events.ReinforcementRecalled{WorldID: wid, MovementID: reinf, ReturnMovementID: back, FromVillageID: a, ToVillageID: b, Troops: support.Troops{support.Spearman: 4}, ReturnTick: 130, Tick: 70},
+	)
+	va, _ := HandleQuery(t.Context(), Query{VillageID: a})
+	if abroad := va.Data.Abroad; len(abroad) != 1 || abroad[0].Troops[support.Spearman] != 6 {
+		t.Errorf("abroad = %+v", abroad)
+	}
+	if out := va.Data.TroopsOut; len(out) != 1 || out[0].MovementID != back || !out[0].Returning || out[0].ArrivalTick != 130 || out[0].ToName != "Beta" {
+		t.Errorf("walk home = %+v", out)
+	}
+	vb, _ := HandleQuery(t.Context(), Query{VillageID: b})
+	if r := vb.Data.Reinforcements; len(r) != 1 || r[0].Troops[support.Spearman] != 6 || vb.Data.Guests[support.Spearman] != 6 {
+		t.Errorf("stationed = %+v, guests %v", r, vb.Data.Guests)
+	}
+
+	handler := NewProjector()
+	if err := handler.Handle(t.Context(), &events.TroopsStarved{WorldID: wid, VillageID: b, Reinforcements: map[uuid.UUID]support.Troops{reinf: {support.Spearman: 6}}, Tick: 90}); err != nil {
+		t.Fatal(err)
+	}
+	if len(villages[a].Abroad) != 0 || len(villages[b].Reinforcements) != 0 || villages[b].Guests[support.Spearman] != 0 {
+		t.Errorf("starved: abroad %+v, stationed %+v", villages[a].Abroad, villages[b].Reinforcements)
+	}
+}
+
+// A party called back turns round in its village's list and is no longer
+// on its way to the target; a rename shows on the page.
+func TestTroopsCalledBack(t *testing.T) {
+	wid, a, b, raid := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	project(t,
+		&events.WorldCreated{WorldID: wid, MapSize: 10},
+		&events.VillageCreated{WorldID: wid, VillageID: a, PlayerID: uuid.New(), Name: "Alpha", Tribe: support.Teutons, Coordinate: world.NewCoordinate(1, 1)},
+		&events.VillageCreated{WorldID: wid, VillageID: b, PlayerID: uuid.New(), Name: "Beta", Tribe: support.Roman, Coordinate: world.NewCoordinate(-2, 3)},
+		&events.TroopsSent{WorldID: wid, MovementID: raid, FromVillageID: a, ToVillageID: b, ToX: -2, ToY: 3, Troops: support.Troops{support.Clubswinger: 10}, MovementType: support.MovementRaid, DepartureTick: 10, ArrivalTick: 500},
+		&events.TroopsTurnedBack{WorldID: wid, MovementID: raid, VillageID: a, ToVillageID: b, Troops: support.Troops{support.Clubswinger: 10}, ReturnTick: 50, Tick: 30},
+		&events.VillageRenamed{WorldID: wid, VillageID: a, OldName: "Alpha", NewName: "Aleph"},
+	)
+	va, _ := HandleQuery(t.Context(), Query{VillageID: a})
+	if out := va.Data.TroopsOut; len(out) != 1 || !out[0].Returning || out[0].ArrivalTick != 50 {
+		t.Errorf("out = %+v", out)
+	}
+	if va.Data.Name != "Aleph" {
+		t.Errorf("name %q", va.Data.Name)
+	}
+	vb, _ := HandleQuery(t.Context(), Query{VillageID: b})
+	if len(vb.Data.TroopsIncoming) != 0 {
+		t.Errorf("still incoming: %+v", vb.Data.TroopsIncoming)
+	}
+}
+
+// A job of the Plus waiting loop ends its time after the job ahead, is
+// marked waiting and does not keep the workers busy; a reschedule moves
+// it up; the query tells whether Plus runs.
+func TestWaitingLoopJobs(t *testing.T) {
+	wid, v, player, ahead, waiting := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	project(t,
+		&events.WorldCreated{WorldID: wid, MapSize: 10},
+		&events.VillageCreated{WorldID: wid, VillageID: v, PlayerID: player, Tribe: support.Gual, ResourceFieldLayout: support.ResourceFieldLayout(3)},
+		&events.PlusAccountActivated{WorldID: wid, PlayerID: player, Feature: support.PlusAccount, ExpiresTick: 1000},
+		&events.BuildingQueued{WorldID: wid, VillageID: v, QueueID: ahead, Slot: 1, BuildingType: support.Woodcutter, ToLevel: 1, StartTick: 10, DurationTicks: 50},
+		&events.BuildingQueued{WorldID: wid, VillageID: v, QueueID: waiting, Slot: 2, BuildingType: support.ResourceFieldLayout(3)[1], ToLevel: 1, StartTick: 60, DurationTicks: 30, WaitsFor: ahead},
+	)
+	got, _ := HandleQuery(t.Context(), Query{VillageID: v})
+	q := got.Data.Queue
+	if len(q) != 2 || q[0].EndTick != 60 || q[0].Waiting || q[1].EndTick != 90 || !q[1].Waiting {
+		t.Fatalf("queue %+v", q)
+	}
+	if !got.Data.Plus || !got.Data.QueueFull(3) || got.Data.CanWait(3) {
+		t.Errorf("Plus %v, busy %v, may wait %v: want Plus, busy, no second waiting job", got.Data.Plus, got.Data.QueueFull(3), got.Data.CanWait(3))
+	}
+	handler := NewProjector()
+	for _, e := range []cqrs.Event{
+		&events.BuildingCancelled{WorldID: wid, VillageID: v, QueueID: ahead, Slot: 1, ToLevel: 1},
+		&events.BuildingRescheduled{WorldID: wid, VillageID: v, QueueID: waiting, Slot: 2, ToLevel: 1, StartTick: 20, DurationTicks: 30},
+	} {
+		if err := handler.Handle(t.Context(), e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, _ = HandleQuery(t.Context(), Query{VillageID: v})
+	if q := got.Data.Queue; len(q) != 1 || q[0].EndTick != 50 || q[0].Waiting {
+		t.Errorf("after the reschedule: %+v", q)
+	}
+	if !got.Data.CanWait(3) {
+		t.Error("with the loop empty again a job may wait")
+	}
+}

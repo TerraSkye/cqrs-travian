@@ -6,6 +6,7 @@ import (
 	"cqrs-travian/engine/events"
 	"cqrs-travian/engine/support"
 	"errors"
+	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -113,33 +114,51 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 		for tt, n := range event.Troops {
 			s.troops[tt] -= n
 		}
+	case *events.TroopsStarved:
+		for tt, n := range event.Own {
+			s.troops[tt] -= n
+		}
+		for movement, dead := range event.Reinforcements {
+			s.takeFromParty(movement, dead)
+		}
 	case *events.TroopUpgradeCompleted:
 		if event.UpgradeType == support.ArmorUpgrade {
 			s.armorLevels[event.TroopType] = event.NewLevel
 		}
 	case *events.ReinforcementArrived:
-		s.reinforcements[event.MovementID] = &reinforcement{fromVillageID: event.FromVillageID, fromPlayerID: event.FromPlayerID, troops: event.Troops, armorLevels: make(map[support.TroopType]int)}
+		s.reinforcements[event.MovementID] = &reinforcement{fromVillageID: event.FromVillageID, fromPlayerID: event.FromPlayerID, troops: maps.Clone(event.Troops), armorLevels: make(map[support.TroopType]int)}
 		s.arrived[event.MovementID] = true
 	case *events.SpyMissionCompleted:
 		s.arrived[event.MovementID] = true
 	case *events.BattleResolved:
 		s.arrived[event.MovementID] = true
 		for movement, losses := range event.ReinforcementLosses {
-			if r, ok := s.reinforcements[movement]; ok {
-				left := int64(0)
-				for tt, n := range losses {
-					r.troops[tt] -= n
-				}
-				for _, n := range r.troops {
-					left += n
-				}
-				if left <= 0 {
-					delete(s.reinforcements, movement)
-				}
-			}
+			s.takeFromParty(movement, losses)
 		}
+	case *events.ReinforcementRecalled:
+		// Sent back home: they no longer defend here.
+		s.takeFromParty(event.MovementID, event.Troops)
 	}
 	return s
+}
+
+// takeFromParty takes troops off a stationed party, forgetting it when
+// nobody is left.
+func (s *state) takeFromParty(movement uuid.UUID, troops support.Troops) {
+	r, ok := s.reinforcements[movement]
+	if !ok {
+		return
+	}
+	left := int64(0)
+	for tt, n := range troops {
+		r.troops[tt] -= n
+	}
+	for _, n := range r.troops {
+		left += n
+	}
+	if left <= 0 {
+		delete(s.reinforcements, movement)
+	}
 }
 
 func (s *state) lower(slot, level int) {

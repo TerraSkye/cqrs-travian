@@ -28,6 +28,7 @@ type pageData struct {
 	// The Marketplace's trade tabs (build.php?id=<slot>&t=1|2).
 	Tab       int
 	Offers    []trade_offers.Listing
+	OfferFrom int // the Buy tab page's first offer (17_1.tpl ?u=)
 	Own       []trade_offers.Offer
 	Merchants tradeui.Merchants
 	// The send tab (17.tpl): the form as filled in, or the check of its
@@ -61,7 +62,7 @@ templ marketTabs(worldPath string, d pageData, t *villageui.Timers) {
 	@tradeui.Menu(worldPath, d.Slot, d.Tab)
 	switch d.Tab {
 		case tradeui.TabBuy:
-			@tradeui.Offers(worldPath, d.Slot, d.Offers, d.Error)
+			@tradeui.Offers(worldPath, d.Slot, d.Offers, d.OfferFrom, d.Error)
 		case tradeui.TabOffer:
 			@tradeui.OfferForm(worldPath, d.Slot, d.Merchants, d.Own, d.Error)
 		default:
@@ -111,6 +112,7 @@ templ page(d pageData) {
 					if d.Village != nil {
 						<div id="side_info">
 							@villagesui.VillageList(worldPath, d.Villages, d.Village.VillageID)
+							@layout.DirectLinks(worldPath)
 						</div>
 					}
 					<div class="clear"></div>

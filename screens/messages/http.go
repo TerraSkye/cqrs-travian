@@ -10,6 +10,9 @@ import (
 	"cqrs-travian/engine/slices/messages"
 	"cqrs-travian/engine/slices/messages/ui"
 	"cqrs-travian/engine/slices/player_alliance"
+	"cqrs-travian/engine/slices/player_notes"
+	"cqrs-travian/engine/slices/plus_features"
+	"cqrs-travian/engine/slices/save_notes"
 	"cqrs-travian/engine/slices/send_message"
 	"cqrs-travian/engine/slices/village_overview"
 	"cqrs-travian/engine/support"
@@ -28,10 +31,13 @@ import (
 
 // MakeHttpHandler serves GET /nachrichten (the inbox; ?t=1 the write form,
 // ?t=2 the sent list, ?id= one received message, ?t=2a&id= one sent
-// message; ?s= the page offset, ?o=1 oldest first) and POST /nachrichten
+// message; with a running Plus account ?t=3 the archive and ?t=4 the
+// notes; ?s= the page offset, ?o=1 oldest first) and POST /nachrichten
 // with the legacy form's ft: m1 answers the message in the form (to the
 // write form, prefilled), m2 sends the message in the form, m3 and m4
-// delete the messages ticked in the inbox and the sent list.
+// delete the messages ticked in the inbox and the sent list (m3 with
+// "archive" archives them instead), m5 deletes the ticked archived ones
+// or ("start") moves them back to the inbox, m6 saves the notes.
 func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cqrs.QueryBus, commandBus *cqrs.CommandBus) http.Handler {
 	getSession := cqrs.NewQueryGateway[active_session.GetSessionQuery, *active_session.SessionReadModel](queryBus)
 	getVillage := cqrs.NewQueryGateway[village_overview.Query, *village_overview.ReadModel](queryBus)
@@ -40,6 +46,8 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 	getPlayer := cqrs.NewQueryGateway[messages.PlayerQuery, *messages.PlayerReadModel](queryBus)
 	getMembership := cqrs.NewQueryGateway[player_alliance.Query, *player_alliance.ReadModel](queryBus)
 	getAlliance := cqrs.NewQueryGateway[alliances.Query, *alliances.ReadModel](queryBus)
+	getPlus := cqrs.NewQueryGateway[plus_features.Query, *plus_features.ReadModel](queryBus)
+	getNotes := cqrs.NewQueryGateway[player_notes.Query, *player_notes.ReadModel](queryBus)
 
 	// circular is the alliance the player may send a circular to (opt7,
 	// support.PermCircular), nil otherwise.
@@ -70,6 +78,13 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			d.PlayerID = village.Data.PlayerID
 		case !errors.Is(err, village_overview.ErrVillageNotFound):
 			return d, err
+		}
+		if d.PlayerID != uuid.Nil {
+			plus, err := getPlus(ctx, plus_features.Query{PlayerID: d.PlayerID})
+			if err != nil {
+				return d, err
+			}
+			d.Plus = plus.Data.Active(support.PlusAccount)
 		}
 		return d, nil
 	}
@@ -149,6 +164,13 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 				}
 			}
 			d.Write.Circular = circular(r.Context(), d.PlayerID) != nil
+		case d.Tab == "4" && d.Plus:
+			notes, err := getNotes(r.Context(), player_notes.Query{PlayerID: d.PlayerID})
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			d.Notes = notes.Text
 		case messageID != uuid.Nil && (d.Tab == "" || d.Tab == "2a"):
 			if err := open(r.Context(), &d, messageID); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -267,14 +289,34 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			}
 			http.Redirect(w, r, back+"?t=2", http.StatusFound)
 
-		case "m3", "m4": // Delete the ticked messages
+		case "m6": // Save the notes
+			res, err := commandBus.Dispatch(r.Context(), save_notes.Command{WorldID: d.Village.WorldID, PlayerID: d.PlayerID, Text: r.FormValue("notizen"), CurrentTick: d.Village.CurrentTick})
+			if err != nil {
+				d.Tab, d.Notes, d.NotesError = "4", r.FormValue("notizen"), rootCause(err).Error()
+				render(w, r, d)
+				return
+			}
+			if err := infra.WaitForProjectionAt(r.Context(), player_notes.ProjectionName, res.GlobalPosition); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			http.Redirect(w, r, back+"?t=4", http.StatusFound)
+
+		case "m3", "m4", "m5": // Delete, archive or move back the ticked messages
+			ft := r.FormValue("ft")
+			archive := ft == "m3" && r.Form.Has("archive")
+			unarchive := ft == "m5" && r.Form.Has("start")
 			var position uint64
 			for i := 1; i <= ui.PageSize; i++ {
 				id, err := uuid.Parse(r.FormValue("n" + strconv.Itoa(i)))
 				if err != nil {
 					continue
 				}
-				res, err := commandBus.Dispatch(r.Context(), send_message.DeleteCommand{WorldID: d.Village.WorldID, MessageID: id, PlayerID: d.PlayerID, CurrentTick: d.Village.CurrentTick})
+				var cmd cqrs.Command = send_message.DeleteCommand{WorldID: d.Village.WorldID, MessageID: id, PlayerID: d.PlayerID, CurrentTick: d.Village.CurrentTick}
+				if archive || unarchive {
+					cmd = send_message.ArchiveCommand{WorldID: d.Village.WorldID, MessageID: id, PlayerID: d.PlayerID, Archive: archive, Plus: d.Plus}
+				}
+				res, err := commandBus.Dispatch(r.Context(), cmd)
 				if cause := rootCause(err); errors.Is(cause, send_message.ErrNotParticipant) || errors.Is(cause, send_message.ErrMessageNotFound) {
 					continue // not this player's message: the legacy's "target IN (uid)" ignored it
 				}
@@ -288,8 +330,11 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
-			if r.FormValue("ft") == "m4" {
+			switch {
+			case ft == "m4":
 				back += "?t=2"
+			case ft == "m5" && !unarchive:
+				back += "?t=3"
 			}
 			http.Redirect(w, r, back, http.StatusFound)
 

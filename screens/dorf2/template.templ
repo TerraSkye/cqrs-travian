@@ -66,6 +66,7 @@ templ page(d pageData) {
 					if d.Village != nil {
 						<div id="side_info">
 							@villagesui.VillageList(worldPath, d.Villages, d.Village.VillageID)
+							@layout.DirectLinks(worldPath)
 						</div>
 					}
 					<div class="clear"></div>

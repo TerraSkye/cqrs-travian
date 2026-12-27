@@ -13,6 +13,7 @@ import (
 	"cqrs-travian/engine/slices/kick_member"
 	"cqrs-travian/engine/slices/leave_alliance"
 	"cqrs-travian/engine/slices/player_alliance"
+	"cqrs-travian/engine/slices/player_medals"
 	"cqrs-travian/engine/slices/respond_to_invitation"
 	"cqrs-travian/engine/slices/update_alliance_description"
 	"cqrs-travian/engine/slices/village_overview"
@@ -73,6 +74,7 @@ func newHarness(t *testing.T) *harness {
 	cqrs.RegisterQueryHandlerFunc(queryBus, village_overview.HandleQuery)
 	cqrs.RegisterQueryHandlerFunc(queryBus, battle_reports.HandleQuery)
 	cqrs.RegisterQueryHandlerFunc(queryBus, alliances.HandleQuery)
+	cqrs.RegisterQueryHandlerFunc(queryBus, player_medals.HandleAllianceQuery)
 	cqrs.RegisterQueryHandlerFunc(queryBus, alliances.HandleByTagQuery)
 	cqrs.RegisterQueryHandlerFunc(queryBus, alliances.HandleListQuery)
 	cqrs.RegisterQueryHandlerFunc(queryBus, alliances.HandleInvitationsQuery)
@@ -86,6 +88,7 @@ func newHarness(t *testing.T) *harness {
 		village_overview.NewProjection(),
 		battle_reports.NewProjection(),
 		alliances.NewProjection(),
+		player_medals.NewProjection(),
 		player_alliance.NewProjection(),
 	} {
 		d.PollInterval = 10 * time.Millisecond

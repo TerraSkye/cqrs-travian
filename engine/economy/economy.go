@@ -34,6 +34,12 @@ type Village struct {
 	Tick    int64
 	carry   [4]int64 // resource-seconds earned since Tick, below one unit
 
+	// Owed is the crop the village ate beyond an empty granary, as of
+	// Tick: what starvation takes out of the troops (Automation::
+	// starvation's difcrop). Crop that comes in pays it first; a
+	// starvation (TroopsStarved) settles it.
+	Owed int64
+
 	// Bonus is the Plus production bonus per resource, in percent (25
 	// while one runs), side-loaded by the caller from plus_features: it
 	// lives on the player's stream, which the village does not see. The
@@ -173,9 +179,45 @@ func (v *Village) Settle(tick int64) {
 		total := v.carry[i] + rate[i]*elapsed*support.SecondsPerTick
 		units := floorDiv(total, SecondsPerHour)
 		v.carry[i] = total - units*SecondsPerHour
-		v.Balance[i] = min(max(v.Balance[i]+units, 0), capacity[i])
+		next := v.Balance[i] + units
+		if i == cropIndex {
+			// Below an empty granary the village owes crop; what it
+			// grows pays that first.
+			next -= v.Owed
+			v.Owed = max(-next, 0)
+		}
+		v.Balance[i] = min(max(next, 0), capacity[i])
 	}
 	v.Tick = tick
+}
+
+// cropIndex is crop's place in support.Resources.
+const cropIndex = 3
+
+// payOwed pays the crop owed out of the stock, after crop came in.
+func (v *Village) payOwed() {
+	pay := min(v.Owed, v.Balance[cropIndex])
+	v.Balance[cropIndex] -= pay
+	v.Owed -= pay
+}
+
+// Starving reports whether, at tick, the village has eaten beyond an
+// empty granary while it still produces less crop than it eats and
+// troops eat here (Automation::starvation skipped a village without
+// troops: its population alone does not starve).
+func (v Village) Starving(tick int64) bool {
+	v.Settle(tick)
+	if v.Owed <= 0 || v.Rate()[cropIndex] >= 0 {
+		return false
+	}
+	for _, troops := range []support.Troops{v.Troops, v.Guests} {
+		for _, n := range troops {
+			if n > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Stock is the balance at tick, without changing the village.
@@ -280,7 +322,20 @@ func (v *Village) Apply(envelope *cqrs.Envelope) bool {
 		for i := range v.Balance {
 			v.Balance[i] += e.Amount[i]
 		}
+		v.payOwed()
 		v.clamp()
+	case *events.TroopsStarved:
+		// The troops that starved settle what the village owed.
+		v.Settle(e.Tick)
+		for t, n := range e.Own {
+			v.Troops[t] -= n
+		}
+		for _, party := range e.Reinforcements {
+			for t, n := range party {
+				v.Guests[t] -= n
+			}
+		}
+		v.Owed = 0
 	case *events.ResourcesRaided:
 		v.Settle(e.Tick)
 		for i := range v.Balance {
@@ -309,6 +364,12 @@ func (v *Village) Apply(envelope *cqrs.Envelope) bool {
 		v.Settle(e.Tick)
 		for t, n := range e.Troops {
 			v.Guests[t] += n
+		}
+	case *events.ReinforcementRecalled:
+		// Sent back: the host no longer feeds them.
+		v.Settle(e.Tick)
+		for t, n := range e.Troops {
+			v.Guests[t] -= n
 		}
 	default:
 		return false

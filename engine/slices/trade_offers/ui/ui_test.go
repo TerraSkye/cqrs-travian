@@ -19,7 +19,7 @@ func TestOffersListsAcceptableAndBlockedOffers(t *testing.T) {
 		TravelSeconds: 9000, MerchantsNeeded: 2, Status: trade_offers.NotEnoughMerchants,
 	}
 	var out bytes.Buffer
-	if err := Offers("/w", 20, []trade_offers.Listing{ok, blocked}, "").Render(t.Context(), &out); err != nil {
+	if err := Offers("/w", 20, []trade_offers.Listing{ok, blocked}, 0, "").Render(t.Context(), &out); err != nil {
 		t.Fatal(err)
 	}
 	html := out.String()
@@ -46,7 +46,7 @@ func TestOffersListsAcceptableAndBlockedOffers(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := Offers("/w", 20, nil, "Not enough resources").Render(t.Context(), &out); err != nil {
+	if err := Offers("/w", 20, nil, 0, "Not enough resources").Render(t.Context(), &out); err != nil {
 		t.Fatal(err)
 	}
 	if html := out.String(); !strings.Contains(html, `<td class="none" colspan="5">No offers at the marketplace</td>`) || !strings.Contains(html, `<p class="error2">Not enough resources</p>`) {
@@ -117,5 +117,39 @@ func TestMenuMarksTheTab(t *testing.T) {
 		if !strings.Contains(html, want) {
 			t.Errorf("missing %q in\n%s", want, html)
 		}
+	}
+}
+
+// The Buy tab pages 40 offers at a time, with « and » linked where there
+// is a page before or after.
+func TestOffersArePaged(t *testing.T) {
+	offers := make([]trade_offers.Listing, 85)
+	for i := range offers {
+		offers[i] = trade_offers.Listing{Offer: trade_offers.Offer{OfferID: uuid.New(), OfferedAmount: int64(i + 1), Player: "P"}}
+	}
+	render := func(from int) string {
+		var out bytes.Buffer
+		if err := Offers("/w", 20, offers, from, "").Render(t.Context(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return strings.ReplaceAll(out.String(), "> <", "><")
+	}
+	first := render(0)
+	if n := strings.Count(first, `<td class="dur">`); n != 40 {
+		t.Errorf("first page rows: %d", n)
+	}
+	if !strings.Contains(first, `<span class="none"><b>&laquo;</b></span><a href="/w/build?id=20&amp;t=1&amp;u=40">&raquo;</a>`) {
+		t.Errorf("first page links")
+	}
+	middle := render(40)
+	if !strings.Contains(middle, `href="/w/build?id=20&amp;t=1&amp;u=0">&laquo;</a><a href="/w/build?id=20&amp;t=1&amp;u=80">&raquo;</a>`) {
+		t.Errorf("middle page links")
+	}
+	last := render(80)
+	if n := strings.Count(last, `<td class="dur">`); n != 5 || !strings.Contains(last, `u=40">&laquo;</a><span class="none"><b>&raquo;</b></span>`) {
+		t.Errorf("last page: %d rows", n)
+	}
+	if strings.Count(render(500), `<td class="dur">`) != 0 {
+		t.Errorf("past the end")
 	}
 }

@@ -195,6 +195,9 @@ templ options(worldPath string, d pageData) {
 					} else {
 						<tr><td class="none">&raquo; Raid Unoccupied oasis (build a rally point)</td></tr>
 					}
+					if link := simulatorLink(worldPath, d.Animals); link != "" {
+						<tr><td><a href={ templ.URL(link) }>&raquo; Combat Simulator</a></td></tr>
+					}
 				}
 			}
 		</tbody>

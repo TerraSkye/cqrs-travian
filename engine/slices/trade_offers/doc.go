@@ -35,8 +35,7 @@ yes/no and the maximum time in hours or "All" (17_2.tpl:111-119), plus
 the merchants the open offers hold, which the Marketplace page subtracts
 from the free merchants (Database::totalMerchantUsed).
 
-Not ported: the 40-per-page paging of the list (17_1.tpl:77 and 124-145)
-and the Plus-only filters by resource and ratio (17_1.tpl:18-48,
+Not ported: the Plus-only filters by resource and ratio (17_1.tpl:18-48,
 Market::filterNeed).
 */
 package trade_offers

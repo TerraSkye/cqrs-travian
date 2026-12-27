@@ -43,6 +43,7 @@ func HandleQuery(ctx context.Context, query Query) (*ReadModel, error) {
 	copied.Troops = maps.Clone(v.Troops)
 	copied.Guests = maps.Clone(v.Guests)
 	copied.Bonus = bonusAt(v.PlayerID, v.CurrentTick)
+	copied.Plus = plusAt(v.PlayerID, v.CurrentTick)
 	copied.Resources = copied.Stock(copied.CurrentTick)
 	copied.TileID = tileID(v.WorldID, v.Coordinate)
 	copied.TroopsOut = describeMovements(v.WorldID, v.TroopsOut)

@@ -33,10 +33,13 @@ func (c Command) CommandType() string { return "cancel_building.Command" }
 func (c Command) AggregateID() string { return c.VillageID.String() }
 
 type queuedItem struct {
-	Slot         int
-	BuildingType support.BuildingType
-	ToLevel      int
-	Cost         support.Resources
+	Slot          int
+	BuildingType  support.BuildingType
+	FromLevel     int
+	ToLevel       int
+	Cost          support.Resources
+	DurationTicks int64
+	WaitsFor      uuid.UUID // the job ahead in the waiting loop
 }
 
 type state struct {
@@ -62,10 +65,18 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 
 	case *events.BuildingQueued:
 		s.pending[event.QueueID] = queuedItem{
-			Slot:         event.Slot,
-			BuildingType: event.BuildingType,
-			ToLevel:      event.ToLevel,
-			Cost:         event.Cost,
+			Slot:          event.Slot,
+			BuildingType:  event.BuildingType,
+			FromLevel:     event.FromLevel,
+			ToLevel:       event.ToLevel,
+			Cost:          event.Cost,
+			DurationTicks: event.DurationTicks,
+			WaitsFor:      event.WaitsFor,
+		}
+	case *events.BuildingRescheduled:
+		if item, ok := s.pending[event.QueueID]; ok {
+			item.FromLevel, item.ToLevel, item.DurationTicks, item.WaitsFor = event.FromLevel, event.ToLevel, event.DurationTicks, uuid.Nil
+			s.pending[event.QueueID] = item
 		}
 
 	case *events.BuildingCompleted:
@@ -98,18 +109,35 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 		return nil, ErrQueueItemNotFound
 	}
 
-	wasNewBuilding := item.ToLevel == 1
+	// The job waiting for this one in the Plus waiting loop moves up and
+	// starts now (Database::removeBuilding); on the same slot it builds
+	// this job's level instead, in this job's time, and the building
+	// stays.
+	var waiting *events.BuildingRescheduled
+	for id, w := range s.pending {
+		if w.WaitsFor != cmd.QueueID {
+			continue
+		}
+		waiting = &events.BuildingRescheduled{
+			WorldID: cmd.WorldID, VillageID: cmd.VillageID, QueueID: id, Slot: w.Slot,
+			FromLevel: w.FromLevel, ToLevel: w.ToLevel, StartTick: cmd.CurrentTick, DurationTicks: w.DurationTicks,
+		}
+		if w.Slot == item.Slot {
+			waiting.FromLevel, waiting.ToLevel, waiting.DurationTicks = item.FromLevel, item.ToLevel, item.DurationTicks
+		}
+	}
 	refundRate := 0.75
-	if wasNewBuilding {
+	if item.ToLevel == 1 {
 		refundRate = 1.0
 	}
+	wasNewBuilding := item.ToLevel == 1 && (waiting == nil || waiting.Slot != item.Slot)
 
 	var refunded support.Resources
 	for i := range item.Cost {
 		refunded[i] = int64(float64(item.Cost[i]) * refundRate)
 	}
 
-	return []cqrs.Event{
+	evts := []cqrs.Event{
 		&events.BuildingCancelled{
 			WorldID:           cmd.WorldID,
 			VillageID:         cmd.VillageID,
@@ -128,7 +156,11 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 			Source:    "building_cancelled",
 			Tick:      cmd.CurrentTick,
 		},
-	}, nil
+	}
+	if waiting != nil {
+		evts = append(evts, waiting)
+	}
+	return evts, nil
 }
 
 func NewCommandHandler(eventStore cqrs.EventStore) func(ctx context.Context, cmd Command) (cqrs.AppendResult, error) {

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"cqrs-travian/engine/processors/bot_decisions"
 	"cqrs-travian/engine/processors/building_completion"
 	"cqrs-travian/engine/processors/celebration_completion"
 	"cqrs-travian/engine/processors/demolition_completion"
@@ -9,12 +10,14 @@ import (
 	"cqrs-travian/engine/processors/merchant_movement"
 	"cqrs-travian/engine/processors/multihunter"
 	"cqrs-travian/engine/processors/research_completion"
+	"cqrs-travian/engine/processors/starvation"
 	"cqrs-travian/engine/processors/trade_payment"
 	"cqrs-travian/engine/processors/troop_movement"
 	"cqrs-travian/engine/processors/troop_training_completion"
 	"cqrs-travian/engine/processors/troop_upgrade_completion"
 	"cqrs-travian/engine/processors/village_creation"
 	"cqrs-travian/engine/processors/village_founding"
+	"cqrs-travian/engine/processors/weekly_medals"
 	"cqrs-travian/engine/processors/welcome_message"
 	"cqrs-travian/engine/processors/world_progression"
 	"cqrs-travian/engine/slices/accept_trade_offer"
@@ -23,14 +26,18 @@ import (
 	"cqrs-travian/engine/slices/active_session"
 	"cqrs-travian/engine/slices/advance_tick"
 	"cqrs-travian/engine/slices/alliances"
+	"cqrs-travian/engine/slices/archive_report"
 	"cqrs-travian/engine/slices/authenticate_user"
+	"cqrs-travian/engine/slices/award_medals"
 	"cqrs-travian/engine/slices/battle_reports"
+	"cqrs-travian/engine/slices/bot_players"
 	"cqrs-travian/engine/slices/buildings_under_construction"
 	"cqrs-travian/engine/slices/buy_gold"
 	"cqrs-travian/engine/slices/cancel_building"
 	"cqrs-travian/engine/slices/celebrations_in_progress"
 	"cqrs-travian/engine/slices/change_diplomacy"
 	"cqrs-travian/engine/slices/change_member_role"
+	"cqrs-travian/engine/slices/change_profile"
 	"cqrs-travian/engine/slices/complete_building"
 	"cqrs-travian/engine/slices/complete_research"
 	"cqrs-travian/engine/slices/complete_troop_training"
@@ -45,6 +52,8 @@ import (
 	"cqrs-travian/engine/slices/demolish_building"
 	"cqrs-travian/engine/slices/demolitions_in_progress"
 	"cqrs-travian/engine/slices/destroy_building"
+	"cqrs-travian/engine/slices/direct_links"
+	"cqrs-travian/engine/slices/enlist_bot"
 	"cqrs-travian/engine/slices/finish_construction"
 	"cqrs-travian/engine/slices/found_village"
 	"cqrs-travian/engine/slices/gold_balance"
@@ -53,11 +62,15 @@ import (
 	"cqrs-travian/engine/slices/join_world"
 	"cqrs-travian/engine/slices/kick_member"
 	"cqrs-travian/engine/slices/leave_alliance"
+	"cqrs-travian/engine/slices/medals_due"
 	"cqrs-travian/engine/slices/merchants_en_route"
 	"cqrs-travian/engine/slices/messages"
 	"cqrs-travian/engine/slices/npc_trade"
 	"cqrs-travian/engine/slices/oases"
 	"cqrs-travian/engine/slices/player_alliance"
+	"cqrs-travian/engine/slices/player_medals"
+	"cqrs-travian/engine/slices/player_notes"
+	"cqrs-travian/engine/slices/player_profiles"
 	"cqrs-travian/engine/slices/player_villages"
 	"cqrs-travian/engine/slices/players_due_welcome"
 	"cqrs-travian/engine/slices/players_without_village"
@@ -66,10 +79,14 @@ import (
 	"cqrs-travian/engine/slices/queue_building"
 	"cqrs-travian/engine/slices/queue_troops"
 	"cqrs-travian/engine/slices/read_report"
+	"cqrs-travian/engine/slices/rename_village"
 	"cqrs-travian/engine/slices/research_in_progress"
 	"cqrs-travian/engine/slices/resolve_oasis_raid"
 	"cqrs-travian/engine/slices/respond_to_invitation"
 	"cqrs-travian/engine/slices/running_worlds"
+	"cqrs-travian/engine/slices/save_direct_links"
+	"cqrs-travian/engine/slices/save_notes"
+	"cqrs-travian/engine/slices/send_back_reinforcement"
 	"cqrs-travian/engine/slices/send_message"
 	"cqrs-travian/engine/slices/send_resources"
 	"cqrs-travian/engine/slices/send_troops"
@@ -79,6 +96,8 @@ import (
 	"cqrs-travian/engine/slices/spawnable_tiles_collection"
 	"cqrs-travian/engine/slices/start_research"
 	"cqrs-travian/engine/slices/start_troop_upgrade"
+	"cqrs-travian/engine/slices/starve_troops"
+	"cqrs-travian/engine/slices/starving_villages"
 	"cqrs-travian/engine/slices/statistics"
 	"cqrs-travian/engine/slices/trade_offers"
 	"cqrs-travian/engine/slices/trade_payments_due"
@@ -115,6 +134,7 @@ import (
 	"cqrs-travian/screens/statistiken"
 	"cqrs-travian/screens/switch_village"
 	"cqrs-travian/screens/tutorial"
+	"cqrs-travian/screens/warsim"
 	"cqrs-travian/screens/welcome"
 	"net/http"
 	"slices"
@@ -234,6 +254,12 @@ func (s *Setup) RegisterQueryHandlers(queryBus *cqrs.QueryBus) {
 	cqrs.RegisterQueryHandlerFunc(queryBus, messages.HandlePlayerQuery)
 	cqrs.RegisterQueryHandlerFunc(queryBus, gold_balance.HandleQuery)
 	cqrs.RegisterQueryHandlerFunc(queryBus, plus_features.HandleQuery)
+	cqrs.RegisterQueryHandlerFunc(queryBus, player_profiles.HandleQuery)
+	cqrs.RegisterQueryHandlerFunc(queryBus, direct_links.HandleQuery)
+	cqrs.RegisterQueryHandlerFunc(queryBus, player_notes.HandleQuery)
+	cqrs.RegisterQueryHandlerFunc(queryBus, player_medals.HandleQuery)
+	cqrs.RegisterQueryHandlerFunc(queryBus, player_medals.HandleAllianceQuery)
+	cqrs.RegisterQueryHandlerFunc(queryBus, statistics.HandleAllianceTop10Query)
 	cqrs.RegisterQueryHandlerFunc(queryBus, statistics.HandlePageQuery)
 	cqrs.RegisterQueryHandlerFunc(queryBus, statistics.HandlePlayerQuery)
 	cqrs.RegisterQueryHandlerFunc(queryBus, statistics.HandleTop10Query)
@@ -273,8 +299,15 @@ func (s *Setup) RegisterCommandHandlers(commandBus *cqrs.CommandBus, eventStore 
 	cqrs.Register(commandBus, send_resources.NewReturnCommandHandler(eventStore))
 	cqrs.Register(commandBus, send_troops.NewCommandHandler(eventStore))
 	cqrs.Register(commandBus, send_troops.NewReturnCommandHandler(eventStore))
+	cqrs.Register(commandBus, send_troops.NewCancelCommandHandler(eventStore))
 	cqrs.Register(commandBus, send_troops.NewRecordConquestCommandHandler(eventStore))
 	cqrs.Register(commandBus, troop_arrival.NewReinforceCommandHandler(eventStore))
+	cqrs.Register(commandBus, send_back_reinforcement.NewCommandHandler(eventStore))
+	cqrs.Register(commandBus, starve_troops.NewCommandHandler(eventStore))
+	cqrs.Register(commandBus, change_profile.NewCommandHandler(eventStore))
+	cqrs.Register(commandBus, save_direct_links.NewCommandHandler(eventStore))
+	cqrs.Register(commandBus, enlist_bot.NewCommandHandler(eventStore))
+	cqrs.Register(commandBus, rename_village.NewCommandHandler(eventStore))
 	cqrs.Register(commandBus, troop_arrival.NewResolveBattleCommandHandler(eventStore))
 	cqrs.Register(commandBus, troop_arrival.NewScoutCommandHandler(eventStore))
 	cqrs.Register(commandBus, spawn_oasis.NewCommandHandler(eventStore))
@@ -293,7 +326,11 @@ func (s *Setup) RegisterCommandHandlers(commandBus *cqrs.CommandBus, eventStore 
 	cqrs.Register(commandBus, send_message.NewReadCommandHandler(eventStore))
 	cqrs.Register(commandBus, read_report.NewCommandHandler(eventStore))
 	cqrs.Register(commandBus, delete_report.NewCommandHandler(eventStore))
+	cqrs.Register(commandBus, archive_report.NewCommandHandler(eventStore))
 	cqrs.Register(commandBus, send_message.NewDeleteCommandHandler(eventStore))
+	cqrs.Register(commandBus, send_message.NewArchiveCommandHandler(eventStore))
+	cqrs.Register(commandBus, save_notes.NewCommandHandler(eventStore))
+	cqrs.Register(commandBus, award_medals.NewCommandHandler(eventStore))
 	cqrs.Register(commandBus, send_message.NewSendIGMCommandHandler(eventStore))
 	cqrs.Register(commandBus, buy_gold.NewCommandHandler(eventStore))
 	cqrs.Register(commandBus, activate_plus.NewCommandHandler(eventStore))
@@ -334,6 +371,10 @@ func (s *Setup) RegisterProjectors() {
 	s.runProjection(messages.NewProjection())
 	s.runProjection(gold_balance.NewProjection())
 	s.runProjection(plus_features.NewProjection())
+	s.runProjection(player_profiles.NewProjection())
+	s.runProjection(direct_links.NewProjection())
+	s.runProjection(player_notes.NewProjection())
+	s.runProjection(player_medals.NewProjection())
 	s.runProjection(statistics.NewProjection())
 	s.runProjection(trade_offers.NewProjection())
 	s.runProjection(alliances.NewProjection())
@@ -345,6 +386,9 @@ func (s *Setup) RegisterScreens(queryBus *cqrs.QueryBus, commandBus *cqrs.Comman
 	guide.MakeHttpHandler(router, serverOpts)
 	tutorial.MakeHttpHandler(router, serverOpts)
 	signup.MakeHttpHandler(router, serverOpts, commandBus)
+	// Debug: spawn bot players (the other debug routes are in RegisterDebug,
+	// which has no command bus).
+	enlist_bot.MakeHttpHandler(router, commandBus)
 	welcome.MakeHttpHandler(router, serverOpts, commandBus)
 	login.MakeHttpHandler(router, serverOpts, commandBus)
 	discord_auth.MakeHttpHandler(router, discordCfg, queryBus, commandBus)
@@ -358,10 +402,11 @@ func (s *Setup) RegisterScreens(queryBus *cqrs.QueryBus, commandBus *cqrs.Comman
 	messages_screen.MakeHttpHandler(auth, serverOpts, queryBus, commandBus)
 	plus.MakeHttpHandler(auth, serverOpts, queryBus, commandBus)
 	statistiken.MakeHttpHandler(auth, serverOpts, queryBus)
-	spieler.MakeHttpHandler(auth, serverOpts, queryBus)
+	spieler.MakeHttpHandler(auth, serverOpts, queryBus, commandBus)
 	allianz.MakeHttpHandler(auth, serverOpts, queryBus, commandBus)
 	karte_detail.MakeHttpHandler(auth, serverOpts, queryBus)
 	a2b.MakeHttpHandler(auth, serverOpts, queryBus, commandBus)
+	warsim.MakeHttpHandler(auth, serverOpts, queryBus)
 	karte.MakeHttpHandler(auth, serverOpts, queryBus)
 }
 
@@ -417,6 +462,8 @@ func (s *Setup) RegisterDebug(queryBus *cqrs.QueryBus, router *mux.Router, serve
 		debug_console2.RegisterCommand(registry, "hold_celebration.Command", hold_celebration.NewCommandHandler(eventStore))
 		debug_console2.RegisterCommand(registry, "send_resources.Command", send_resources.NewCommandHandler(eventStore))
 		debug_console2.RegisterCommand(registry, "send_troops.Command", send_troops.NewCommandHandler(eventStore))
+		debug_console2.RegisterCommand(registry, "send_back_reinforcement.Command", send_back_reinforcement.NewCommandHandler(eventStore))
+		debug_console2.RegisterCommand(registry, "enlist_bot.Command", enlist_bot.NewCommandHandler(eventStore))
 		debug_console2.RegisterCommand(registry, "troop_arrival.ResolveBattleCommand", troop_arrival.NewResolveBattleCommandHandler(eventStore))
 		debug_console2.RegisterCommand(registry, "troop_arrival.ScoutCommand", troop_arrival.NewScoutCommandHandler(eventStore))
 		debug_console2.RegisterCommand(registry, "spawn_oasis.Command", spawn_oasis.NewCommandHandler(eventStore))
@@ -439,6 +486,7 @@ func (s *Setup) RegisterDebug(queryBus *cqrs.QueryBus, router *mux.Router, serve
 		debug_console2.RegisterCommand(registry, "send_message.SendIGMCommand", send_message.NewSendIGMCommandHandler(eventStore))
 		debug_console2.RegisterCommand(registry, "buy_gold.Command", buy_gold.NewCommandHandler(eventStore))
 		debug_console2.RegisterCommand(registry, "activate_plus.Command", activate_plus.NewCommandHandler(eventStore))
+		debug_console2.RegisterCommand(registry, "award_medals.Command", award_medals.NewCommandHandler(eventStore))
 		debug_console2.RegisterCommand(registry, "finish_construction.Command", finish_construction.NewCommandHandler(eventStore))
 		debug_console2.RegisterCommand(registry, "npc_trade.Command", npc_trade.NewCommandHandler(eventStore))
 		debug_console2.RegisterCommand(registry, "create_trade_offer.Command", create_trade_offer.NewCommandHandler(eventStore))
@@ -567,6 +615,23 @@ func (s *Setup) RegisterAutomations(queryBus *cqrs.QueryBus, commandBus *cqrs.Co
 		list := celebrations_in_progress.NewTodoList()
 		todoList := s.runProjection(celebrations_in_progress.NewProjection(list))
 		runAutomation(s, celebration_completion.NewAutomation(list, todoList, commandBus))
+	}
+	{
+		list := medals_due.NewTodoList()
+		todoList := s.runProjection(medals_due.NewProjection(list))
+		waitFor := []automation.Dependency{s.runners[statistics.ProjectionName]}
+		runAutomation(s, weekly_medals.NewAutomation(list, todoList, waitFor, commandBus, queryBus))
+	}
+	{
+		list := starving_villages.NewTodoList()
+		todoList := s.runProjection(starving_villages.NewProjection(list))
+		runAutomation(s, starvation.NewAutomation(list, todoList, commandBus))
+	}
+	{
+		list := bot_players.NewTodoList()
+		todoList := s.runProjection(bot_players.NewProjection(list))
+		getVillage := cqrs.NewQueryGateway[village_overview.Query, *village_overview.ReadModel](queryBus)
+		runAutomation(s, bot_decisions.NewAutomation(list, todoList, commandBus, bot_decisions.VillageQuery(getVillage), s.runners[village_overview.ProjectionName]))
 	}
 	{
 		list := players_due_welcome.NewTodoList()

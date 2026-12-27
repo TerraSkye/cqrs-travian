@@ -36,13 +36,17 @@ templ page(d pageData) {
 						if d.Village == nil {
 							<h1>Send Troops</h1>
 							<p><em>No village.</em></p>
+						} else if d.SendBack != nil {
+							@sendBackForm(worldPath, d)
 						} else if d.Confirm != nil {
 							@confirm(worldPath, d)
 						} else {
 							@form(worldPath, d)
 						}
 					</div>
-					<div id="side_info"></div>
+					<div id="side_info">
+	@layout.DirectLinks(worldPath)
+</div>
 					<div class="clear"></div>
 				</div>
 				@layout.Footer()
@@ -252,4 +256,75 @@ templ confirm(worldPath string, d pageData) {
 		<input name="c" value={ itoa(c.Mission) } type="hidden"/>
 		<p class="btn"><a class="build" href="#" id="btn_ok" onclick="this.closest('form').submit(); return false;">ok</a></p>
 	</form>
+}
+
+// sendBackForm is Templates/a2b/sendback.tpl: the village the party goes
+// home to, its units prefilled with the whole party, and the walk.
+templ sendBackForm(worldPath string, d pageData) {
+	{{ b := d.SendBack }}
+	<h1>Send units back</h1>
+	<form method="POST" name="snd" action={ templ.URL(worldPath + "/a2b") }>
+		<table id="short_info" cellpadding="1" cellspacing="1">
+			<tbody>
+				<tr>
+					<th>Destination:</th>
+					<td><a href={ templ.URL(karteLink(worldPath, b.Home.TileID)) }>{ b.Home.Village } ({ itoa(b.Home.Coordinate.X()) }|{ itoa(b.Home.Coordinate.Y()) })</a></td>
+				</tr>
+				<tr>
+					<th>Owner:</th>
+					<td><a href={ templ.URL(worldPath + "/spieler?uid=" + b.HomePlayerID.String()) }>{ b.Home.Owner }</a></td>
+				</tr>
+			</tbody>
+		</table>
+		<table class="troop_details" cellpadding="1" cellspacing="1">
+			<thead>
+				<tr>
+					<td colspan="10">Send units back to { b.Home.Village }</td>
+				</tr>
+			</thead>
+		</table>
+		<table id="troops" cellpadding="1" cellspacing="1">
+			<tbody>
+				for _, row := range troopGrid() {
+					<tr>
+						for _, cell := range row {
+							{{ tt := unitAt(b.Tribe, cell.Index) }}
+							if tt == 0 {
+								<td class={ cell.Class }></td>
+							} else {
+								<td class={ cell.Class }>
+									<img class={ "unit", "u" + itoa(int(tt)) } src="/assets/img/x.gif" title={ tt.Name() } alt={ tt.Name() }/>
+									if b.Troops[tt] <= 0 {
+										<input class="text" disabled="disabled" name={ "t" + itoa(cell.Index) } value="0" maxlength="6" type="text"/>
+									} else {
+										<input class="text" name={ "t" + itoa(cell.Index) } value={ i64toa(b.Counts[cell.Index]) } maxlength="6" type="text"/>
+									}
+									<span class="none">({ i64toa(b.Troops[tt]) })</span>
+								</td>
+							}
+						}
+					</tr>
+				}
+			</tbody>
+		</table>
+		<table class="troop_details" cellpadding="1" cellspacing="1">
+			<tbody class="infos">
+				<tr>
+					<th>Arrived:</th>
+					<td colspan="10">
+						<div class="in">in { formatDuration(b.Seconds) }</div>
+						<div class="at">at <span id="tp2">{ clockAt(b.Seconds) }</span><span> hours</span></div>
+					</td>
+				</tr>
+			</tbody>
+		</table>
+		<input name="ckey" value={ b.Key.String() } type="hidden"/>
+		<input name="id" value="39" type="hidden"/>
+		<input name="a" value="533374" type="hidden"/>
+		<input name="c" value="8" type="hidden"/>
+		<p class="btn"><input value="ok" name="s1" id="btn_ok" class="dynamic_img " src="/assets/img/x.gif" alt="OK" type="image" onclick="if (this.disabled==false) {this.form.submit();} this.disabled=true;"/></p>
+	</form>
+	if d.Error != "" {
+		<p class="error">{ d.Error }</p>
+	}
 }

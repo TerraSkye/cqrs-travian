@@ -38,7 +38,8 @@ var _ cqrs.Command = (*Command)(nil)
 // world's tick, side-loaded by the caller: the stock is settled up to it
 // before the cost is checked. ProductionBonus is the player's Plus
 // production bonus per resource in percent, side-loaded from the
-// village_overview (plus_features) read model like gold is elsewhere.
+// village_overview (plus_features) read model like gold is elsewhere;
+// Plus, whether the Plus account runs, opens the waiting loop.
 type Command struct {
 	WorldID         uuid.UUID
 	VillageID       uuid.UUID
@@ -48,6 +49,7 @@ type Command struct {
 	BuildingType    support.BuildingType // type to construct/upgrade
 	CurrentTick     int64
 	ProductionBonus [4]int
+	Plus            bool
 }
 
 func (c Command) CommandType() string { return "queue_building.Command" }
@@ -65,14 +67,22 @@ type state struct {
 	speed          int                          // the world's speed multiplier
 	buildingLevels map[int]int                  // slot -> current level (0 = unbuilt)
 	slotTypes      map[int]support.BuildingType // slot -> what stands or is queued there (0 = empty)
-	queued         map[uuid.UUID]int            // jobs in the queue → their slot
+	queued         map[uuid.UUID]job            // the jobs in the queue
+}
+
+// job is a job in the queue: its slot, when it is done, and the job it
+// waits for in the waiting loop (uuid.Nil for none).
+type job struct {
+	slot     int
+	endTick  int64
+	waitsFor uuid.UUID
 }
 
 func initialState() state {
 	return state{
 		buildingLevels: make(map[int]int),
 		slotTypes:      make(map[int]support.BuildingType),
-		queued:         make(map[uuid.UUID]int),
+		queued:         make(map[uuid.UUID]job),
 	}
 }
 
@@ -97,7 +107,14 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 
 	case *events.BuildingQueued:
 		s.slotTypes[event.Slot] = event.BuildingType
-		s.queued[event.QueueID] = event.Slot
+		s.queued[event.QueueID] = job{slot: event.Slot, endTick: event.StartTick + event.DurationTicks, waitsFor: event.WaitsFor}
+		return s
+
+	case *events.BuildingRescheduled:
+		if j, ok := s.queued[event.QueueID]; ok {
+			j.endTick, j.waitsFor = event.StartTick+event.DurationTicks, uuid.Nil
+			s.queued[event.QueueID] = j
+		}
 		return s
 
 	case *events.BuildingCompleted:
@@ -136,14 +153,51 @@ func (s *state) lower(slot, level int) {
 	}
 }
 
-// queuedPop is how many people the jobs in the queue bring when done: the
-// level after the slot's current one, as Building::canBuild counted it.
+// queuedPop is how many people the jobs in the queue bring when done:
+// each job the level after the one before it on its slot.
 func (s state) queuedPop() int {
 	pop := 0
-	for _, slot := range s.queued {
-		pop += levelPop(s.slotTypes[slot], s.buildingLevels[slot]+1)
+	perSlot := map[int]int{}
+	for _, j := range s.queued {
+		perSlot[j.slot]++
+		pop += levelPop(s.slotTypes[j.slot], s.buildingLevels[j.slot]+perSlot[j.slot])
 	}
 	return pop
+}
+
+// queuedOn counts the jobs in the queue for slot: a job in the waiting
+// loop on a slot already in the queue builds the level after (loopsame).
+func (s state) queuedOn(slot int) int {
+	n := 0
+	for _, j := range s.queued {
+		if j.slot == slot {
+			n++
+		}
+	}
+	return n
+}
+
+// waiting reports whether a job waits in the waiting loop (the village
+// has one: Building's $this->plus).
+func (s state) waiting() bool {
+	for _, j := range s.queued {
+		if j.waitsFor != uuid.Nil {
+			return true
+		}
+	}
+	return false
+}
+
+// ahead is the job a new job on slot would wait for in the waiting loop:
+// for Romans the one of the same track, for the others the one in the
+// queue (Building::upgradeBuilding).
+func (s state) ahead(slot int, roman bool) (uuid.UUID, job) {
+	for id, j := range s.queued {
+		if !roman || (j.slot <= resourceFieldMaxSlot) == (slot <= resourceFieldMaxSlot) {
+			return id, j
+		}
+	}
+	return uuid.Nil, job{}
 }
 
 // levelPop is how many people level of buildingType adds.
@@ -154,8 +208,11 @@ func levelPop(buildingType support.BuildingType, level int) int {
 // queuedPerTrack counts the jobs in the queue for the resource fields and
 // for the buildings.
 func (s state) queuedPerTrack() (fields, buildings int) {
-	for _, slot := range s.queued {
-		if slot <= resourceFieldMaxSlot {
+	for _, j := range s.queued {
+		if j.waitsFor != uuid.Nil {
+			continue // in the waiting loop, not at work
+		}
+		if j.slot <= resourceFieldMaxSlot {
 			fields++
 		} else {
 			buildings++
@@ -236,7 +293,8 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 		return nil, err
 	}
 
-	currentLevel := s.buildingLevels[cmd.Slot]
+	// A job on a slot already in the queue builds the level after.
+	currentLevel := s.buildingLevels[cmd.Slot] + s.queuedOn(cmd.Slot)
 	if currentLevel >= maxLevel {
 		return nil, ErrAlreadyMaxLevel
 	}
@@ -249,19 +307,23 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 	// scheduled in whole ticks at the world's speed.
 	durationSecs, _ := support.BuildDuration(cmd.BuildingType, currentLevel, s.TypeLevel(support.MainBuilding))
 
-	// Check queue capacity: Romans have separate queues per track
+	// Check queue capacity: Romans have separate queues per track. A
+	// full track takes one more job in the waiting loop with a running
+	// Plus account (or for the Wonder of the World), one per village: it
+	// starts when the job ahead is done.
+	startTick, waitsFor := cmd.CurrentTick, uuid.Nil
 	fields, buildings := s.queuedPerTrack()
-	if s.tribe == support.Roman {
-		if cmd.Slot <= resourceFieldMaxSlot && fields >= 1 {
+	roman := s.tribe == support.Roman
+	full := fields+buildings >= 1
+	if roman {
+		full = (cmd.Slot <= resourceFieldMaxSlot && fields >= 1) || (cmd.Slot > resourceFieldMaxSlot && buildings >= 1)
+	}
+	if full {
+		if !(cmd.Plus || cmd.BuildingType == support.WonderOfTheWorld) || s.waiting() {
 			return nil, ErrQueueFull
 		}
-		if cmd.Slot > resourceFieldMaxSlot && buildings >= 1 {
-			return nil, ErrQueueFull
-		}
-	} else {
-		if fields+buildings >= 1 {
-			return nil, ErrQueueFull
-		}
+		id, j := s.ahead(cmd.Slot, roman)
+		startTick, waitsFor = max(j.endTick, cmd.CurrentTick), id
 	}
 
 	// The stock as of now, the production since the last event settled
@@ -288,6 +350,8 @@ func decide(s state, cmd Command) ([]cqrs.Event, error) {
 			ToLevel:       currentLevel + 1,
 			Cost:          cost,
 			DurationTicks: support.TicksFor(durationSecs, s.speed),
+			StartTick:     startTick,
+			WaitsFor:      waitsFor,
 		},
 		&events.ResourcesConsumed{
 			WorldID:   cmd.WorldID,

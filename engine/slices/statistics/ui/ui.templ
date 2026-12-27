@@ -202,8 +202,8 @@ templ Top10(worldPath string, rm *statistics.Top10ReadModel) {
 			</tr>
 		</thead>
 	</table>
-	@top10Box("top10_offs", "Attackers of the week", "Points", rm.Attackers, rm.ViewerAttack, worldPath, func(r statistics.Row) string { return n(r.AttackPoints) })
-	@top10Box("top10_defs", "Defenders of the week", "Points", rm.Defenders, rm.ViewerDefence, worldPath, func(r statistics.Row) string { return n(r.DefencePoints) })
+	@top10Box("top10_offs", "Attackers of the week", "Points", rm.Attackers, rm.ViewerAttack, worldPath, func(r statistics.Row) string { return n(r.WeekAttack) })
+	@top10Box("top10_defs", "Defenders of the week", "Points", rm.Defenders, rm.ViewerDefence, worldPath, func(r statistics.Row) string { return n(r.WeekDefence) })
 	<div class="clear"></div>
 	<table cellpadding="1" cellspacing="1" id="top10_climbers" class="top10 row_table_data">
 		<thead>

@@ -31,6 +31,8 @@ type Message struct {
 
 	DeletedBySender    bool
 	DeletedByRecipient bool
+	// Archived is in the recipient's Plus archive instead of the inbox.
+	Archived bool
 }
 
 type nameKey struct {
@@ -59,6 +61,14 @@ func NewProjector() *cqrs.EventGroupProcessor {
 		cqrs.OnEvent(p.onIGMSent),
 		cqrs.OnEvent(p.onMessageRead),
 		cqrs.OnEvent(p.onMessageDeleted),
+		cqrs.OnEvent(func(_ context.Context, e *events.MessageArchived) error {
+			p.archive(e.MessageID, true)
+			return nil
+		}),
+		cqrs.OnEvent(func(_ context.Context, e *events.MessageUnarchived) error {
+			p.archive(e.MessageID, false)
+			return nil
+		}),
 		cqrs.OnEvent(p.onTick),
 		cqrs.OnEvent(p.onWorldEnded),
 	)
@@ -163,6 +173,14 @@ func (p *projector) onMessageDeleted(_ context.Context, event *events.MessageDel
 		m.Read = true
 	}
 	return nil
+}
+
+func (p *projector) archive(message uuid.UUID, archived bool) {
+	mu.Lock()
+	defer mu.Unlock()
+	if m, ok := msgs[message]; ok {
+		m.Archived = archived
+	}
 }
 
 func (p *projector) onTick(_ context.Context, event *events.Tick) error {

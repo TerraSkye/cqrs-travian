@@ -93,6 +93,7 @@ type Report struct {
 	ForPlayer      uuid.UUID // whose list it is in
 	AttackerSide   bool      // whether that player attacked
 	Read           bool      // that player opened it (ReportRead)
+	Archived       bool      // in that player's Plus archive (ReportArchived)
 
 	// Catapults and chiefs (Automation::sendunitsComplete $info_cat,
 	// $info_chief): the slots hit, and what the chiefs achieved.
@@ -180,6 +181,14 @@ func NewProjector() *cqrs.EventGroupProcessor {
 		cqrs.OnEvent(p.onSpyMissionCompleted),
 		cqrs.OnEvent(p.onReportRead),
 		cqrs.OnEvent(p.onReportDeleted),
+		cqrs.OnEvent(func(_ context.Context, e *events.ReportArchived) error {
+			archive(e.PlayerID, e.ReportID, true)
+			return nil
+		}),
+		cqrs.OnEvent(func(_ context.Context, e *events.ReportUnarchived) error {
+			archive(e.PlayerID, e.ReportID, false)
+			return nil
+		}),
 		cqrs.OnEvent(p.onWorldEnded),
 	)
 }
@@ -500,6 +509,17 @@ func (p *projector) onReportRead(_ context.Context, event *events.ReportRead) er
 		}
 	}
 	return nil
+}
+
+// archive moves the player's copy of the report into the archive or out.
+func archive(player, report uuid.UUID, archived bool) {
+	mu.Lock()
+	defer mu.Unlock()
+	for i, r := range reports[player] {
+		if r.ReportID == report {
+			reports[player][i].Archived = archived
+		}
+	}
 }
 
 // onReportDeleted takes the report out of the player's list.

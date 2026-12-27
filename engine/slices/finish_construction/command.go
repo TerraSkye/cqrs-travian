@@ -67,6 +67,12 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 		s.slotLevels[event.Slot] = event.NewLevel
 	case *events.BuildingCancelled:
 		s.remove(event.QueueID)
+	case *events.BuildingRescheduled:
+		for i := range s.queue {
+			if s.queue[i].queueID == event.QueueID {
+				s.queue[i].toLevel = event.ToLevel
+			}
+		}
 	case *events.BuildingDemolished:
 		s.lower(event.Slot, event.ToLevel)
 	case *events.BuildingDestroyed:

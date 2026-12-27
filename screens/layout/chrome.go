@@ -2,8 +2,10 @@ package layout
 
 import (
 	"context"
+	"cqrs-travian/engine/events"
 	"cqrs-travian/engine/slices/active_session"
 	"cqrs-travian/engine/slices/battle_reports"
+	"cqrs-travian/engine/slices/direct_links"
 	"cqrs-travian/engine/slices/gold_balance"
 	"cqrs-travian/engine/slices/messages"
 	"cqrs-travian/engine/slices/player_villages"
@@ -30,8 +32,12 @@ type Chrome struct {
 	Plus     bool // the Plus account runs
 	Gold     int
 	Villages []player_villages.Village
-	Active   uuid.UUID // the village the player is in
-	PlayerID uuid.UUID // for the Profile link
+	Active   uuid.UUID           // the village the player is in
+	PlayerID uuid.UUID           // for the Profile link
+	Links    []events.DirectLink // the player's direct links (links.tpl)
+	// Hour pins the hour the day/night icon is picked for, for render
+	// tests; nil is the clock's.
+	Hour *int
 }
 
 // Unread is what the header icon shows: whether the player has unread
@@ -73,6 +79,7 @@ func ChromeMiddleware(queryBus *cqrs.QueryBus) mux.MiddlewareFunc {
 	getGold := cqrs.NewQueryGateway[gold_balance.Query, *gold_balance.ReadModel](queryBus)
 	getVillages := cqrs.NewQueryGateway[player_villages.Query, *player_villages.ReadModel](queryBus)
 	getReports := cqrs.NewQueryGateway[battle_reports.Query, *battle_reports.ReadModel](queryBus)
+	getLinks := cqrs.NewQueryGateway[direct_links.Query, *direct_links.ReadModel](queryBus)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctx := context.WithValue(r.Context(), startKey{}, time.Now())
@@ -111,6 +118,9 @@ func ChromeMiddleware(queryBus *cqrs.QueryBus) mux.MiddlewareFunc {
 					}
 					if gold, err := getGold(ctx, gold_balance.Query{PlayerID: player}); err == nil {
 						chrome.Gold = gold.Data.Gold
+					}
+					if links, err := getLinks(ctx, direct_links.Query{PlayerID: player}); err == nil {
+						chrome.Links = links.Data
 					}
 				})
 				return chrome

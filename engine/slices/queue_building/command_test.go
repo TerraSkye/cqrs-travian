@@ -328,7 +328,7 @@ func TestQueueBuilding_QueuedBuildingCountsAsBuilt(t *testing.T) {
 	village := villageCreatedEvent(support.Gual)
 	s := applyEvents(village, &events.BuildingQueued{WorldID: testWorldID, VillageID: testVillageID, QueueID: uuid.New(), BuildingType: support.MainBuilding, Slot: 26, ToLevel: 1})
 	s.village.Balance = support.Resources{10000, 10000, 10000, 10000}
-	s.queued = map[uuid.UUID]int{} // isolate the requirement check from the queue limit
+	s.queued = map[uuid.UUID]job{} // isolate the requirement check from the queue limit
 	if _, err := decide(s, Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, QueueID: uuid.New(), Slot: 20, BuildingType: support.MainBuilding}); err != ErrRequirementsNotMet {
 		t.Fatalf("decide = %v, want ErrRequirementsNotMet for a second main building while one is queued", err)
 	}
@@ -430,5 +430,83 @@ func TestQueueBuilding_Guard_NotEnoughFood(t *testing.T) {
 	}
 	if _, err := decide(s, field(2, support.Cropland)); err != nil {
 		t.Fatalf("cropland: %v", err)
+	}
+}
+
+// The Plus waiting loop (Building::canBuild code 9, upgradeBuilding): a
+// full track takes one more job with Plus, which starts when the job
+// ahead is done; on the same slot it builds the level after; one per
+// village.
+func TestQueueBuilding_WaitingLoop(t *testing.T) {
+	first := uuid.New()
+	s := applyEvents(
+		villageCreatedEvent(support.Gual),
+		&events.BuildingQueued{WorldID: testWorldID, VillageID: testVillageID, QueueID: first, Slot: 1, BuildingType: support.Woodcutter, FromLevel: 0, ToLevel: 1, StartTick: 100, DurationTicks: 50},
+	)
+	s.village.Balance = support.Resources{10000, 10000, 10000, 10000}
+	s.village.Exists = true
+	cmd := Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, QueueID: uuid.New(), Slot: 1, BuildingType: support.Woodcutter, CurrentTick: 120}
+	if _, err := decide(s, cmd); err != ErrQueueFull {
+		t.Fatalf("without Plus: %v, want ErrQueueFull", err)
+	}
+	cmd.Plus = true
+	evts, err := decide(s, cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := evts[0].(*events.BuildingQueued)
+	if q.WaitsFor != first || q.StartTick != 150 || q.FromLevel != 1 || q.ToLevel != 2 {
+		t.Errorf("waiting job %+v: want after %s from 150, level 1 → 2", q, first)
+	}
+	if cost, _, _ := support.BuildingCost(support.Woodcutter, 1); q.Cost != cost {
+		t.Errorf("cost %v, want the level 2 cost %v", q.Cost, cost)
+	}
+	// One waiting job per village.
+	s = evolve(s, &cqrs.Envelope{Event: q})
+	cmd.QueueID, cmd.Slot, cmd.BuildingType = uuid.New(), 2, support.ResourceFieldLayout(3)[1]
+	if _, err := decide(s, cmd); err != ErrQueueFull {
+		t.Errorf("a second waiting job: %v, want ErrQueueFull", err)
+	}
+}
+
+// A Roman's waiting job waits for the job of its own track.
+func TestQueueBuilding_WaitingLoop_RomanTrack(t *testing.T) {
+	field, building := uuid.New(), uuid.New()
+	s := applyEvents(
+		villageCreatedEvent(support.Roman),
+		&events.BuildingQueued{WorldID: testWorldID, VillageID: testVillageID, QueueID: field, Slot: 1, BuildingType: support.Woodcutter, ToLevel: 1, StartTick: 10, DurationTicks: 500},
+		&events.BuildingCompleted{WorldID: testWorldID, VillageID: testVillageID, Slot: 26, BuildingType: support.MainBuilding, NewLevel: 1},
+		&events.BuildingQueued{WorldID: testWorldID, VillageID: testVillageID, QueueID: building, Slot: 26, BuildingType: support.MainBuilding, FromLevel: 1, ToLevel: 2, StartTick: 10, DurationTicks: 90},
+	)
+	s.village.Balance = support.Resources{10000, 10000, 10000, 10000}
+	s.village.Exists = true
+	evts, err := decide(s, Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, QueueID: uuid.New(), Slot: 26, BuildingType: support.MainBuilding, CurrentTick: 20, Plus: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q := evts[0].(*events.BuildingQueued); q.WaitsFor != building || q.StartTick != 100 || q.ToLevel != 3 {
+		t.Errorf("Roman waiting job %+v: want after the Main Building at 100, to level 3", q)
+	}
+}
+
+// A rescheduled waiting job counts as at work: the next one may wait
+// again.
+func TestQueueBuilding_RescheduledJobIsAtWork(t *testing.T) {
+	first, second := uuid.New(), uuid.New()
+	s := applyEvents(
+		villageCreatedEvent(support.Gual),
+		&events.BuildingQueued{WorldID: testWorldID, VillageID: testVillageID, QueueID: first, Slot: 1, BuildingType: support.Woodcutter, ToLevel: 1, StartTick: 0, DurationTicks: 50},
+		&events.BuildingQueued{WorldID: testWorldID, VillageID: testVillageID, QueueID: second, Slot: 2, BuildingType: support.ResourceFieldLayout(3)[1], ToLevel: 1, StartTick: 50, DurationTicks: 50, WaitsFor: first},
+		&events.BuildingCancelled{WorldID: testWorldID, VillageID: testVillageID, QueueID: first, Slot: 1},
+		&events.BuildingRescheduled{WorldID: testWorldID, VillageID: testVillageID, QueueID: second, Slot: 2, ToLevel: 1, StartTick: 20, DurationTicks: 50},
+	)
+	s.village.Balance = support.Resources{10000, 10000, 10000, 10000}
+	s.village.Exists = true
+	evts, err := decide(s, Command{WorldID: testWorldID, VillageID: testVillageID, PlayerID: testPlayerID, QueueID: uuid.New(), Slot: 3, BuildingType: support.ResourceFieldLayout(3)[2], CurrentTick: 30, Plus: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q := evts[0].(*events.BuildingQueued); q.WaitsFor != second || q.StartTick != 70 {
+		t.Errorf("after the reschedule: %+v, want waiting for the second from 70", q)
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"cqrs-travian/engine/slices/kick_member"
 	"cqrs-travian/engine/slices/leave_alliance"
 	"cqrs-travian/engine/slices/player_alliance"
+	"cqrs-travian/engine/slices/player_medals"
 	"cqrs-travian/engine/slices/respond_to_invitation"
 	"cqrs-travian/engine/slices/update_alliance_description"
 	"cqrs-travian/engine/slices/village_overview"
@@ -54,6 +55,7 @@ type pageData struct {
 	Filter       string
 	Values       ui.Values
 	Errs         map[string]string
+	Medals       []player_medals.Medal // Alliance's, newest first
 }
 
 func (d *pageData) tick() int64 {
@@ -72,6 +74,7 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 	getSession := cqrs.NewQueryGateway[active_session.GetSessionQuery, *active_session.SessionReadModel](queryBus)
 	getVillage := cqrs.NewQueryGateway[village_overview.Query, *village_overview.ReadModel](queryBus)
 	getAlliance := cqrs.NewQueryGateway[alliances.Query, *alliances.ReadModel](queryBus)
+	getMedals := cqrs.NewQueryGateway[player_medals.AllianceQuery, *player_medals.ReadModel](queryBus)
 	getByTag := cqrs.NewQueryGateway[alliances.ByTagQuery, *alliances.ReadModel](queryBus)
 	getList := cqrs.NewQueryGateway[alliances.ListQuery, *alliances.ListReadModel](queryBus)
 	getInvitations := cqrs.NewQueryGateway[alliances.InvitationsQuery, *alliances.InvitationsReadModel](queryBus)
@@ -121,6 +124,14 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 	}
 
 	render := func(w http.ResponseWriter, r *http.Request, d *pageData) {
+		if d.Alliance != nil {
+			medals, err := getMedals(r.Context(), player_medals.AllianceQuery{AllianceID: d.Alliance.AllianceID})
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			d.Medals = medals.Data
+		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if err := page(d).Render(r.Context(), w); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)

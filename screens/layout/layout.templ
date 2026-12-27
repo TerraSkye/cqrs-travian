@@ -57,7 +57,7 @@ templ dayNightIcon() {
 	</style>
 	<div id="wrapper">
 		<div id="container">
-			<div><div><p><img src="/assets/img/x.gif" style="display: block; margin: 0 auto; vertical-align:middle;" class={ dayNight() }/></p></div></div>
+			<div><div><p><img src="/assets/img/x.gif" style="display: block; margin: 0 auto; vertical-align:middle;" class={ dayNight(ctx) }/></p></div></div>
 		</div>
 	</div>
 }
@@ -147,10 +147,41 @@ templ ServerTime() {
 }
 
 // SideInfo is the column beside the content (div#side_info): the player's
-// village list, from the chrome.
+// village list and direct links, from the chrome.
 templ SideInfo(worldPath string) {
 	{{ c := chrome(ctx) }}
 	<div id="side_info">
 		@villagesui.VillageList(worldPath, c.Villages, c.Active)
+		@DirectLinks(worldPath)
 	</div>
+}
+
+// DirectLinks is links.tpl: the player's own links under the village
+// list, headed by a link to edit them (spieler.php?s=2). Without a
+// running Plus account each row says "buy Plus" instead. A target
+// ending in "*" opens in a new window, marked with the external icon.
+templ DirectLinks(worldPath string) {
+	{{ c := chrome(ctx) }}
+	if len(c.Links) > 0 {
+		<br/><br/><br/><br/>
+		<table cellpadding="1" cellspacing="1">
+			<thead><tr><td colspan="3"><a href={ templ.URL(worldPath + "/spieler?s=2") }>Links:</a></td></tr></thead>
+			<tbody>
+				for _, l := range c.Links {
+					<tr>
+						<td class="dot">●</td>
+						<td class="link">
+							if !c.Plus {
+								buy Plus
+							} else if url, external := externalLink(l.URL); external {
+								<a href={ templ.URL(url) } target="_blank" rel="noopener">{ l.Name }<img src="/assets/gpack/travian_default/img/a/external.gif"/></a>
+							} else {
+								<a href={ templ.URL(url) }>{ l.Name }</a>
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
 }

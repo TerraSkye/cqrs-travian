@@ -76,6 +76,9 @@ type state struct {
 	slotLevels    map[int]int
 	away          map[uuid.UUID]bool // movements out, until they return
 	returned      map[uuid.UUID]bool
+	// outbound are the parties on their way to the target, for calling
+	// them back.
+	outbound map[uuid.UUID]*events.TroopsSent
 }
 
 func initialState() state {
@@ -85,6 +88,7 @@ func initialState() state {
 		slotLevels: make(map[int]int),
 		away:       make(map[uuid.UUID]bool),
 		returned:   make(map[uuid.UUID]bool),
+		outbound:   make(map[uuid.UUID]*events.TroopsSent),
 	}
 }
 
@@ -114,11 +118,15 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 			s.troops[tt] -= n
 		}
 		s.away[event.MovementID] = true
+		s.outbound[event.MovementID] = event
+	case *events.TroopsTurnedBack:
+		delete(s.outbound, event.MovementID)
 	case *events.TroopsReturned:
 		for tt, n := range event.Troops {
 			s.troops[tt] += n
 		}
 		delete(s.away, event.MovementID)
+		delete(s.outbound, event.MovementID)
 		s.returned[event.MovementID] = true
 	case *events.ConquestCompleted:
 		// The party stays in the conquered village.
@@ -126,6 +134,10 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 		s.returned[event.MovementID] = true
 	case *events.TroopsKilled:
 		for tt, n := range event.Troops {
+			s.troops[tt] -= n
+		}
+	case *events.TroopsStarved:
+		for tt, n := range event.Own {
 			s.troops[tt] -= n
 		}
 	}
@@ -280,13 +292,16 @@ func NewCommandHandler(eventStore cqrs.EventStore) func(ctx context.Context, cmd
 var _ cqrs.Command = (*ReturnCommand)(nil)
 
 // ReturnCommand brings a movement's troops home with what they carry, at
-// CurrentTick (side-loaded by the troop_movement processor).
+// CurrentTick (side-loaded by the troop_movement processor). Recalled
+// marks stationed reinforcements sent back by send_back_reinforcement:
+// their walk home is a movement of its own, which the village never sent.
 type ReturnCommand struct {
 	WorldID     uuid.UUID
 	VillageID   uuid.UUID
 	MovementID  uuid.UUID
 	Troops      support.Troops
 	Resources   support.Resources
+	Recalled    bool
 	CurrentTick int64
 }
 
@@ -301,7 +316,7 @@ func decideReturn(s state, cmd ReturnCommand) ([]cqrs.Event, error) {
 	if s.returned[cmd.MovementID] {
 		return nil, nil
 	}
-	if !s.away[cmd.MovementID] {
+	if !s.away[cmd.MovementID] && !cmd.Recalled {
 		return nil, ErrMovementNotFound
 	}
 	evts := []cqrs.Event{
@@ -354,4 +369,50 @@ func decideRecordConquest(s state, cmd RecordConquestCommand) ([]cqrs.Event, err
 
 func NewRecordConquestCommandHandler(eventStore cqrs.EventStore) func(ctx context.Context, cmd RecordConquestCommand) (cqrs.AppendResult, error) {
 	return cqrs.NewCommandHandler(eventStore, initialState, evolve, decideRecordConquest, cqrs.WithStreamState(cqrs.StreamExists{}))
+}
+
+var (
+	ErrCancelTooLate = errors.New("the troops can no longer be called back")
+	ErrNotYourTroops = errors.New("these are not your troops")
+)
+
+var _ cqrs.Command = (*CancelCommand)(nil)
+
+// CancelCommand calls back a party the village sent less than
+// support.CallBackSeconds ago and that is still on its way: it walks home as long
+// as it walked out (build.php:215-231). Settlers cannot be called back.
+type CancelCommand struct {
+	WorldID     uuid.UUID
+	VillageID   uuid.UUID
+	MovementID  uuid.UUID
+	PlayerID    uuid.UUID
+	CurrentTick int64
+}
+
+func (c CancelCommand) CommandType() string { return "send_troops.CancelCommand" }
+
+func (c CancelCommand) AggregateID() string { return c.VillageID.String() }
+
+func decideCancel(s state, cmd CancelCommand) ([]cqrs.Event, error) {
+	if !s.villageExists {
+		return nil, ErrVillageNotFound
+	}
+	if s.playerID != cmd.PlayerID {
+		return nil, ErrNotYourTroops
+	}
+	sent, ok := s.outbound[cmd.MovementID]
+	if !ok || sent.MovementType == support.MovementSettle {
+		return nil, ErrMovementNotFound
+	}
+	if !support.CanCallBack(sent.DepartureTick, sent.ArrivalTick, cmd.CurrentTick) {
+		return nil, ErrCancelTooLate
+	}
+	return []cqrs.Event{&events.TroopsTurnedBack{
+		WorldID: cmd.WorldID, MovementID: cmd.MovementID, VillageID: cmd.VillageID, ToVillageID: sent.ToVillageID,
+		Troops: sent.Troops, ReturnTick: cmd.CurrentTick + (cmd.CurrentTick - sent.DepartureTick), Tick: cmd.CurrentTick,
+	}}, nil
+}
+
+func NewCancelCommandHandler(eventStore cqrs.EventStore) func(ctx context.Context, cmd CancelCommand) (cqrs.AppendResult, error) {
+	return cqrs.NewCommandHandler(eventStore, initialState, evolve, decideCancel, cqrs.WithStreamState(cqrs.StreamExists{}))
 }

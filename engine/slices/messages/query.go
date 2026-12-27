@@ -22,9 +22,12 @@ func (q Query) ID() []byte { return []byte(q.PlayerID.String()) }
 type ReadModel struct {
 	Inbox []Message
 	Sent  []Message
-	// Unread is the number of unread messages in the inbox
-	// (Database::getUnreadMessagesCount), for the "(new)" marks and the
-	// header icon.
+	// Archive is the received messages in the Plus archive (getMessage
+	// mode 11), newest first.
+	Archive []Message
+	// Unread is the number of unread received messages, archived ones
+	// included (Database::getUnreadMessagesCount counted every viewed =
+	// 0), for the header icon.
 	Unread int
 	// SentLastMinute is how many messages the player sent in the last
 	// send_message.FloodWindowTicks, deleted or not, for
@@ -45,7 +48,11 @@ func HandleQuery(ctx context.Context, query Query) (*ReadModel, error) {
 		if m.DeletedByRecipient {
 			continue
 		}
-		out.Inbox = append(out.Inbox, *m)
+		if m.Archived {
+			out.Archive = append(out.Archive, *m)
+		} else {
+			out.Inbox = append(out.Inbox, *m)
+		}
 		if !m.Read {
 			out.Unread++
 		}
@@ -62,6 +69,7 @@ func HandleQuery(ctx context.Context, query Query) (*ReadModel, error) {
 	}
 	reverse(out.Inbox)
 	reverse(out.Sent)
+	reverse(out.Archive)
 	return out, nil
 }
 

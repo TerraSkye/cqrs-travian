@@ -117,6 +117,13 @@ func evolve(s state, envelope *cqrs.Envelope) state {
 			s.settlers += int64(event.Amount)
 		}
 
+	case *events.TroopsKilled:
+		// Settlers at home die defending too.
+		s.settlers -= event.Troops[support.SettlerOf(s.tribe)]
+
+	case *events.TroopsStarved:
+		s.settlers -= event.Own[support.SettlerOf(s.tribe)]
+
 	case *events.TroopsSent:
 		if event.MovementType == support.MovementSettle {
 			s.settlers -= event.Troops[support.SettlerOf(s.tribe)]

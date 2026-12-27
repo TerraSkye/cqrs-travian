@@ -4,6 +4,7 @@ import (
 	"context"
 	"cqrs-travian/engine/support"
 	"cqrs-travian/infra"
+	"slices"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -225,10 +226,55 @@ func HandleTop10Query(ctx context.Context, query Top10Query) (*Top10ReadModel, e
 		return rm, nil
 	}
 	w.rank()
-	// ORDER BY ap DESC, id DESC LIMIT 10 (player_top10.tpl:9, 70, 176).
-	rm.Attackers, rm.ViewerAttack = w.top10(query.ViewerID, func(p *playerState) int64 { return p.AttackPoints })
-	rm.Defenders, rm.ViewerDefence = w.top10(query.ViewerID, func(p *playerState) int64 { return p.DefencePoints })
+	// ORDER BY ap DESC, id DESC LIMIT 10 (player_top10.tpl:9, 70, 176):
+	// the week's points.
+	rm.Attackers, rm.ViewerAttack = w.top10(query.ViewerID, func(p *playerState) int64 { return p.WeekAttack })
+	rm.Defenders, rm.ViewerDefence = w.top10(query.ViewerID, func(p *playerState) int64 { return p.WeekDefence })
 	rm.Raiders, rm.ViewerRaid = w.top10(query.ViewerID, func(p *playerState) int64 { return p.RaidedResources })
+	return rm, nil
+}
+
+// AllianceTop10Query asks for the week's alliance top 10s the weekly
+// medals go by (Automation::medals: alidata ORDER BY ap/dp/RR DESC, id
+// DESC LIMIT 10).
+type AllianceTop10Query struct {
+	WorldID uuid.UUID
+}
+
+func (q AllianceTop10Query) ID() []byte { return []byte(q.WorldID.String()) }
+
+type AllianceTop10ReadModel struct {
+	Attackers, Defenders, Robbers []Alliance
+}
+
+func HandleAllianceTop10Query(ctx context.Context, query AllianceTop10Query) (*AllianceTop10ReadModel, error) {
+	if err := infra.WaitForProjection(ctx, ProjectionName); err != nil {
+		return nil, err
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	rm := &AllianceTop10ReadModel{}
+	w, ok := worlds[query.WorldID]
+	if !ok {
+		return rm, nil
+	}
+	top := func(points func(*Alliance) int64) []Alliance {
+		list := make([]*Alliance, 0, len(w.allies))
+		for _, a := range w.allies {
+			list = append(list, a)
+		}
+		slices.SortFunc(list, func(a, b *Alliance) int {
+			return cmp3(points(b)-points(a), int64(b.seq-a.seq), 0)
+		})
+		var out []Alliance
+		for _, a := range list[:min(10, len(list))] {
+			out = append(out, *a)
+		}
+		return out
+	}
+	rm.Attackers = top(func(a *Alliance) int64 { return a.WeekAttack })
+	rm.Defenders = top(func(a *Alliance) int64 { return a.WeekDefence })
+	rm.Robbers = top(func(a *Alliance) int64 { return a.RaidedResources })
 	return rm, nil
 }
 

@@ -916,11 +916,11 @@ func Top10(worldPath string, rm *statistics.Top10ReadModel) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = top10Box("top10_offs", "Attackers of the week", "Points", rm.Attackers, rm.ViewerAttack, worldPath, func(r statistics.Row) string { return n(r.AttackPoints) }).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = top10Box("top10_offs", "Attackers of the week", "Points", rm.Attackers, rm.ViewerAttack, worldPath, func(r statistics.Row) string { return n(r.WeekAttack) }).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = top10Box("top10_defs", "Defenders of the week", "Points", rm.Defenders, rm.ViewerDefence, worldPath, func(r statistics.Row) string { return n(r.DefencePoints) }).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = top10Box("top10_defs", "Defenders of the week", "Points", rm.Defenders, rm.ViewerDefence, worldPath, func(r statistics.Row) string { return n(r.WeekDefence) }).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

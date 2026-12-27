@@ -41,10 +41,11 @@
 // found prints "The user "x" does not exist." and highlights nothing
 // (overview.tpl:2-7). Back/forward links: ranksearch.tpl:18-26.
 //
-// Top 10 (player_top10.tpl): the legacy boxes show the week's points (ap,
-// dp, RR, reset to 0 by the weekly medal job, Automation.php:4489); this
-// port has no weekly reset, so the boxes rank the all-time figures,
-// ordered points DESC, id DESC (player_top10.tpl:9, 70, 176). The
+// Top 10 (player_top10.tpl): the boxes show the week's points (ap, dp,
+// RR: WeekAttack, WeekDefence, RaidedResources, reset to 0 by the weekly
+// medals, MedalsAwarded, Automation.php:4489), ordered points DESC, id
+// DESC (player_top10.tpl:9, 70, 176); award_medals takes its top 10s
+// from them. The
 // climbers box (clp) needs rank snapshots and stays empty.
 //
 // Village ranking (?id=2): getVRanking (Database.php:5940-5944) lists

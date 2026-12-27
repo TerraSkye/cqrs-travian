@@ -198,3 +198,43 @@ func TestWelcomeMessageEscapesNames(t *testing.T) {
 		t.Errorf("world name not escaped: %q", body)
 	}
 }
+
+func TestArchivingAMessage(t *testing.T) {
+	archive := ArchiveCommand{WorldID: world, MessageID: message, PlayerID: recipient, Archive: true, Plus: true}
+	evts, err := decideArchive(apply(sent()...), archive)
+	if err != nil || len(evts) != 1 {
+		t.Fatalf("archive: %v, %v", evts, err)
+	}
+	if _, ok := evts[0].(*events.MessageArchived); !ok {
+		t.Fatalf("archive: %T", evts[0])
+	}
+	archived := apply(append(sent(), evts...)...)
+	if again, err := decideArchive(archived, archive); err != nil || again != nil {
+		t.Errorf("archiving twice: %v, %v", again, err)
+	}
+	// Back to the inbox, with or without Plus.
+	back := archive
+	back.Archive, back.Plus = false, false
+	evts, err = decideArchive(archived, back)
+	if err != nil || len(evts) != 1 {
+		t.Fatalf("back: %v, %v", evts, err)
+	}
+	if _, ok := evts[0].(*events.MessageUnarchived); !ok {
+		t.Fatalf("back: %T", evts[0])
+	}
+	for name, c := range map[string]struct {
+		s   state
+		cmd ArchiveCommand
+		err error
+	}{
+		"without Plus":  {apply(sent()...), ArchiveCommand{MessageID: message, PlayerID: recipient, Archive: true}, ErrNoPlus},
+		"by the sender": {apply(sent()...), ArchiveCommand{MessageID: message, PlayerID: sender, Archive: true, Plus: true}, ErrNotParticipant},
+		"a stranger":    {apply(sent()...), ArchiveCommand{MessageID: message, PlayerID: stranger, Archive: true, Plus: true}, ErrNotParticipant},
+		"unknown":       {apply(), archive, ErrMessageNotFound},
+		"deleted":       {apply(append(sent(), &events.MessageDeleted{MessageID: message, PlayerID: recipient})...), archive, ErrMessageNotFound},
+	} {
+		if _, err := decideArchive(c.s, c.cmd); err != c.err {
+			t.Errorf("%s: %v, want %v", name, err, c.err)
+		}
+	}
+}

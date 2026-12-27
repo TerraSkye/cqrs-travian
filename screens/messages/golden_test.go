@@ -9,6 +9,7 @@ import (
 	"cqrs-travian/engine/slices/send_message"
 	"cqrs-travian/infra/htmltest"
 	"cqrs-travian/screens/golden"
+	"cqrs-travian/screens/layout"
 
 	"github.com/google/uuid"
 )
@@ -72,6 +73,37 @@ func TestMessagePagesMatchesPHP(t *testing.T) {
 			d.WorldID, d.Username, d.Village, d.PlayerID = golden.WorldID, golden.Username, v, player
 			var out bytes.Buffer
 			if err := page(d).Render(golden.Context(t.Context()), &out); err != nil {
+				t.Fatal(err)
+			}
+			htmltest.CompareGolden(t, "testdata/php/"+c.golden+".html", out.String())
+		})
+	}
+}
+
+// TestPlusMessagePagesMatchPHP compares the pages with a running Plus
+// account (`state plus`) with PHP's: the inbox with the Archive button
+// (inbox_plus.html), the empty archive (t=3, archive.html), the empty
+// notes (t=4, notes.html) and the notes after saving "farm 12|-3"
+// (notes_saved.html).
+func TestPlusMessagePagesMatchPHP(t *testing.T) {
+	player := uuid.New()
+	v := golden.Village()
+	unread := messages.Message{MessageID: uuid.New(), SenderName: "Support", RecipientID: player, Subject: "Useful tips & information", System: true}
+	for _, c := range []struct {
+		golden string
+		d      pageData
+	}{
+		{"inbox_plus", pageData{Box: &messages.ReadModel{Inbox: []messages.Message{unread}, Unread: 1}}},
+		{"archive", pageData{Tab: "3", Box: &messages.ReadModel{Unread: 1}}},
+		{"notes", pageData{Tab: "4", Box: &messages.ReadModel{Unread: 1}}},
+		{"notes_saved", pageData{Tab: "4", Notes: "farm 12|-3", Box: &messages.ReadModel{Unread: 1}}},
+	} {
+		t.Run(c.golden, func(t *testing.T) {
+			d := c.d
+			d.WorldID, d.Username, d.Village, d.PlayerID, d.Plus = golden.WorldID, golden.Username, v, player, true
+			ctx := layout.WithChrome(t.Context(), layout.Chrome{Unread: layout.Unread{Messages: true}, Plus: true, PlayerID: golden.PlayerID, Hour: golden.Noon()})
+			var out bytes.Buffer
+			if err := page(d).Render(ctx, &out); err != nil {
 				t.Fatal(err)
 			}
 			htmltest.CompareGolden(t, "testdata/php/"+c.golden+".html", out.String())

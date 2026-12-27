@@ -2,32 +2,36 @@ package ui
 
 import "cqrs-travian/engine/slices/messages"
 
-// Menu renders Templates/Message/menu.tpl: Inbox | Write | Sent, the
-// selected one marked (tab is "", "1" or "2").
-templ Menu(worldPath string, tab string) {
+// Menu renders Templates/Message/menu.tpl: Inbox | Write | Sent, and
+// with a running Plus account Archive | Notes, the selected one marked
+// (tab is "", "1", "2", "3" or "4").
+templ Menu(worldPath string, tab string, plus bool) {
 	<div id="textmenu">
-		if tab == "" {
-			<a href={ templ.URL(worldPath + "/nachrichten") } class="selected">Inbox</a>
-		} else {
-			<a href={ templ.URL(worldPath + "/nachrichten") }>Inbox</a>
-		}
+		@menuLink(worldPath + "/nachrichten", "Inbox", tab == "")
 		|
-		if tab == "1" {
-			<a href={ templ.URL(worldPath + "/nachrichten?t=1") } class="selected">Write</a>
-		} else {
-			<a href={ templ.URL(worldPath + "/nachrichten?t=1") }>Write</a>
-		}
+		@menuLink(worldPath + "/nachrichten?t=1", "Write", tab == "1")
 		|
-		if tab == "2" {
-			<a href={ templ.URL(worldPath + "/nachrichten?t=2") } class="selected">Sent</a>
-		} else {
-			<a href={ templ.URL(worldPath + "/nachrichten?t=2") }>Sent</a>
+		@menuLink(worldPath + "/nachrichten?t=2", "Sent", tab == "2")
+		if plus {
+			|
+			@menuLink(worldPath + "/nachrichten?t=3", "Archive", tab == "3")
+			|
+			@menuLink(worldPath + "/nachrichten?t=4", "Notes", tab == "4")
 		}
 	</div>
 }
 
+templ menuLink(href, label string, selected bool) {
+	if selected {
+		<a href={ templ.URL(href) } class="selected">{ label }</a>
+	} else {
+		<a href={ templ.URL(href) }>{ label }</a>
+	}
+}
+
 // Inbox renders Templates/Message/inbox.tpl: the received messages, ten a
-// page, "(new)" while unread, with the delete form (ft=m3, n1..n10).
+// page, "(new)" while unread, with the delete form (ft=m3, n1..n10); with
+// Plus also the select-all box and the Archive button.
 templ Inbox(worldPath string, l Listing) {
 	<form method="post" action={ templ.URL(worldPath + "/nachrichten") } name="msg">
 		<table cellpadding="1" cellspacing="1" id="overview">
@@ -40,9 +44,16 @@ templ Inbox(worldPath string, l Listing) {
 			</thead>
 			<tfoot>
 				<tr>
-					<th></th>
+					<th>
+						if l.Plus {
+							<input class="check" type="checkbox" id="s10" name="s10" onclick="Allmsg(this.form);"/>
+						}
+					</th>
 					<th colspan="2" class="buttons">
 						<button name="delmsg" value="delete" id="btn_delete" class="trav_buttons">Delete</button>
+						if l.Plus {
+							<button name="archive" value="Archive" id="btn_archiv" class="trav_buttons" alt="Archive">Archive</button>
+						}
 						<input name="ft" value="m3" type="hidden"/>
 					</th>
 					<th class="navi">
@@ -130,6 +141,69 @@ templ Sent(worldPath string, l Listing) {
 				}
 			</tbody>
 		</table>
+	</form>
+}
+
+// Archive renders Templates/Message/archive.tpl: the archived messages,
+// as the inbox lists them, with Delete and Back (to the inbox) (ft=m5).
+templ Archive(worldPath string, l Listing) {
+	<form method="post" action={ templ.URL(worldPath + "/nachrichten") } name="msg">
+		<input type="hidden" name="ft" value="m5"/>
+		<table cellpadding="1" cellspacing="1" id="overview">
+			<thead>
+				<tr>
+					<th colspan="2">Subject</th>
+					<th>Sender</th>
+					<th class="sent"><a href={ templ.URL(l.orderHref(worldPath, "3")) }>Sent</a></th>
+				</tr>
+			</thead>
+			<tfoot>
+				<tr>
+					<th><input class="check" type="checkbox" id="s10" name="s10" onclick="Allmsg(this.form);"/></th>
+					<th colspan="2" class="buttons">
+						<button name="delmsg" value="delete" id="btn_delete" class="trav_buttons">Delete</button>
+						<button name="start" value="Back" id="btn_back" class="trav_buttons">Back</button>
+					</th>
+					<th class="navi">
+						@navi(worldPath, "3", l)
+					</th>
+				</tr>
+			</tfoot>
+			<tbody>
+				for i, m := range l.page() {
+					if m.System {
+						<tr class="sup">
+							@inboxRow(worldPath, i, m, l.Tick)
+						</tr>
+					} else {
+						<tr>
+							@inboxRow(worldPath, i, m, l.Tick)
+						</tr>
+					}
+				}
+				if len(l.Messages) == 0 {
+					<tr><td colspan="4" class="none">There are no messages available in the archive.</td></tr>
+				}
+			</tbody>
+		</table>
+	</form>
+}
+
+// Notes renders Templates/Message/notes.tpl: the Plus notepad (ft=m6).
+templ Notes(worldPath string, text string, errMsg string) {
+	<form method="post" action={ templ.URL(worldPath + "/nachrichten") }>
+		<div id="block">
+			<input type="hidden" name="ft" value="m6"/>
+			<textarea name="notizen" id="notice">{ text }</textarea>
+			if errMsg != "" {
+				<p class="error">{ errMsg }</p>
+			}
+			<p class="btn">
+				<button id="btn_save" value="" name="s1" class="trav_buttons">Save</button>
+				<br/>
+				&nbsp;
+			</p>
+		</div>
 	</form>
 }
 

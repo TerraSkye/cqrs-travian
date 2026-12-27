@@ -83,7 +83,7 @@ func (p *processor) execute(ctx context.Context, t infra.Todo[troops_en_route.Mo
 	m := t.Item
 	switch m.Phase {
 	case troops_en_route.Returning:
-		_, err := p.bus.Dispatch(ctx, send_troops.ReturnCommand{WorldID: m.WorldID, VillageID: m.FromVillageID, MovementID: m.MovementID, Troops: m.Troops, Resources: m.Resources, CurrentTick: m.CurrentTick})
+		_, err := p.bus.Dispatch(ctx, send_troops.ReturnCommand{WorldID: m.WorldID, VillageID: m.FromVillageID, MovementID: m.MovementID, Troops: m.Troops, Resources: m.Resources, Recalled: m.Recalled, CurrentTick: m.CurrentTick})
 		return err
 	case troops_en_route.Conquered:
 		_, err := p.bus.Dispatch(ctx, send_troops.RecordConquestCommand{WorldID: m.WorldID, VillageID: m.FromVillageID, MovementID: m.MovementID, ConqueredVillageID: m.ToVillageID, Stationed: m.Troops, CurrentTick: m.CurrentTick})

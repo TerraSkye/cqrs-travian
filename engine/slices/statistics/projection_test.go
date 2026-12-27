@@ -88,11 +88,53 @@ func TestBattlePointsAreTheUpkeepOfTheUnitsKilled(t *testing.T) {
 	if att.AttackPoints != wantAttack || att.DefencePoints != 0 || att.RaidedResources != 175 {
 		t.Errorf("attacker = %+v, want %d attack points and 175 raided", att, wantAttack)
 	}
-	if def.DefencePoints != wantDefence || def.AttackPoints != 0 {
-		t.Errorf("defender = %+v, want %d defence points", def, wantDefence)
+	if def.DefencePoints != wantDefence || def.AttackPoints != 0 || def.RaidedResources != -175 {
+		t.Errorf("defender = %+v, want %d defence points and -175 raided", def, wantDefence)
 	}
 	if att.AttackRank != 1 || def.AttackRank != 2 || def.DefenceRank != 1 || att.DefenceRank != 2 {
 		t.Errorf("ranks: attacker %+v defender %+v", att, def)
+	}
+}
+
+// The alliances earn what their members earn while members: the
+// attacker's alliance the attack points and the loot, the defender's the
+// defence points, less the loot; the weekly medals reset the week's.
+func TestAlliancePoints(t *testing.T) {
+	world, pa, pb, va, vb, red, blue := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	battle := &events.BattleResolved{
+		WorldID: world, BattleID: uuid.New(), AttackerVillage: va, AttackerPlayer: pa, DefenderVillage: vb,
+		AttackerTroopsBefore: support.Troops{support.Legionnaire: 10}, AttackerTroopsAfter: support.Troops{support.Legionnaire: 8},
+		DefenderTroopsBefore: support.Troops{support.Phalanx: 5}, DefenderTroopsAfter: support.Troops{support.Phalanx: 2},
+		ResourcesLooted: support.Resources{10, 10, 10, 10},
+	}
+	fold(t,
+		&events.PlayerJoinedWorld{WorldID: world, PlayerID: pa, Username: "att"},
+		&events.PlayerJoinedWorld{WorldID: world, PlayerID: pb, Username: "def"},
+		&events.VillageCreated{WorldID: world, PlayerID: pa, VillageID: va},
+		&events.VillageCreated{WorldID: world, PlayerID: pb, VillageID: vb},
+		battle, // before either alliance: theirs alone
+		&events.AllianceCreated{WorldID: world, AllianceID: red, FounderID: pa, Tag: "RED"},
+		&events.AllianceCreated{WorldID: world, AllianceID: blue, FounderID: pb, Tag: "BLU"},
+		battle,
+	)
+	top, _ := HandleAllianceTop10Query(t.Context(), AllianceTop10Query{WorldID: world})
+	attack, defence := int64(3*support.Phalanx.Upkeep()), int64(2*support.Legionnaire.Upkeep())
+	if len(top.Attackers) != 2 || top.Attackers[0].Tag != "RED" || top.Attackers[0].WeekAttack != attack || top.Attackers[0].AttackPoints != attack || top.Attackers[0].RaidedResources != 40 {
+		t.Errorf("attackers %+v", top.Attackers)
+	}
+	if top.Defenders[0].Tag != "BLU" || top.Defenders[0].WeekDefence != defence || top.Robbers[1].Tag != "BLU" || top.Robbers[1].RaidedResources != -40 {
+		t.Errorf("defenders %+v, robbers %+v", top.Defenders, top.Robbers)
+	}
+	// Equal points: the newer alliance first (id DESC).
+	if top.Attackers[1].Tag != "BLU" || top.Defenders[1].Tag != "RED" {
+		t.Errorf("order %+v %+v", top.Attackers, top.Defenders)
+	}
+	if err := NewProjector().Handle(t.Context(), &events.MedalsAwarded{WorldID: world, Week: 1}); err != nil {
+		t.Fatal(err)
+	}
+	top, _ = HandleAllianceTop10Query(t.Context(), AllianceTop10Query{WorldID: world})
+	if a := top.Attackers[1]; a.Tag != "RED" || a.WeekAttack != 0 || a.RaidedResources != 0 || a.AttackPoints != attack {
+		t.Errorf("after the medals %+v", a)
 	}
 }
 

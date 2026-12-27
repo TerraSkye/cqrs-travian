@@ -23,6 +23,13 @@ type BuildingQueued struct {
 	ToLevel       int
 	Cost          support.Resources
 	DurationTicks int64 // Duration in game ticks
+	// StartTick is when construction starts: the tick it was queued, or
+	// for a job in the Plus waiting loop the tick the job it waits for
+	// (WaitsFor) is done. It is done at StartTick + DurationTicks. 0 on
+	// events recorded before it was kept: the readers then count from
+	// the tick they see the event at.
+	StartTick int64
+	WaitsFor  uuid.UUID // the job ahead in the waiting loop (Building::loopcon), uuid.Nil for none
 }
 
 func (e BuildingQueued) EventType() string {

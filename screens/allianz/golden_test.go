@@ -7,9 +7,11 @@ import (
 
 	"github.com/google/uuid"
 
+	"cqrs-travian/engine/events"
 	"cqrs-travian/engine/slices/alliances"
 	"cqrs-travian/engine/slices/alliances/ui"
 	"cqrs-travian/engine/slices/player_alliance"
+	"cqrs-travian/engine/slices/player_medals"
 	"cqrs-travian/engine/support"
 	"cqrs-travian/infra/activity"
 	"cqrs-travian/infra/htmltest"
@@ -55,6 +57,39 @@ func TestAllianzMatchesPHP(t *testing.T) {
 				WorldID: golden.WorldID, Username: golden.Username, Village: v, PlayerID: golden.PlayerID,
 				Me:       &player_alliance.ReadModel{Member: true, AllianceID: a.AllianceID, Permissions: support.AllPermissions, Title: "Alliance founder", IsLeader: true},
 				Alliance: a, Tab: c.tab, EmbassyLevel: 1,
+			}
+			var out bytes.Buffer
+			if err := page(d).Render(golden.Context(t.Context()), &out); err != nil {
+				t.Fatal(err)
+			}
+			htmltest.CompareGolden(t, "testdata/php/"+c.name+".html", out.String())
+		})
+	}
+}
+
+// TestAllianceMedalsMatchPHP compares the overview and the description
+// form with PHP's after `state allimedals` (allianz_medals.html,
+// allianz_desc_medals.html): the both-top-10 ribbon [#2] in the notice,
+// the 1st attacker [#1] in the description, both on the form's table.
+// The form's diff is large: PHP opens its form inside the table head,
+// which the parser moves; the medal table itself matches.
+func TestAllianceMedalsMatchPHP(t *testing.T) {
+	activity.Touch(goldenWorld, golden.Username, time.Now())
+	for _, c := range []struct{ name, tab, option string }{
+		{"allianz_medals", "", ""}, {"allianz_desc_medals", ui.TabOptions, ui.OptionDescription},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			v := golden.Town()
+			a := goldenAlliance(v.CurrentTick)
+			a.Notice, a.Description = "[#2]", "Top [#1]"
+			d := &pageData{
+				WorldID: golden.WorldID, Username: golden.Username, Village: v, PlayerID: golden.PlayerID,
+				Me:       &player_alliance.ReadModel{Member: true, AllianceID: a.AllianceID, Permissions: support.AllPermissions, Title: "Alliance founder", IsLeader: true},
+				Alliance: a, Tab: c.tab, Option: c.option, EmbassyLevel: 1,
+				Medals: []player_medals.Medal{
+					{Medal: events.Medal{ID: 2, AllianceID: a.AllianceID, Category: 5, Img: "t220_1"}, Week: 1},
+					{Medal: events.Medal{ID: 1, AllianceID: a.AllianceID, Category: 1, Place: 1, Points: "60", Img: "a2_1"}, Week: 1},
+				},
 			}
 			var out bytes.Buffer
 			if err := page(d).Render(golden.Context(t.Context()), &out); err != nil {

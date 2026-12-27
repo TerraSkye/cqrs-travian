@@ -16,16 +16,20 @@ type pageData struct {
 	Village  *village_overview.Village
 	PlayerID uuid.UUID
 
-	Tab     string // "" inbox, "1" write, "2" sent, "2a" a sent message
+	Tab     string // "" inbox, "1" write, "2" sent, "2a" a sent message, "3" archive, "4" notes
 	Offset  int
 	Asc     bool
 	Box     *messages.ReadModel
 	Message *messages.Message // the one being read
 	Write   ui.WriteForm
+
+	Plus       bool   // the Plus account runs: the Archive and Notes tabs
+	Notes      string // the notepad (t=4)
+	NotesError string
 }
 
 func (d pageData) listing(list []messages.Message) ui.Listing {
-	return ui.Listing{Messages: list, Offset: d.Offset, Asc: d.Asc, Tick: d.tick()}
+	return ui.Listing{Messages: list, Offset: d.Offset, Asc: d.Asc, Tick: d.tick(), Plus: d.Plus}
 }
 
 // tick is the current tick, to date the messages by.
@@ -70,7 +74,7 @@ templ page(d pageData) {
 					@layout.SideNavi(worldPath)
 					<div id="content" class="messages">
 						<h1>Messages</h1>
-						@ui.Menu(worldPath, d.menuTab())
+						@ui.Menu(worldPath, d.menuTab(), d.Plus)
 						switch {
 							case d.Message != nil:
 								@ui.Read(worldPath, *d.Message, d.Message.RecipientID == d.PlayerID && d.Tab != "2a", d.tick())
@@ -78,6 +82,10 @@ templ page(d pageData) {
 								@ui.Write(worldPath, d.Write)
 							case d.Tab == "2" && d.Box != nil:
 								@ui.Sent(worldPath, d.listing(d.Box.Sent))
+							case d.Tab == "3" && d.Plus && d.Box != nil:
+								@ui.Archive(worldPath, d.listing(d.Box.Archive))
+							case d.Tab == "4" && (d.Plus || d.NotesError != ""):
+								@ui.Notes(worldPath, d.Notes, d.NotesError)
 							case d.Box != nil:
 								@ui.Inbox(worldPath, d.listing(d.Box.Inbox))
 							default:

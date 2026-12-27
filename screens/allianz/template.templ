@@ -63,7 +63,7 @@ templ body(worldPath string, d *pageData) {
 				@ui.Embassy(worldPath, d.EmbassyLevel, nil, d.Invitations, d.Values, d.Errs)
 			</div>
 		case d.Foreign:
-			@ui.Overview(worldPath, d.Alliance, false, nil)
+			@ui.Overview(worldPath, d.Alliance, false, nil, d.Medals)
 		case d.Option == ui.OptionAssign && d.Member != nil:
 			@ui.ChangePosition(worldPath, d.Alliance, *d.Member, d.Msg)
 		case d.Option == ui.OptionAssign:
@@ -71,7 +71,7 @@ templ body(worldPath string, d *pageData) {
 		case d.Option == ui.OptionKick:
 			@ui.Kick(worldPath, d.Alliance, d.PlayerID, d.Msg)
 		case d.Option == ui.OptionDescription:
-			@ui.Description(worldPath, d.Alliance, d.Msg)
+			@ui.Description(worldPath, d.Alliance, d.Msg, d.Medals)
 		case d.Option == ui.OptionInvite:
 			@ui.Invite(worldPath, d.Alliance, d.Msg)
 		case d.Option == ui.OptionDiplomacy:
@@ -87,6 +87,6 @@ templ body(worldPath string, d *pageData) {
 		case d.Tab == ui.TabNews:
 			@ui.News(worldPath, d.Alliance, d.tick())
 		default:
-			@ui.Overview(worldPath, d.Alliance, true, d.online())
+			@ui.Overview(worldPath, d.Alliance, true, d.online(), d.Medals)
 	}
 }

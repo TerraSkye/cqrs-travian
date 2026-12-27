@@ -67,3 +67,23 @@ func TestBuildTownMatchesPHP(t *testing.T) {
 		})
 	}
 }
+
+// TestWaitingLoopMatchesPHP compares the Woodcutter's page with the Plus
+// account running after `state plus` and `state queue`: the next level
+// offered in the waiting loop (build_1_loop.html); and after a second
+// `state queue`, with the loop taken (build_1_looped.html).
+func TestWaitingLoopMatchesPHP(t *testing.T) {
+	for name, waiting := range map[string]bool{"build_1_loop": false, "build_1_looped": true} {
+		t.Run(name, func(t *testing.T) {
+			v := golden.Looped(waiting)
+			d := pageData{WorldID: golden.WorldID, Username: golden.Username, Village: v, Slot: 1}
+			d.Villages = golden.Villages(v)
+			d.Culture.Villages = len(d.Villages)
+			var out bytes.Buffer
+			if err := page(d).Render(golden.PlusContext(t.Context()), &out); err != nil {
+				t.Fatal(err)
+			}
+			htmltest.CompareGolden(t, "testdata/php/"+name+".html", out.String())
+		})
+	}
+}

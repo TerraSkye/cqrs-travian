@@ -28,6 +28,14 @@ So that my village can grow stronger over time.
     - Gauls and Teutons: 1 concurrent build job total
     - Romans: 1 concurrent job for resource fields (slots 1-18) AND
     1 concurrent job for buildings (slots 19-40) simultaneously
+    - The waiting loop (Building::canBuild code 9): with a running Plus
+    account (side-loaded, Command.Plus) or for the Wonder of the World a
+    full track takes one more job, one per village; it starts when the
+    job ahead is done (for Romans the job of its track, for the others
+    the job at work: BuildingQueued.StartTick and WaitsFor), paid now;
+    on a slot already in the queue it builds the level after. Legacy's
+    extra 60/SPEED seconds between the two is left out. Cancelling the
+    job ahead moves it up (cancel_building, BuildingRescheduled)
 
  4. Maximum Level
     - Each building type has a maximum level from the building data table

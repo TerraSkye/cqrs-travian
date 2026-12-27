@@ -118,7 +118,12 @@ templ BuildQueue(worldPath string, v *village_overview.Village, t *Timers) {
 							</form>
 						</td>
 						{{ left := support.SecondsOf(ticksLeft(v, job)) }}
-						<td>{ job.BuildingType.Name() } (Level { itoa(job.ToLevel) })</td>
+						<td>
+							{ job.BuildingType.Name() } (Level { itoa(job.ToLevel) })
+							if job.Waiting {
+								(waiting loop)
+							}
+						</td>
 						<td>in <span id={ t.Next() }>{ formatDuration(left) }</span> hrs.</td>
 						<td>done at { doneAt(left) }</td>
 					</tr>
@@ -336,6 +341,9 @@ templ BuildingDetails(worldPath string, v *village_overview.Village, slot int, e
 					<br/>
 					if u.Reason == "" {
 						<a class="build" href="#" onclick="document.getElementById('upgrade').submit(); return false;">Upgrade to level { itoa(u.Level) }.</a>
+						if u.Waiting {
+							<span class="none">(waiting loop)</span>
+						}
 					} else {
 						<span class="none">{ u.Reason }</span>
 					}
@@ -1028,7 +1036,7 @@ templ RallyPoint(worldPath string, v *village_overview.Village, slot int, t *Tim
 	<div id="textmenu">
 		<a href={ templ.URL(worldPath + "/build?id=" + itoa(slot)) } class="selected">Overview</a> |
 		<a href={ templ.URL(worldPath + "/a2b") }>Send troops</a> |
-		<a href="#" onclick="return false;" title="The combat simulator is not available">Combat simulator</a>
+		<a href={ templ.URL(worldPath + "/warsim") }>Combat Simulator</a>
 	</div>
 	{{ incoming := incomingParties(v) }}
 	if len(incoming) > 0 {
@@ -1064,7 +1072,7 @@ templ RallyPoint(worldPath string, v *village_overview.Village, slot int, t *Tim
 					<th>Upkeep</th>
 					<td colspan="10">
 						<div class="sup">{ i64toa(support.TroopUpkeep(r.Troops)) }<img class="r4" src="/assets/img/x.gif" title="Crop" alt="Crop"/> per hour</div>
-						<div class="sback"><span class="none" title="Sending reinforcements back is not available yet"><b>Send back</b></span></div>
+						<div class="sback"><a href={ templ.URL(worldPath + "/a2b?w=" + r.MovementID.String()) }>Send back</a></div>
 					</td>
 				</tr>
 			</tbody>
@@ -1086,7 +1094,7 @@ templ RallyPoint(worldPath string, v *village_overview.Village, slot int, t *Tim
 						<th>Upkeep</th>
 						<td colspan="10">
 							<div class="sup">{ i64toa(support.TroopUpkeep(p.Troops)) }<img class="r4" src="/assets/img/x.gif" title="Crop" alt="Crop"/> per hour</div>
-							<div class="sback"><span class="none" title="Sending reinforcements back is not available yet"><b>Send back</b></span></div>
+							<div class="sback"><a href={ templ.URL(worldPath + "/a2b?r=" + p.MovementID.String()) }>Send back</a></div>
 						</td>
 					</tr>
 				</tbody>
@@ -1172,6 +1180,9 @@ templ movementTable(worldPath string, v *village_overview.Village, m village_ove
 				<td colspan="10">
 					<div class="in small"><span id={ t.Next() }>{ formatDuration(seconds) }</span> h</div>
 					<div class="at small">at { clockAt(seconds) }</div>
+					if !incoming && !m.Returning && m.MovementType != support.MovementSettle && support.CanCallBack(m.DepartureTick, m.ArrivalTick, v.CurrentTick) {
+						<div class="abort"><a href={ templ.URL(worldPath + "/build?id=39&mode=troops&cancel=1&moveid=" + m.MovementID.String()) }><img src="/assets/img/x.gif" class="del"/></a></div>
+					}
 				</td>
 			</tr>
 		</tbody>

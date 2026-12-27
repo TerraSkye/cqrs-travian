@@ -37,7 +37,7 @@ const (
 func main() {
 	base := flag.String("base", "http://127.0.0.1:8088", "where the PHP reference is served")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: php-reference [-base URL] install | fetch <page.php?query> | state <"+strings.Join(stateNames(), "|")+">")
+		fmt.Fprintln(os.Stderr, "usage: php-reference [-base URL] install | fetch <page.php?query> [form-urlencoded POST body] | state <"+strings.Join(stateNames(), "|")+">")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -48,11 +48,17 @@ func main() {
 		case "install":
 			err = c.install()
 		case "fetch":
-			if flag.NArg() != 2 {
+			switch flag.NArg() {
+			case 2:
+				err = c.fetch(flag.Arg(1), os.Stdout)
+			case 3:
+				// A page that answers a form, e.g. the combat simulator's
+				// result: fetch warsim.php 'a1_v=1&a2_v1=1&a1_1=100'.
+				err = c.fetchPost(flag.Arg(1), flag.Arg(2), os.Stdout)
+			default:
 				flag.Usage()
 				os.Exit(2)
 			}
-			err = c.fetch(flag.Arg(1), os.Stdout)
 		case "state":
 			if flag.NArg() != 2 {
 				flag.Usage()
@@ -163,6 +169,28 @@ func (c *client) fetch(page string, w io.Writer) error {
 	}
 	if strings.Contains(resp.Request.URL.Path, "login.php") {
 		return fmt.Errorf("%s: redirected to the login", page)
+	}
+	_, err = io.Copy(w, resp.Body)
+	return err
+}
+
+// fetchPost is fetch for the answer to a form posted as body
+// (form-urlencoded).
+func (c *client) fetchPost(page, body string, w io.Writer) error {
+	if err := c.login(); err != nil {
+		return err
+	}
+	form, err := url.ParseQuery(body)
+	if err != nil {
+		return err
+	}
+	resp, err := c.http.PostForm(c.base+"/"+strings.TrimLeft(page, "/"), form)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s: %s", page, resp.Status)
 	}
 	_, err = io.Copy(w, resp.Body)
 	return err

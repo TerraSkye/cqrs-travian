@@ -2,6 +2,7 @@ package layout
 
 import (
 	"bytes"
+	"cqrs-travian/engine/events"
 	"cqrs-travian/infra/htmltest"
 	"strings"
 	"testing"
@@ -55,5 +56,53 @@ func TestChromeFollowsThePlayer(t *testing.T) {
 		if greyed := len(doc.All("font", "")) == 1; greyed != tt.greyed {
 			t.Errorf("%+v: greyed = %v", tt.chrome, greyed)
 		}
+	}
+}
+
+// The direct links under the village list (links.tpl): linked while the
+// Plus account runs, "buy Plus" otherwise; "*" opens a new window; a
+// script target never becomes a link.
+func TestDirectLinks(t *testing.T) {
+	links := []events.DirectLink{
+		{Pos: 1, Name: "Map", URL: "/w/karte"},
+		{Pos: 2, Name: "Forum", URL: "https://forum.example/*"},
+		{Pos: 3, Name: "Evil", URL: "javascript:alert(1)"},
+	}
+	render := func(c Chrome) htmltest.Node {
+		var out bytes.Buffer
+		if err := DirectLinks("/w").Render(WithChrome(t.Context(), c), &out); err != nil {
+			t.Fatal(err)
+		}
+		return htmltest.Parse(t, out.String())
+	}
+	if out := render(Chrome{Plus: true}); len(out.All("table", "")) != 0 {
+		t.Error("a table without links")
+	}
+	doc := render(Chrome{Plus: true, Links: links})
+	as := doc.All("a", "")
+	if len(as) != 4 {
+		t.Fatalf("%d links, want the heading and 3", len(as))
+	}
+	if href, _ := as[0].Attr("href"); href != "/w/spieler?s=2" {
+		t.Errorf("heading links %s", href)
+	}
+	if href, _ := as[1].Attr("href"); href != "/w/karte" {
+		t.Errorf("Map links %s", href)
+	}
+	if href, _ := as[2].Attr("href"); href != "https://forum.example/" {
+		t.Errorf("Forum links %s", href)
+	}
+	if target, _ := as[2].Attr("target"); target != "_blank" || len(as[2].All("img", "")) != 1 {
+		t.Error("the external link does not open a new window with its icon")
+	}
+	if href, _ := as[3].Attr("href"); strings.HasPrefix(href, "javascript") {
+		t.Errorf("script link kept: %s", href)
+	}
+	doc = render(Chrome{Links: links})
+	if as := doc.All("a", ""); len(as) != 1 {
+		t.Errorf("without Plus: %d links, want only the heading", len(as))
+	}
+	if n := strings.Count(doc.Text(), "buy Plus"); n != 3 {
+		t.Errorf("without Plus: %d \"buy Plus\", want 3", n)
 	}
 }

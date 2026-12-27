@@ -38,7 +38,41 @@ var states = map[string]struct {
 	"queue":      {"a Woodcutter (slot 1) upgrade queued", (*client).queue},
 	"report":     {"a raid on the nearest oasis arrived: an unread report, the troops on their way back", (*client).report},
 	"alliance":   {"the golden player founded alliance " + AllianceTag + " (" + AllianceName + ") through the Embassy's form, with the town", (*client).alliance},
+	"plus":       {"the golden player's Plus account runs for a week", (*client).plus},
+	"allimedals": {"the alliance's week 1 medals by SQL: 1st attacker (60 points) and the both-top-10 ribbon; the notice shows [#2], the description [#1], with the alliance", (*client).allianceMedals},
+	"medals":     {"week 1's medals: the golden player 2nd attacker (75 points) and in both top 10s; the note shows [#2], the description [#1]", (*client).medals},
 	"town":       {"the Main Building at 3 and a level 1 Warehouse, Granary, Barracks, Marketplace, Academy, Embassy and Cranny (slots 19-25), with the rally point", (*client).town},
+}
+
+// medals gives the golden player two medals of week 1, as the weekly
+// job writes them (Automation::medals): id 1 the 2nd attacker of the week
+// with 75 points, id 2 the ribbon for the top 10 of both attackers and
+// defenders; the profile's note (desc1) holds [#2], the description
+// (desc2) "Medal [#1] and [#1]".
+func (c *client) medals() error {
+	uid := "(SELECT id FROM s1_users WHERE username = '" + playerName + "')"
+	return sql("INSERT INTO s1_medal (id, userid, categorie, plaats, week, points, img) VALUES" +
+		" (1, " + uid + ", 1, 2, 1, '75', 't2_2'), (2, " + uid + ", 5, 0, 1, '', 't220_1');" +
+		" UPDATE s1_users SET desc1 = '[#2]', desc2 = 'Medal [#1] and [#1]' WHERE username = '" + playerName + "'")
+}
+
+// allianceMedals founds the alliance and gives it two medals of week 1,
+// as the weekly job writes them (allimedal): id 1 the 1st attacker with
+// 60 points, id 2 the ribbon for the top 10 of both; the notice holds
+// [#2], the description "Top [#1]".
+func (c *client) allianceMedals() error {
+	if err := c.alliance(); err != nil {
+		return err
+	}
+	aid := "(SELECT alliance FROM s1_users WHERE username = '" + playerName + "')"
+	return sql("INSERT INTO s1_allimedal (id, allyid, categorie, plaats, week, points, img) VALUES" +
+		" (1, " + aid + ", 1, 1, 1, 60, 'a2_1'), (2, " + aid + ", 5, 0, 1, 0, 't220_1');" +
+		" UPDATE s1_alidata SET notice = '[#2]', `desc` = 'Top [#1]' WHERE id = " + aid)
+}
+
+// plus starts the Plus account (users.plus is when it ends).
+func (c *client) plus() error {
+	return sql("UPDATE s1_users SET plus = UNIX_TIMESTAMP() + 7*86400 WHERE username = '" + playerName + "'")
 }
 
 // TownSlots are the buildings `state town` puts up, by slot; the Go

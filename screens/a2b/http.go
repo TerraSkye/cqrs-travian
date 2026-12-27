@@ -6,6 +6,7 @@ package a2b
 import (
 	"context"
 	"cqrs-travian/engine/slices/active_session"
+	"cqrs-travian/engine/slices/send_back_reinforcement"
 	"cqrs-travian/engine/slices/send_troops"
 	"cqrs-travian/engine/slices/village_overview"
 	villageui "cqrs-travian/engine/slices/village_overview/ui"
@@ -19,6 +20,7 @@ import (
 	"strings"
 
 	kithttp "github.com/go-kit/kit/transport/http"
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	cqrs "github.com/terraskye/eventsourcing"
 )
@@ -37,9 +39,10 @@ const (
 )
 
 // MakeHttpHandler serves GET /a2b (the form; z=<tile> prefills the
-// coordinates, o preselects the raid for an unoccupied oasis, w/r are
-// the legacy send-back links) and POST /a2b: the form's submit shows the
-// confirmation, the confirmation's submit sends the troops.
+// coordinates, o preselects the raid for an unoccupied oasis, w/r show
+// the send-back form of a stationed party) and POST /a2b: the form's
+// submit shows the confirmation, the confirmation's submit sends the
+// troops, and the send-back form (c=8) sends a party home.
 func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cqrs.QueryBus, commandBus *cqrs.CommandBus) http.Handler {
 	getSession := cqrs.NewQueryGateway[active_session.GetSessionQuery, *active_session.SessionReadModel](queryBus)
 	getVillage := cqrs.NewQueryGateway[village_overview.Query, *village_overview.ReadModel](queryBus)
@@ -117,14 +120,58 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 		return tile, ""
 	}
 
+	// sendBack is the send-back form's submit (Units::sendTroopsBack):
+	// the party by ckey, the counts t1..t10 in its tribe's order.
+	sendBack := func(w http.ResponseWriter, r *http.Request, d pageData) {
+		key, _ := uuid.Parse(r.FormValue("ckey"))
+		sb, err := sendBackOf(r.Context(), d.Village, key, getVillage, getTile)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if sb == nil {
+			d.Mission, d.Error = missionReinforce, send_back_reinforcement.ErrNotYours.Error()
+			render(w, r, d)
+			return
+		}
+		counts, troops := parseTroops(r, sb.Tribe)
+		res, err := commandBus.Dispatch(r.Context(), sb.command(d.Village, troops))
+		if err != nil {
+			sb.Counts = counts
+			d.SendBack, d.Error = sb, rootCause(err).Error()
+			render(w, r, d)
+			return
+		}
+		if err := infra.WaitForProjectionAt(r.Context(), village_overview.ProjectionName, res.GlobalPosition); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(w, r, "/"+d.WorldID+"/build?id="+strconv.Itoa(rallyPointSlot(d.Village)), http.StatusFound)
+	}
+
 	r.Methods("GET").Path("/a2b").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		d, ok := start(w, r)
 		if !ok {
 			return
 		}
 		q := r.URL.Query()
-		if q.Has("w") || q.Has("r") {
-			d.Note = "Sending reinforcements back is not available yet."
+		// Send back a stationed party (a2b.php:140-160): the host's
+		// guests by w, the village's own troops elsewhere by r; another
+		// key falls through to the ordinary form, as there.
+		for _, k := range []string{"w", "r"} {
+			if !q.Has(k) {
+				continue
+			}
+			key, err := uuid.Parse(q.Get(k))
+			if err != nil {
+				break
+			}
+			sb, err := sendBackOf(r.Context(), d.Village, key, getVillage, getTile)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			d.SendBack = sb
 		}
 		if z, err := strconv.Atoi(q.Get("z")); err == nil {
 			if wm, err := getWorld(r.Context(), world_map.Query{WorldId: d.Village.WorldID}); err == nil {
@@ -146,8 +193,12 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 		if !ok {
 			return
 		}
-		counts, troops := parseTroops(r, d.Village.Tribe)
 		d.Mission, _ = strconv.Atoi(r.FormValue("c"))
+		if d.Mission == missionSendBack {
+			sendBack(w, r, d)
+			return
+		}
+		counts, troops := parseTroops(r, d.Village.Tribe)
 		tile, msg := target(r.Context(), &d, r)
 		if tile != nil && tile.IsOasis {
 			d.OasisOnly = true

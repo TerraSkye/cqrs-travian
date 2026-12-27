@@ -86,6 +86,11 @@ const perPage = 10
 func (d pageData) page() (shown []battle_reports.Report, prev, next int) {
 	var all []battle_reports.Report
 	for _, r := range d.Reports {
+		// The archive (t=5) holds the archived reports; every other tab
+		// the rest (getNotice's archive = 0 / 1).
+		if r.Archived != (d.Tab == "5") {
+			continue
+		}
 		if kinds, ok := categories[d.Tab]; !ok || slices.Contains(kinds, r.NoticeType()) {
 			all = append(all, r)
 		}

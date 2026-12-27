@@ -262,3 +262,45 @@ func TestTournamentSquareSpeedsLongTrips(t *testing.T) {
 		t.Errorf("travel: %d, %d", TravelSeconds(10, 6, 5), TravelSeconds(30, 6, 5))
 	}
 }
+
+// A party can be called back within 90 seconds of leaving, by its owner,
+// once: it walks home as long as it walked out.
+func TestCallingTroopsBack(t *testing.T) {
+	s := apply(village(1, support.Troops{support.Legionnaire: 10})...)
+	evts, _ := decide(s, cmd(support.MovementRaid, support.Troops{support.Legionnaire: 8}))
+	sent := evts[0].(*events.TroopsSent)
+	s = evolve(s, &cqrs.Envelope{Event: sent})
+	call := CancelCommand{WorldID: wid, VillageID: vid, MovementID: sent.MovementID, PlayerID: player, CurrentTick: sent.DepartureTick + 30}
+
+	if _, err := decideCancel(s, CancelCommand{WorldID: wid, VillageID: vid, MovementID: sent.MovementID, PlayerID: other, CurrentTick: call.CurrentTick}); err != ErrNotYourTroops {
+		t.Errorf("a stranger: %v", err)
+	}
+	late := call
+	late.CurrentTick = sent.DepartureTick + support.CallBackSeconds
+	if _, err := decideCancel(s, late); err != ErrCancelTooLate {
+		t.Errorf("after 90 seconds: %v", err)
+	}
+	out, err := decideCancel(s, call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back := out[0].(*events.TroopsTurnedBack)
+	if back.ReturnTick != sent.DepartureTick+60 || back.ToVillageID != target || back.Troops[support.Legionnaire] != 8 {
+		t.Errorf("turned back %+v", back)
+	}
+	s = evolve(s, &cqrs.Envelope{Event: back})
+	if _, err := decideCancel(s, call); err != ErrMovementNotFound {
+		t.Errorf("twice: %v", err)
+	}
+	// It still comes home through the return.
+	if ret, err := decideReturn(s, ReturnCommand{WorldID: wid, VillageID: vid, MovementID: sent.MovementID, Troops: back.Troops}); err != nil || len(ret) != 1 {
+		t.Errorf("return: %v %v", ret, err)
+	}
+}
+
+// A party about to arrive cannot be called back, even within 90 seconds.
+func TestCallingBackStopsAtArrival(t *testing.T) {
+	if support.CanCallBack(100, 120, 120) || !support.CanCallBack(100, 120, 119) || support.CanCallBack(100, 1000, 190) {
+		t.Errorf("CanCallBack")
+	}
+}

@@ -18,11 +18,14 @@ type pageData struct {
 	Detail   *battle_reports.Report
 
 	// The list's category (t=: 1 reinforcement, 2 trade, 3 attacks, 4
-	// miscellaneous, "" all), page offset (s=) and order (o=1: oldest
-	// first), as berichte.php took them.
+	// miscellaneous, 5 the Plus archive, "" all), page offset (s=) and
+	// order (o=1: oldest first), as berichte.php took them.
 	Tab    string
 	Offset int
 	Asc    bool
+	// Plus is whether the Plus account runs: the Archive tab, the
+	// select-all box and the archive and back buttons.
+	Plus bool
 }
 
 templ page(d pageData) {
@@ -52,7 +55,7 @@ templ page(d pageData) {
 					@layout.SideNavi(worldPath)
 					<div id="content" class="reports">
 						<h1>Reports</h1>
-						@menu(worldPath, d.Tab)
+						@menu(worldPath, d.Tab, d.Plus)
 						if d.Detail != nil {
 							@detail(worldPath, *d.Detail, reportedOn(d.Detail.Tick, d.Village))
 						} else {
@@ -275,13 +278,16 @@ templ information(r battle_reports.Report) {
 }
 
 // menu is the categories above the list, as berichte.php's textmenu.
-templ menu(worldPath string, tab string) {
+templ menu(worldPath string, tab string, plus bool) {
 	<div id="textmenu">
 		<a href={ templ.URL(worldPath + "/berichte") } class={ templ.KV("selected", tab == "") }>All</a>
 		| <a href={ templ.URL(worldPath + "/berichte?t=2") } class={ templ.KV("selected", tab == "2") }>Trade</a>
 		| <a href={ templ.URL(worldPath + "/berichte?t=1") } class={ templ.KV("selected", tab == "1") }>Reinforcement</a>
 		| <a href={ templ.URL(worldPath + "/berichte?t=3") } class={ templ.KV("selected", tab == "3") }>Attacks</a>
 		| <a href={ templ.URL(worldPath + "/berichte?t=4") } class={ templ.KV("selected", tab == "4") }>Miscellaneous</a>
+		if plus {
+			| <a href={ templ.URL(worldPath + "/berichte?t=5") } class={ templ.KV("selected", tab == "5") }>Archive</a>
+		}
 	</div>
 }
 
@@ -300,8 +306,19 @@ templ list(worldPath string, d pageData) {
 		</thead>
 		<tfoot>
 			<tr>
-				<th></th>
-				<th class="buttons"><input name="del" type="image" id="btn_delete" class="dynamic_img" src="/assets/img/x.gif" value="delete" alt="delete"/></th>
+				<th>
+					if d.Plus {
+						<input class="check" type="checkbox" id="s10" name="s10" onclick="Allmsg(this.form);"/>
+					}
+				</th>
+				<th class="buttons">
+					<input name="del" type="image" id="btn_delete" class="dynamic_img" src="/assets/img/x.gif" value="delete" alt="delete"/>
+					if d.Plus && d.Tab == "5" {
+						<input name="start" type="image" value="back" alt="back" id="btn_back" class="dynamic_img" src="/assets/img/x.gif"/>
+					} else if d.Plus {
+						<input name="archive" type="image" value="Archive" alt="Archive" id="btn_archiv" class="dynamic_img" src="/assets/img/x.gif"/>
+					}
+				</th>
 				<th class="navi">@navi(d.href(worldPath, prev, d.Asc), prev, d.href(worldPath, next, d.Asc), next)</th>
 			</tr>
 		</tfoot>

@@ -117,3 +117,42 @@ func TestPlayerLookupIgnoresCase(t *testing.T) {
 		t.Errorf("found after the world ended")
 	}
 }
+
+func TestTheArchive(t *testing.T) {
+	if err := Reset(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	handler := NewProjector()
+	world, alice, bob := uuid.New(), uuid.New(), uuid.New()
+	m1, m2 := uuid.New(), uuid.New()
+	handle(t, handler,
+		&events.PlayerJoinedWorld{WorldID: world, PlayerID: alice, Username: "Alice"},
+		&events.PlayerJoinedWorld{WorldID: world, PlayerID: bob, Username: "Bob"},
+		&events.MessageSent{WorldID: world, MessageID: m1, SenderID: alice, RecipientID: bob, Subject: "first", SentAtTick: 10},
+		&events.MessageSent{WorldID: world, MessageID: m2, SenderID: alice, RecipientID: bob, Subject: "second", SentAtTick: 20},
+		&events.MessageArchived{WorldID: world, MessageID: m1, PlayerID: bob},
+	)
+	bobs, _ := HandleQuery(t.Context(), Query{PlayerID: bob})
+	if len(bobs.Inbox) != 1 || bobs.Inbox[0].MessageID != m2 || len(bobs.Archive) != 1 || bobs.Archive[0].MessageID != m1 {
+		t.Fatalf("inbox %+v, archive %+v", bobs.Inbox, bobs.Archive)
+	}
+	// An unread archived message still counts for the header icon.
+	if bobs.Unread != 2 {
+		t.Errorf("unread = %d, want 2", bobs.Unread)
+	}
+	// The sender's sent list does not change.
+	if alices, _ := HandleQuery(t.Context(), Query{PlayerID: alice}); len(alices.Sent) != 2 {
+		t.Errorf("alice's sent list: %d", len(alices.Sent))
+	}
+	handle(t, handler, &events.MessageUnarchived{WorldID: world, MessageID: m1, PlayerID: bob})
+	if bobs, _ := HandleQuery(t.Context(), Query{PlayerID: bob}); len(bobs.Inbox) != 2 || len(bobs.Archive) != 0 {
+		t.Errorf("after moving back: inbox %d, archive %d", len(bobs.Inbox), len(bobs.Archive))
+	}
+	handle(t, handler,
+		&events.MessageArchived{WorldID: world, MessageID: m2, PlayerID: bob},
+		&events.MessageDeleted{WorldID: world, MessageID: m2, PlayerID: bob},
+	)
+	if bobs, _ := HandleQuery(t.Context(), Query{PlayerID: bob}); len(bobs.Archive) != 0 {
+		t.Errorf("deleted from the archive: %+v", bobs.Archive)
+	}
+}

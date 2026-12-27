@@ -45,7 +45,7 @@ func TestDorf1MatchesPHP(t *testing.T) {
 		Villages: []player_villages.Village{{VillageID: v.VillageID, Name: v.Name, IsCapital: true}},
 	}
 	var out bytes.Buffer
-	ctx := layout.WithChrome(t.Context(), layout.Chrome{Unread: layout.Unread{Messages: true}})
+	ctx := layout.WithChrome(t.Context(), layout.Chrome{Unread: layout.Unread{Messages: true}, Hour: golden.Noon()})
 	if err := page(d).Render(ctx, &out); err != nil {
 		t.Fatal(err)
 	}
@@ -92,4 +92,17 @@ func TestDorf1EquippedMatchesPHP(t *testing.T) {
 		t.Fatal(err)
 	}
 	htmltest.CompareGolden(t, "testdata/php/dorf1_equipped.html", out.String())
+}
+
+// TestDorf1WaitingLoopMatchesPHP compares the overview with a job in the
+// waiting loop (`state plus`, `state queue` twice: testdata/php/
+// dorf1_loop.html): the Woodcutter to level 2 marked "(waiting loop)".
+func TestDorf1WaitingLoopMatchesPHP(t *testing.T) {
+	v := golden.Looped(true)
+	d := pageData{WorldID: golden.WorldID, Username: golden.Username, Village: v, Villages: golden.Villages(v)}
+	var out bytes.Buffer
+	if err := page(d).Render(golden.PlusContext(t.Context()), &out); err != nil {
+		t.Fatal(err)
+	}
+	htmltest.CompareGolden(t, "testdata/php/dorf1_loop.html", out.String())
 }

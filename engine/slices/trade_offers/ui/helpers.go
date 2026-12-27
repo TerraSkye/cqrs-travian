@@ -85,3 +85,18 @@ func tabURL(worldPath string, slot, tab int) string {
 	}
 	return url
 }
+
+// OffersPerPage is how many offers the Buy tab lists on a page.
+const OffersPerPage = 40
+
+// page is the offers from the from'th on, at most OffersPerPage; from is
+// clamped to the list.
+func page(offers []trade_offers.Listing, from int) []trade_offers.Listing {
+	from = min(max(from, 0), len(offers))
+	return offers[from:min(from+OffersPerPage, len(offers))]
+}
+
+// pageURL is the Buy tab from the from'th offer on.
+func pageURL(worldPath string, slot, from int) string {
+	return tabURL(worldPath, slot, 1) + "&u=" + strconv.Itoa(max(from, 0))
+}

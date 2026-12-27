@@ -183,4 +183,13 @@ func TestTop10AndTheViewersPlace(t *testing.T) {
 	if top.ViewerDefence == nil || top.ViewerDefence.Rank != 1 {
 		t.Errorf("p45's place = %+v", top.ViewerDefence)
 	}
+	// The weekly medals start the week's points again; the all-time
+	// points stay.
+	if err := handler.Handle(t.Context(), &events.MedalsAwarded{WorldID: world, Week: 1}); err != nil {
+		t.Fatal(err)
+	}
+	week, _ := HandleTop10Query(t.Context(), Top10Query{WorldID: world, ViewerID: ids["p45"]})
+	if week.Defenders[0].WeekDefence != 0 || week.Defenders[0].DefencePoints == 0 || week.Attackers[0].WeekAttack != 0 || week.Attackers[0].RaidedResources != 0 {
+		t.Errorf("after the medals: %+v / %+v", week.Defenders[0], week.Attackers[0])
+	}
 }

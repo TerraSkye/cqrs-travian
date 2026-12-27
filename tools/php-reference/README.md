@@ -52,6 +52,9 @@ go run ./tools/php-reference fetch berichte.php > screens/reports/testdata/php/r
 | `rallypoint` | a rally point at level 1 (slot 39) |
 | `troops` | 10 Legionnaires at home (and the rally point) |
 | `queue` | a Woodcutter (slot 1) upgrade queued, through its build page |
+| `plus` | the Plus account runs for a week (users.plus) |
+| `medals` | week 1's medals by SQL: 2nd attacker (75) and the both-top-10 ribbon; [#2] in the note, [#1] twice in the description |
+| `allimedals` | the alliance (as `alliance`) and its week 1 medals by SQL: 1st attacker (60) and the both-top-10 ribbon; [#2] in the notice, [#1] in the description |
 | `report` | 10 Legionnaires raid the nearest oasis (a2b.php's forms), arrive at once: an unread report, the troops on their way back |
 
 The states build on each other, and the database keeps them: rerun

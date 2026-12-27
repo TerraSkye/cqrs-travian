@@ -169,3 +169,14 @@ func ExpansionSlots(buildingType BuildingType, level int) int {
 	}
 	return 0
 }
+
+// CallBackSeconds is how long after sending a party can still be called
+// back (16_walking.tpl, build.php: starttime + 90).
+const CallBackSeconds = 90
+
+// CanCallBack reports whether a party sent at tick departure, arriving at
+// arrival, can still be called back at tick now: real seconds, whatever
+// the server speed, and never once it is due.
+func CanCallBack(departure, arrival, now int64) bool {
+	return now-departure < CallBackSeconds/SecondsPerTick && now < arrival
+}

@@ -51,9 +51,12 @@ type Movement struct {
 	CatapultTarget2 support.BuildingType
 	TwoCatapultRows bool
 	ScoutOption     support.ScoutOption
-	Phase           Phase
-	DueTick         int64
-	travel          int64
+	// Recalled: stationed reinforcements sent back home (Phase
+	// Returning from the start), not a party the village sent out.
+	Recalled bool
+	Phase    Phase
+	DueTick  int64
+	travel   int64
 
 	// Side-loaded at claim time, as the attacker's and defender's players
 	// and villages are then.
@@ -141,6 +144,8 @@ func NewProjection(list *TodoList) projection.Definition {
 		cqrs.OnEvent(list.onCelebrationCompleted),
 		cqrs.OnEvent(list.onTroopsSent),
 		cqrs.OnEvent(list.onReinforcementArrived),
+		cqrs.OnEvent(list.onReinforcementRecalled),
+		cqrs.OnEvent(list.onTroopsTurnedBack),
 		cqrs.OnEvent(list.onBattleResolved),
 		cqrs.OnEvent(list.onSpyMissionCompleted),
 		cqrs.OnEvent(list.onTroopsReturned),
@@ -349,6 +354,30 @@ func (l *TodoList) onReinforcementArrived(_ context.Context, event *events.Reinf
 	// A conquering party is stationed under its attack's movement; only a
 	// reinforcement's own arrival ends its movement.
 	l.todo.DeleteIf(event.MovementID, func(m Movement) bool { return m.MovementType == support.MovementReinforce })
+	return nil
+}
+
+func (l *TodoList) onReinforcementRecalled(ctx context.Context, event *events.ReinforcementRecalled) error {
+	l.todo.Put(ctx, event.ReturnMovementID, Movement{
+		WorldID:       event.WorldID,
+		MovementID:    event.ReturnMovementID,
+		FromVillageID: event.FromVillageID,
+		ToVillageID:   event.ToVillageID,
+		Troops:        event.Troops,
+		MovementType:  support.MovementReinforce,
+		Recalled:      true,
+		Phase:         Returning,
+		DueTick:       event.ReturnTick,
+	})
+	return nil
+}
+
+// onTroopsTurnedBack sends a called-back party home: it never arrives.
+func (l *TodoList) onTroopsTurnedBack(ctx context.Context, event *events.TroopsTurnedBack) error {
+	l.todo.Update(ctx, event.MovementID, func(m *Movement) {
+		m.Phase = Returning
+		m.DueTick = event.ReturnTick
+	})
 	return nil
 }
 

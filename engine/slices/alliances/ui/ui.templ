@@ -2,6 +2,8 @@ package ui
 
 import (
 	"cqrs-travian/engine/slices/alliances"
+	"cqrs-travian/engine/slices/player_medals"
+	medalui "cqrs-travian/engine/slices/player_medals/ui"
 	"cqrs-travian/engine/support"
 
 	"github.com/google/uuid"
@@ -28,7 +30,9 @@ templ Menu(worldPath string, tab string) {
 // notice, description) and the member table. own says the viewer belongs
 // to the alliance, which adds the menu and the online column; online is
 // each member's status there (1-5, infra/activity.Status), by player.
-templ Overview(worldPath string, a *alliances.Alliance, own bool, online map[uuid.UUID]int) {
+templ Overview(worldPath string, a *alliances.Alliance, own bool, online map[uuid.UUID]int, medals []player_medals.Medal) {
+	{{ notice, description := profileTexts(worldPath, a, medals) }}
+	@medalui.Script()
 	@Title(a)
 	if own {
 		@Menu(worldPath, TabOverview)
@@ -57,12 +61,7 @@ templ Overview(worldPath string, a *alliances.Alliance, own bool, online map[uui
 						<tr>
 							<td class="desc2" colspan="2">
 								<div class="desc2div">
-									for i, line := range lines(a.Notice) {
-										if i > 0 {
-											<br/>
-										}
-										{ line }
-									}
+									@templ.Raw(notice)
 								</div>
 							</td>
 						</tr>
@@ -70,12 +69,7 @@ templ Overview(worldPath string, a *alliances.Alliance, own bool, online map[uui
 				</td>
 				<td class="desc1">
 					<div class="desc1div">
-						for i, line := range lines(a.Description) {
-							if i > 0 {
-								<br/>
-							}
-							{ line }
-						}
+						@templ.Raw(description)
 					</div>
 				</td>
 			</tr>
@@ -244,8 +238,9 @@ templ Kick(worldPath string, a *alliances.Alliance, me uuid.UUID, msg string) {
 }
 
 // Description is allidesc.tpl: the details beside the editable
-// description (be1) and notice (be2).
-templ Description(worldPath string, a *alliances.Alliance, msg string) {
+// description (be1) and notice (be2), and the alliance's medals with
+// their BB codes.
+templ Description(worldPath string, a *alliances.Alliance, msg string, medals []player_medals.Medal) {
 	@Title(a)
 	@Menu(worldPath, TabOptions)
 	<form method="post" action={ templ.URL(worldPath + "/allianz") }>
@@ -272,6 +267,23 @@ templ Description(worldPath string, a *alliances.Alliance, msg string) {
 				<tr><td colspan="2" class="empty"></td></tr>
 				<tr><td colspan="2" class="desc2"><textarea tabindex="2" name="be2">{ a.Notice }</textarea></td></tr>
 			</tbody>
+		</table>
+		<table cellspacing="1" cellpadding="2" class="tbg">
+			<tr><td class="rbg" colspan="4">Medals</td></tr>
+			<tr>
+				<td>Category</td>
+				<td>Rank</td>
+				<td>Week</td>
+				<td>BB-Code</td>
+			</tr>
+			for _, m := range medals {
+				<tr>
+					<td>{ " " + medalui.Title(m, true) }</td>
+					<td>{ itoa(m.Place) }</td>
+					<td>{ itoa(m.Week) }</td>
+					<td>{ "[#" + itoa(m.ID) + "]" }</td>
+				</tr>
+			}
 		</table>
 		<p class="btn"><input tabindex="3" type="image" value="" name="s1" id="btn_save" class="dynamic_img" src="/assets/img/x.gif" alt="save"/></p>
 	</form>

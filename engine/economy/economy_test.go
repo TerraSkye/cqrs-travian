@@ -117,3 +117,35 @@ func TestConquestWipesTheTroopsAndGuestsFall(t *testing.T) {
 		t.Errorf("after the conquest: troops %v, tribe %s, guests %v", v.Troops, v.Tribe, v.Guests)
 	}
 }
+
+// Below an empty granary the village owes crop: settling in steps owes
+// the same as at once, crop coming in pays it, and starving settles it.
+func TestCropOwedBeyondAnEmptyGranary(t *testing.T) {
+	created := &events.VillageCreated{VillageID: uuid.New(), Tribe: support.Roman, ResourceFieldLayout: support.ResourceFieldLayout(3), SpeedMultiplier: 1}
+	trained := &events.TroopTrainingCompleted{TroopType: support.Legionnaire, Amount: 200}
+	v := village(t, created, trained)
+	rate := v.Rate()[3]
+	if rate >= 0 || v.Starving(0) {
+		t.Fatalf("rate %d", rate)
+	}
+	once := *v
+	once.Settle(36000)
+	stepped := *v
+	for tick := int64(1000); tick <= 36000; tick += 1000 {
+		stepped.Settle(tick)
+	}
+	if once.Owed <= 0 || once.Owed != stepped.Owed || once.Balance[3] != 0 {
+		t.Errorf("owed at once %d, in steps %d, crop %d", once.Owed, stepped.Owed, once.Balance[3])
+	}
+	if !v.Starving(36000) {
+		t.Errorf("not starving")
+	}
+	v.Apply(&cqrs.Envelope{Event: &events.ResourcesReceived{Amount: support.Resources{0, 0, 0, 100}, Tick: 36000}})
+	if v.Owed != once.Owed-100 || v.Balance[3] != 0 {
+		t.Errorf("after 100 crop: owed %d, crop %d", v.Owed, v.Balance[3])
+	}
+	v.Apply(&cqrs.Envelope{Event: &events.TroopsStarved{Own: support.Troops{support.Legionnaire: 200}, Tick: 36000}})
+	if v.Owed != 0 || v.Troops[support.Legionnaire] != 0 || v.Starving(72000) {
+		t.Errorf("after starving: owed %d, troops %v", v.Owed, v.Troops)
+	}
+}

@@ -177,6 +177,32 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 		}
 	}
 
+	// callBack is the Rally Point's abort link (build.php:215-231): it
+	// calls the party back if it still can be, and like PHP shows the
+	// Rally Point again either way.
+	callBack := func(w http.ResponseWriter, r *http.Request, d pageData, moveID string) {
+		back := "/" + d.WorldID + "/build?id=" + strconv.Itoa(d.Slot)
+		movementID, err := uuid.Parse(moveID)
+		if d.Village == nil || err != nil {
+			http.Redirect(w, r, back, http.StatusFound)
+			return
+		}
+		res, err := commandBus.Dispatch(r.Context(), send_troops.CancelCommand{
+			WorldID:     d.Village.WorldID,
+			VillageID:   d.Village.VillageID,
+			MovementID:  movementID,
+			PlayerID:    d.Village.PlayerID,
+			CurrentTick: d.Village.CurrentTick,
+		})
+		if err == nil {
+			if err := infra.WaitForProjectionAt(r.Context(), village_overview.ProjectionName, res.GlobalPosition); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+		}
+		http.Redirect(w, r, back, http.StatusFound)
+	}
+
 	r.Methods("GET").Path("/build").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		d, err := load(r.Context(), mux.Vars(r)["worldId"])
 		if err != nil {
@@ -185,6 +211,11 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 		}
 		d.Slot, _ = strconv.Atoi(r.URL.Query().Get("id"))
 		d.Tab, _ = strconv.Atoi(r.URL.Query().Get("t"))
+		d.OfferFrom, _ = strconv.Atoi(r.URL.Query().Get("u"))
+		if q := r.URL.Query(); q.Get("mode") == "troops" && q.Get("cancel") == "1" {
+			callBack(w, r, d, q.Get("moveid"))
+			return
+		}
 		if isMarket(d) {
 			if err := loadMarket(r.Context(), &d); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -368,6 +399,7 @@ func MakeHttpHandler(r *mux.Router, options []kithttp.ServerOption, queryBus *cq
 			BuildingType:    buildingType,
 			CurrentTick:     d.Village.CurrentTick,
 			ProductionBonus: d.Village.Bonus,
+			Plus:            d.Village.Plus,
 		})
 		if err != nil {
 			d.Error = rootCause(err).Error()

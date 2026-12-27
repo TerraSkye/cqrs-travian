@@ -846,3 +846,113 @@ Started: zo 17 mei 2026 17:46:41 CEST
 
 **Learnings:**
 - `encoding/json` escapes `&` as `&` inside the tile tuples; JavaScript reads it back as `&`, exactly as the html/template `json` func did
+
+>>> Iteration 40
+
+## 2026-12-24 - Send back stationed reinforcements, starvation - ~N/A tokens
+
+**Send back (a2b.php?w= / ?r=, Templates/a2b/sendback.tpl, Units::sendTroopsBack):**
+- `ReinforcementRecalled` reworked: `MovementID` (the stationed party), `ReturnMovementID` (the walk home), `FromVillageID` (home), `ToVillageID` (host), `Troops`, `ReturnTick`, `Tick`; on the host's stream
+- slice `send_back_reinforcement`: the host's owner or the party's sender; not more than the party has, not negative, at least one unit (the legacy messages); the walk at the slowest unit's speed with the home village's Tournament Square (side-loaded with the distance by the page, getWalkingTroopsTime mode 1 from the party's village)
+- consumers: economy (Guests, settled), troop_arrival (the party no longer defends), troops_en_route (a `Recalled` Returning movement), the troop_movement processor (`ReturnCommand.Recalled`: the walk home is a movement the village never sent), village_overview (host's Reinforcements, sender's Abroad, a returning TroopsOut "Return from <host>")
+- `screens/a2b`: GET `?w=<movement>` (guests of the active village) / `?r=<movement>` (own troops abroad) shows the send-back form (destination and owner linked, the party prefilled, "(n)", arrival, hidden ckey/id/a/c=8); an unknown key shows the ordinary form, as a2b.php:140-160; POST c=8 dispatches and redirects to the Rally Point; refusals stay on the form. The Rally Point's "Send back" are links now (16.tpl:93/:181)
+
+**Starvation (Automation::starvation):**
+- `economy.Village.Owed`: crop eaten beyond an empty granary, accumulated in `Settle` (crop only), paid first by crop that grows or comes in (`ResourcesReceived`); `Starving(tick)`: owed, net crop negative, troops or guests to feed (the population alone does not starve)
+- `TroopsStarved{VillageID, Own, Reinforcements by movement, Tick}`; slice `starve_troops`: reinforcements first (first arrived first), then the own troops; within a party the most numerous unit, one at a time (lowest unit on a tie), each paying its upkeep, until the owed crop is paid; the overshoot (at most one unit's upkeep) is not credited and what nobody is left to pay is forgiven (Owed 0)
+- todo list `starving_villages` (economy per village + the owner's Plus bonus folded from PlusAccountActivated): due while `Starving` at the world's tick with the bonus; processor `starvation` dispatches `starve_troops.Command` with the bonus side-loaded, so the list and the command agree
+- consumers of TroopsStarved: economy, troop_arrival, send_troops, send_back_reinforcement, found_village (settlers; it now also loses settlers in `TroopsKilled`), village_overview (parties, senders' Abroad)
+
+**Tests:** send_back_reinforcement (partial then the rest, rules, pace), starve_troops (granary empty, reinforcements first, crop pays the debt, no troops no starvation, Plus bonus), starving_villages (due/not due, bonus side-loaded), economy (owed settles the same in steps, paid by crop, settled by starvation), village_overview (recall + starvation), screens/a2b `TestSendingReinforcementsBack` (host sends part from its Rally Point link, sender the rest via ?r=, stranger refused, both walks home). 649 tests, vet and gofmt clean; the server boots with the new automation (netns).
+
+**Not done:** prisoners and moving parties do not starve (no prisoners; troops on the way are not fed by the village in this port); starvation reports (the legacy sent none).
+
+**Combat simulator (warsim.php, Templates/Simulator):**
+- `screens/warsim`: GET/POST `/{world}/warsim`. The tribe choice (`#select`: attacker a1_v, defenders a2_v1..4, ktyp normal/raid; the player's tribe preselected); with defenders ticked the forms att_<tribe>.tpl (a1_1..10, Blacksmith f1_1..8, population ew1, catapult target level kata) and def_<tribe>.tpl per defender (a2_<legacy unit number>, Armoury f2_N, Nature without) + def_end.tpl (ew2, Stonemason's Lodge, the wall of each tribe ticked, Palace); with troops the result: res_a/res_d tables (Troops / Casualties = round(n × loss)), "Type of attack", the ram and catapult lines or the raid hints
+- the simulation is `support.Battle`, the game's own battle: first ticked tribe for the wall bonus, the last wall given, refought behind the lower wall as procSim did; GET `?target=4&u31..u40` prefills Nature (the oasis page's link)
+- links: the Rally Point menu's "Combat Simulator" (16_menu.tpl), the oasis tile's "» Combat Simulator" with its animals (vilview.tpl:133-136, 478-484)
+- goldens (`tools/php-reference fetch` now takes a POST body): warsim.html, warsim_form.html, warsim_result.html; accepted: no hero rows (no hero in the port), PHP's unclosed catapult `<p>`, the hidden uid
+- **difference from the legacy figures:** for 100 Legionnaires + 10 rams + 10 catapults against 50 Legionnaires + 20 Praetorians behind wall 5, Palace 10, the legacy simulator shows 48 dead, wall 5 → 0, target 10 → 7; ours 54 dead, wall 5 → 3, target 10 → 9. Battle.php:552-553 divides the loss ratio by 100 a second time, so every ram and catapult sent hits; support.Battle counts the survivors (the open "sent vs surviving siege units" decision of iteration 33). With all engines firing support.Battle gives exactly the legacy figures
+
+**Profile editing (spieler.php?s=1, Templates/Profile/profile.tpl, Profile::updateProfile):**
+- `PlayerProfileChanged{BirthYear/Month/Day, Gender, Location, Description (desc2, be1), Note (desc1, be2)}` on the player's stream; slice `change_profile` (gender 0-2, location ≤ 30 trimmed, a birthday all given and a real date 1900..last year or none, descriptions ≤ 5000, the same profile again records nothing); read model `player_profiles` (Query by player, `Age(now)` as overview.tpl)
+- slice `rename_village` (`VillageRenamed`, existing event): the owner only, trimmed, ≤ 30, empty or unchanged is a no-op (setVillageName ignored empty); village_overview, player_villages, world_map, statistics and trade_offers follow renames (battle reports keep the names they were written with)
+- `screens/spieler`: the Profile tab links ?s=1 (Preferences and Account stay greyed: not ported); ?s=1 is the form (birthday day/month/year, gender radios, location, one "Village name" per village, the two textareas, the medals table with only Beginners Protection); POST saves the profile and each village name, then the overview; the overview shows Age, Gender, Location and both descriptions (escaped, nl2br) and "» Change profile" as a link
+- goldens spieler_edit.html and spieler_saved.html (fetched after a POST); accepted: the greyed tabs, PHP's default birthday 1970-01-01 (shows an Age row for a profile never saved)
+
+**Calling troops back (16_walking.tpl abort link, build.php:215-231):**
+- `TroopsTurnedBack{MovementID, VillageID, ToVillageID, Troops, ReturnTick, Tick}` on the sending village; `send_troops.CancelCommand` (the owner, a party still on its way and not settlers, less than `support.CallBackSeconds` = 90 real seconds after leaving and before it is due: `support.CanCallBack`); it walks home as long as it walked out; the return is the ordinary `ReturnCommand`
+- troops_en_route turns the movement to Returning with the new due tick; village_overview turns it round in TroopsOut and drops it from the target's TroopsIncoming
+- the Rally Point shows `<div class="abort">` with a link to `/build?id=39&mode=troops&cancel=1&moveid=` on outgoing parties that can still be called back; GET with mode=troops&cancel=1 dispatches and, like PHP, shows the Rally Point again whatever happened
+- left open: the target's player may already have seen the attack coming (as in legacy)
+
+**Goldens no longer depend on the hour:** `layout.Chrome.Hour` pins the header's day/night icon; `golden.Context` (and the two tests with their own chrome) use `golden.Noon()`, as the PHP pages were fetched by day. Before this, goldens recorded at night disagreed with those recorded by day.
+
+**Marketplace paging (17_1.tpl:77, 124-145):** `tradeui.Offers` takes the first offer of the page (`?u=` on the Buy tab, `d.OfferFrom`) and shows `OffersPerPage` = 40 (PHP showed 41 with `<=`), with « and » linked to the pages before and after (PHP's links carried a literal `<?php echo $id; ?>`); out-of-range offsets show an empty page.
+
+**Bot players, first profile: builder** (the shape agreed 2026-11-28: processors sending the ordinary commands, no write-side changes):
+- `BotEnlisted{WorldID, Username, Profile}` on the world stream; slice `enlist_bot` (the account exists, the profile is known (`bots.Known`), once); also in the debug console
+- `engine/bots`: profiles as pure functions over the village_overview read model. `bots.Builder`: one job at a time, its wish only when affordable (else it saves up): a Cropland when the crop would not feed 2 more people; the Warehouse/Granary at 95% full (a new one in the first free building slot); the Main Building while below the fields' average (to 10); the lowest field below 10, scarcest resource first; rests when done
+- todo list `bot_players`: each bot village with an empty building queue (BuildingQueued takes it off, BuildingCompleted/Cancelled put it back; conquest hands it over; the account may join before or after enlisting); processor `bot_decisions` (WaitFor village_overview) reads the village, decides, sends `queue_building.Command`; a refusal or a wait is retried after `Pace` = 15 s (the lease)
+- `POST /debug/travian/bots {"world_id","count","profile"}` (mounted in RegisterScreens, which has the command bus): BotN accounts, verified, a random password, tribes and quadrants in turn, enlisted
+- live check in a netns (speed 100): three bots grew past the idle human within 45 s
+- next: the farmer profile (raids on oases and inactive villages via send_troops), troops for the builder
+
+**Bot pace in game time:** `bots.ReactionTicks(village, tick, speed)`: 60..300 game seconds divided by the speed (at least one tick), the jitter hashed from the village and the tick so a replay paces every bot the same; the `bot_players` todo list (now following WorldCreated for the speed and Tick for the clock) stamps `NextTick` when a village joins the list and after each finished or cancelled job, and claims only villages whose NextTick has come. The 15 s lease remains for a bot that waits to afford its wish. Live check (speed 100, 60 s): bots at 265/265/254 against the idle human's 253.
+
+**Direct links: the Preferences tab (spieler.php?s=2, Templates/Profile/preference.tpl, links.tpl):**
+- `DirectLinksSaved{WorldID, PlayerID, Links []DirectLink{Pos, Name, URL}}` on the player's stream, the whole list each time; slice `save_direct_links`: rows without a name or target dropped, name ≤ 30, target ≤ 255, number 0..999, at most 50 links, kept by number; adding or changing needs a running Plus account (PlusAccountActivated on the same stream, CurrentTick side-loaded), removing does not (as the legacy's delete link); targets must be relative or http(s) (javascript:/data: refused; templ also sanitizes on render); the same list again records nothing
+- read model `direct_links` (Query by player); `layout.Chrome.Links`, resolved by the middleware
+- `layout.DirectLinks`: links.tpl's table under the village list ("Links:" heading to ?s=2, "●" rows, "*" opens a new window with external.gif and rel=noopener, "buy Plus" without Plus; PHP left those rows unclosed); in SideInfo and the side columns of dorf1, dorf2, build, a2b and warsim (not karte: user WIP)
+- `screens/spieler`: the Preferences tab is a link; ?s=2 the links form (one row per link with its delete link ?s=2&del=<n> and hidden id<n>, an empty row numbered after the last; inputs disabled without Plus); POST ft=p2 saves (a row without a number is skipped, as legacy), errors stay on the form
+- goldens spieler_prefs.html and spieler_prefs_saved.html (after posting one link without Plus: the side table shows "buy Plus"); the links table and side table match; accepted: the auto completion, large map, report filter and time zone sets are left out (the legacy never saved them), the shared chrome
+- left open: a legacy-style target like "karte.php" resolves to /<world>/karte.php, which does not exist (the port's paths have no .php)
+
+**Plus message tabs: Archive and Notes (nachrichten.php?t=3, t=4; Templates/Message/archive.tpl, notes.tpl, menu.tpl, inbox.tpl):**
+- `MessageArchived` / `MessageUnarchived{WorldID, MessageID, PlayerID}` on the message's stream; `send_message.ArchiveCommand{Archive bool, Plus bool}`: the recipient only, not a deleted message, archiving needs Plus (side-loaded from plus_features: the message stream does not see it), moving back does not; repeats record nothing
+- the messages read model: `Message.Archived`, `ReadModel.Archive` (newest first), the inbox without archived ones; Unread still counts archived unread ones, as getUnreadMessagesCount did
+- `PlayerNotesSaved{WorldID, PlayerID, Text}` on the player's stream; slice `save_notes` (Plus at CurrentTick, ≤ 10000 characters, the same text records nothing); read model `player_notes` (legacy kept a file per player)
+- ui: `Menu(worldPath, tab, plus)` adds Archive | Notes with Plus; the inbox's select-all box and Archive button with Plus; `Archive` (ft=m5: Delete stays on the archive, Back moves to the inbox) and `Notes` (ft=m6, the textarea escaped); the page reads plus_features for every player
+- php-reference: new `state plus` (users.plus a week ahead); goldens inbox_plus, archive, notes, notes_saved: only the shared chrome differs (and PHP's archive sort link carries s=0)
+- live check in a netns: archiving the welcome empties the inbox and lists it under t=3; notes saved and shown
+
+**Report archive (berichte.php?t=5, Templates/Notice/all.tpl, Message::archiveNotice/unarchiveNotice):**
+- `ReportArchived` / `ReportUnarchived{WorldID, ReportID, PlayerID}` on the report's stream; slice `archive_report` (the player's own copy, side-loaded by the list like delete_report; not a deleted copy; archiving needs Plus, side-loaded; moving back does not; repeats record nothing)
+- battle_reports: `Report.Archived` per player copy; Unread still counts archived unread ones
+- `screens/reports`: the Archive tab with Plus; the archive lists only archived reports, every other tab the rest; with Plus the select-all box and the archive button (the back button on the archive); the POST takes image buttons as name.x; redirects to the list it came from
+- goldens reports_plus.html and reports_archive.html (`state plus` + `state report`): only the shared chrome differs; screen test TestArchivingReports (refused without Plus, archive, back, delete)
+
+**Plus waiting loop (Building::canBuild code 9, upgradeBuilding, Database::removeBuilding, Templates/Building.tpl, upgrade.tpl):**
+- `BuildingQueued` gained `StartTick` (when construction starts; readers fall back to the tick they see it at when 0) and `WaitsFor` (the job ahead); new `BuildingRescheduled{QueueID, Slot, FromLevel, ToLevel, StartTick, DurationTicks}`
+- queue_building: `Command.Plus` (side-loaded from village_overview); a full track takes one waiting job per village with Plus or for the Wonder of the World, starting at the end of the job ahead (Romans: the job of its track; others: the job at work); a job on a slot already queued builds the level after (cost, time, max level, population counted per queued level); a waiting job does not count as at work, so after a reschedule another may wait
+- cancel_building: cancelling the job ahead emits BuildingRescheduled for the waiting job: starts now; on the same slot it takes the cancelled job's levels and time and the new building stays (WasNewBuilding false); the paid cost is kept, as legacy
+- buildings_under_construction is now keyed by job (QueueID) instead of the track (a track holds two jobs now); EndTick = StartTick + DurationTicks; follows reschedules; a waiting job is not claimed while the job ahead is still on the list, so a lagging processor cannot complete level 2 before level 1
+- finish_construction follows reschedules (the gold "finish all" completes the waiting job too, in queue order)
+- village_overview: `QueueItem.Waiting`, EndTick from StartTick, reschedules, `Village.Plus` (query), `QueueFull` ignores the waiting job, `CanWait(slot)`
+- ui: the build page offers "Upgrade to level N." with `<span class="none">(waiting loop)</span>` (the level after a queued one); the busy check follows canBuild's `allocated <= maxConcurrent` (maxJobs: 1, Romans 2, +1 Plus); the queue marks "(waiting loop)"; the build POST passes Plus
+- php-reference goldens build_1_loop.html, build_1_looped.html, dorf1_loop.html (`state plus` + `state queue` once/twice): only the known POST-form differences; fixture `golden.Looped`, `golden.PlusContext`
+- live check (netns): Cranny 1 queued, Cranny 2 offered and queued in the loop, then busy; cancelling Cranny 1 turned the waiting job into Cranny 1 from now
+- left out: legacy's extra ceil(60/SPEED) seconds before a waiting job; the master builder (Gold club) queue
+
+**Weekly medals (Automation::medals, Templates/Profile/profile.tpl, medal.php, overview.tpl):**
+- event `MedalsAwarded{WorldID, Week, Tick, Medals []Medal{ID, PlayerID, Category, Place, Points, Img}}` on the world's own medal stream (`events.MedalStream`, a SHA1 UUID: the world stream holds every tick)
+- slice `award_medals`: takes the week's ranked standings (attackers, defenders, robbers); week must follow the last (a repeat records nothing); categories 1/2/4 (t2_/t3_/t4_<place>), 5 both top 10s at most 3 times (t22x_1, "", "twice ", "three times "), 6/12 7/13 9/15 the 3rd/5th/10th top 3 / top 10 placing ("Three"/"Five"/"Ten", t12x..t17x); IDs numbered per world for [#id]; `Interval` = a week of ticks (MEDALINTERVAL, not speed-scaled)
+- todo list `medals_due` (per world, week N due at N×Interval from tick 0) + processor `weekly_medals` (statistics top 10s → award_medals; waits for the statistics projection)
+- statistics: `WeekAttack`, `WeekDefence` (ap, dp) beside the all-time points; MedalsAwarded zeroes them and RaidedResources (RR); the Top 10 boxes rank the week's points
+- read model `player_medals` (newest first); spieler: the form's medal table lists them with titles and [#id] codes; the overview replaces each medal's first [#id] in note-then-description with its image and hover description; medal hover script as spieler.php's
+- award_medals.Command in the debug console (to hand out a week by hand)
+- php-reference `state medals` (SQL: two medals and the codes in the descriptions); goldens spieler_medals_edit.html, spieler_medals.html: only known diffs
+- deviations: no medals for 0 points (legacy gave an idle week's medals to the 10 newest players); a top 3 ribbon only with this week's top 3 placing (legacy re-awarded it to a player still at the count but placed 4-10); first award one week after tick 0 (legacy: the next Monday); climbers (3/8/14 Rc, never counted in legacy; 10/11/16 clp rank climb) and alliance medals not ported
+
+**Alliance medals and points (Automation::medals second half, modifyPointsAlly, Alliance/medal.php, allidesc.tpl):**
+- statistics: `Alliance{AttackPoints (Aap), DefencePoints (Adp), WeekAttack (ap), WeekDefence (dp), RaidedResources (RR)}` earned by the members while members (battle time); the robbed player and alliance now lose the loot from RR (users.RR / alidata.RR go down, Automation.php:2396-2399) — the player's RR could not go negative before; MedalsAwarded resets the week's; `AllianceTop10Query` (points DESC, newest alliance first)
+- award_medals: `AllianceAttackers/Defenders/Robbers` standings → `MedalsAwarded.AllianceMedals` numbered apart (allimedal): 1 a2_, 2 a3_, 4 a4_<place>, 5 both top 10s at most 3 times; no climbers (a1_, clp), no 3rd/5th/10th ribbons (legacy has none for alliances); weekly_medals feeds them
+- player_medals: `AllianceQuery`; medal rendering moved to `player_medals/ui` (Title, Image, Descriptions, Script) shared by spieler and the alliance ui
+- alliance overview: notice/description with medal images (as legacy, notice first); description form (o=3): the medal table
+- php-reference `state allimedals`; goldens allianz_medals.html (same diff as allianz.html) and allianz_desc_medals.html (medal table matches; PHP's form-in-thead markup makes the rest differ)
+- deviation: the alliance week is the player week (legacy kept its own counter, the same unless no alliance medal was ever given)
+
+**Alliance description codes (Alliance/medal.php, Database::getAllianceDipProfile / getAllianceWar):**
+- the overview turns the first [war], [ally], [nap] and [diplomatie] (notice first, then description) into "At war with" / "Confederacies" / "NAPs" lists of the related alliances' linked tags ("-" without any); the diplomacy form already told players to type them
+- war also lists the alliance's own declarations not yet accepted (getAllianceWar's AND/OR grouping), as legacy
+- `alliances/ui.profileTexts`, test TestProfileTexts; no PHP golden (needs two alliances with a relation)

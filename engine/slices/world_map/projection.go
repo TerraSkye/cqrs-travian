@@ -71,6 +71,7 @@ func NewProjector() *cqrs.EventGroupProcessor {
 		cqrs.OnEvent(p.onWorldEnded),
 		cqrs.OnEvent(p.onPlayerJoinedWorld),
 		cqrs.OnEvent(p.onVillageCreated),
+		cqrs.OnEvent(p.onVillageRenamed),
 		cqrs.OnEvent(p.onVillageFounded),
 		cqrs.OnEvent(p.onVillageConquered),
 	)
@@ -169,5 +170,17 @@ func Reset(context.Context) error {
 	playerUsername = make(map[uuid.UUID]string)
 	playerTribe = make(map[uuid.UUID]support.Tribe)
 	worldSettings = make(map[uuid.UUID]settings)
+	return nil
+}
+
+func (p *projector) onVillageRenamed(_ context.Context, event *events.VillageRenamed) error {
+	mu.Lock()
+	defer mu.Unlock()
+	for coord, v := range villages[event.WorldID] {
+		if v.VillageID == event.VillageID {
+			v.Name = event.NewName
+			villages[event.WorldID][coord] = v
+		}
+	}
 	return nil
 }

@@ -51,3 +51,42 @@ func TestReportListByCategory(t *testing.T) {
 		}
 	}
 }
+
+// With Plus the archive tab lists only the archived reports, with the
+// back button; the other tabs leave them out and offer the archive
+// button. Without Plus neither button nor tab shows.
+func TestReportArchive(t *testing.T) {
+	kept := battle_reports.Report{ReportID: uuid.New(), AttackerSide: true, AttackerWon: true, Attacker: battle_reports.Side{VillageName: "A"}, Defender: battle_reports.Side{VillageName: "B"}}
+	archived := kept
+	archived.ReportID, archived.Archived = uuid.New(), true
+	render := func(d pageData) htmltest.Node {
+		d.WorldID, d.Village, d.Reports = golden.WorldID, golden.Village(), []battle_reports.Report{kept, archived}
+		var out bytes.Buffer
+		if err := page(d).Render(t.Context(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return htmltest.Parse(t, out.String())
+	}
+	rows := func(doc htmltest.Node) int { return len(doc.ByID("overview").All("input", "check")) }
+
+	doc := render(pageData{Plus: true})
+	if n := rows(doc); n != 2 { // the report and the select-all box
+		t.Errorf("all: %d boxes, want the kept report and select-all", n)
+	}
+	if doc.ByID("btn_archiv") == nil || doc.ByID("btn_back") != nil || !strings.Contains(doc.ByID("textmenu").Text(), "Archive") {
+		t.Error("all with Plus: want the archive button and tab")
+	}
+	doc = render(pageData{Plus: true, Tab: "5"})
+	if boxes := doc.ByID("overview").All("input", "check"); len(boxes) != 2 {
+		t.Errorf("archive: %d boxes", len(boxes))
+	} else if v, _ := boxes[1].Attr("value"); v != archived.ReportID.String() {
+		t.Errorf("archive lists %s", v)
+	}
+	if doc.ByID("btn_back") == nil || doc.ByID("btn_archiv") != nil {
+		t.Error("archive: want the back button")
+	}
+	doc = render(pageData{})
+	if doc.ByID("btn_archiv") != nil || doc.ByID("s10") != nil || strings.Contains(doc.ByID("textmenu").Text(), "Archive") {
+		t.Error("without Plus: archive controls shown")
+	}
+}
